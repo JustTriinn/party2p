@@ -14,6 +14,12 @@ import {listParty,delistParty} from './lobby.js';
 export const NET={role:'off',peer:null,conns:new Map(),hostConn:null,code:'',welcomed:false,retry:0,jretry:0,diag:'',lastError:'',
   seed:'',relay:{hosts:new Map(),guest:null,seen:new Set()},blocked:new Set(),closing:false};
 var CODECHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/* Self-hosted PeerJS signaling (removes the free 0.peerjs.com cloud single point
+   of failure). Served by Caddy reverse-proxy at /peerjs on the same host as the
+   game. Override at runtime with window.__peerHost / window.__peerPath if you
+   relocate it; set window.__peerCloud=true to fall back to the PeerJS cloud. */
+var PEER_CLOUD=(typeof window!=='undefined'&&window.__peerCloud===true);
+var PEER_OPTS=PEER_CLOUD?{}:{host:(typeof window!=='undefined'&&window.__peerHost)||'party2p.hypax.net',port:443,path:(typeof window!=='undefined'&&window.__peerPath)||'/peerjs',secure:true};
 function makeCode(){var s='';for(var i=0;i<5;i++)s+=CODECHARS[(Math.random()*CODECHARS.length)|0];return s;}
 /* The party code IS the peer id, and PeerJS ids are case-sensitive.
    Typing "abcdE" instead of "ABCDE" used to look exactly like a firewall problem —
@@ -57,7 +63,7 @@ function hostId(c){return 'party2p-'+normCode(c);}
         anywhere. Direct WebRTC stays preferred; the broker is the fallback.
    Any extra static relays you own can go in RELAYS below and both sides will
    start using them automatically — nothing else needs changing. */
-var RELAYS=[]; /* e.g. {urls:['turn:turn.example.org:3478'],username:'u',credential:'p'} */
+var RELAYS=[{urls:['turn:party2p.hypax.net:3478','turn:party2p.hypax.net:3478?transport=tcp'],username:'party2p',credential:'k7QmZ9xR2tP5vN8'}]; /* e.g. {urls:['turn:turn.example.org:3478'],username:'u',credential:'p'} */
 /* ---- TURN REST credentials ----------------------------------------------------
    Free public TURN as of Dec 2026 requires a credential pair from SOMEWHERE:
      * your own coturn server (best: add it to RELAYS above), or
@@ -357,7 +363,7 @@ function startDirectory(){
   });
 }
 function createHostPeer(code){
-  var peer=new Peer(hostId(code),{debug:0,config:rtcConfig()});NET.peer=peer;
+  var peer=new Peer(hostId(code),Object.assign({debug:0,config:rtcConfig()},PEER_OPTS));NET.peer=peer;
   peer.on('open',function(){NET.neterrs=0;startDirectory();updateNetChip();refreshLobby();});
   peer.on('disconnected',function(){if(NET.peer===peer&&!peer.destroyed){try{peer.reconnect();}catch(e){}}});
   peer.on('connection',function(conn){
@@ -461,7 +467,7 @@ function relayPossible(pc){
 }
 /* One WebRTC attempt: fresh peer, live ICE diagnostics, one ICE restart before falling back. */
 function guestAttempt(code){
-  var peer=new Peer({debug:0,config:rtcConfig()});NET.peer=peer;
+  var peer=new Peer(Object.assign({debug:0,config:rtcConfig()},PEER_OPTS));NET.peer=peer;
   var gaveUp=false,restarted=false,watchdog=null,signalled=false,opened=false;
   function clearWatch(){if(watchdog){clearTimeout(watchdog);watchdog=null;}}
   function retry(reason){
