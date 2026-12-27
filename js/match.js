@@ -54,6 +54,12 @@ export function applyRound(d){
 export function beginRound(){
   players.forEach(function(p){p.spec=false;});
   var pl=partList(),mode=G.order[G.ridx],sp=spawnsFor(mode,pl);
+  /* The host must choose the course seed BEFORE broadcasting it. applyRound()
+     runs resetRound() (which rolls a seed) and then overwrites it with the seed
+     from this event — so sending the stale value left every client on seed 0,
+     which lavaPlatforms() treats as "no seed" and answers with its own
+     Math.random(). Result: each player climbed a different tower. Never 0. */
+  if(mode==='lava')G.lavaSeed=((Math.random()*4294967295)>>>0)||1;
   netEvent('round',{mode:mode,idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries()),seed:G.lavaSeed});
 }
 export function startMatch(){
