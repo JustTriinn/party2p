@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>party2p — first-person P2P party arena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="aurora"></div><div id="grain"></div><div id="vig"></div>
+
+<div id="ui">
+  <div id="topbar">
+    <div class="brandmark pe"><span class="branddot"></span>PARTY2P</div>
+    <div class="spacer"></div>
+    <div class="chip pe" id="netChip">offline</div>
+    <button class="btn sm v pe" id="muteBtn">SOUND: ON</button>
+  </div>
+
+  <section class="screen on" id="scr-menu">
+    <div class="card pe">
+      <h1 class="title" id="titleLetters"></h1>
+      <p class="sub">A first-person party arena you can host in one click — peer-to-peer, no servers, no accounts.</p>
+      <div class="modechips">
+        <span class="mchip" style="color:var(--amber)"><i></i>TILE TREMOR</span>
+        <span class="mchip" style="color:var(--cyan)"><i></i>FREEZE FRAME</span>
+        <span class="mchip" style="color:var(--magenta)"><i></i>HOT POTATO</span>
+        <span class="mchip" style="color:var(--orange)"><i></i>FLOOR IS LAVA</span>
+      </div>
+      <div class="menu-grid">
+        <button class="btn p wide" id="btnSolo">SOLO PRACTICE · vs bots</button>
+        <button class="btn c wide" id="btnHost">HOST A PARTY</button>
+        <button class="btn a wide" id="btnJoin">JOIN WITH CODE</button>
+        <button class="btn ghost wide" id="btnHow">HOW TO PLAY</button>
+      </div>
+      <p class="foot">4 modes · 1–6 rounds · up to 8 players · WebRTC peer-to-peer</p>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-howto">
+    <div class="card pe">
+      <h2>How to play</h2>
+      <p class="sub" style="text-align:left;margin:0">Short rounds, one champion. Points each round: <b style="color:var(--amber)">1st +5</b> · <b style="color:var(--cyan)">2nd +3</b> · <b style="color:var(--magenta)">3rd +2</b> · everyone else +1.</p>
+      <div class="howgrid">
+        <div class="howcard" style="color:var(--amber)"><h4>TILE TREMOR</h4><p>Every tile you touch starts crumbling. Keep moving, cut off rivals, and don't be the last one over the void. With 12 seconds left, <b>sudden death</b> deletes tiles at random.</p></div>
+        <div class="howcard" style="color:var(--cyan)"><h4>FREEZE FRAME</h4><p>The statue watches. Sprint while its eyes are <b style="color:var(--acid)">green</b>, freeze the instant they turn <b style="color:var(--red)">red</b>. Any movement on red is an elimination. Reach the acid pad to bank your place.</p></div>
+        <div class="howcard" style="color:var(--magenta)"><h4>HOT POTATO</h4><p>One bean carries live TNT and runs faster. Touch someone to pass it — then a <b>2.8s pass lock</b> and no instant pass-backs stop ping-pong. <b>The fuse never resets on a pass</b>; at zero the holder explodes and a fresh bomb is lit.</p></div>
+        <div class="howcard" style="color:var(--orange)"><h4>FLOOR IS LAVA</h4><p>A <b>connected spiral ramp</b> of wide pads, each only half a metre above the last, plus a faster inner shortcut and rest balconies. Pads turn <b style="color:var(--red)">dark red</b> once the lava swallows them. Follow the green beacon to the summit — the inner route floods first.</p></div>
+      </div>
+      <h3>Controls · first person</h3>
+      <div class="keys">
+        <span class="kbd">W A S D</span> move <span class="kbd">SPACE</span> jump <span class="kbd">SHIFT</span> sprint
+        <span class="kbd">MOUSE</span> look <span class="kbd">WHEEL</span> field of view <span class="kbd">C</span> level view
+        <span class="kbd">ENTER</span> chat <span class="kbd">1 2 3</span> quick-chat <span class="kbd">TAB</span> scores
+        <span class="kbd">M</span> mute <span class="kbd">P / ESC</span> pause
+      </div>
+      <h3 style="margin-top:16px">When you're out</h3>
+      <div class="keys">
+        <span class="kbd">Q</span> previous player <span class="kbd">E</span> next player <span class="kbd">← →</span> also switch · or use the <b style="color:var(--cyan)">PREV / NEXT</b> buttons on the spectate bar. The cursor frees itself so you can click.
+      </div>
+      <div class="btnrow"><button class="btn a" id="btnHowBack">GOT IT</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-join">
+    <div class="card pe" style="width:min(560px,100%)">
+      <h2>Join a party</h2>
+      <p class="sub" style="text-align:left;margin:0 0 18px">Ask the host for their 5-character code.</p>
+      <div class="field"><label class="lbl" for="joinCode">Party code</label>
+        <input type="text" id="joinCode" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-family:var(--mono);font-size:26px;letter-spacing:.3em;text-transform:uppercase;text-align:center"></div>
+      <div class="field"><label class="lbl" for="joinName">Your name</label>
+        <input type="text" id="joinName" maxlength="14" placeholder="Player" autocomplete="off"></div>
+      <div class="btnrow"><button class="btn c" id="btnJoinGo">CONNECT</button><button class="btn ghost" id="btnJoinBack">BACK</button></div>
+      <p class="notice" id="joinStatus">Peer-to-peer over WebRTC. Both players need internet for the handshake; after that game data flows directly between you.</p>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-lobby">
+    <div class="card pe">
+      <div class="cols">
+        <div class="pane">
+          <h2 id="lobbyTitle">Your party</h2>
+          <div id="codeWrap" class="codebox" style="display:none"><span class="code" id="roomCode">-----</span><button class="btn sm c" id="btnCopy">COPY</button></div>
+          <p class="notice" id="lobbyHint" style="margin:0 0 14px"></p>
+          <h3>Players <span id="pcount" style="color:var(--cyan)"></span></h3>
+          <div class="roster" id="roster"></div>
+          <div class="btnrow"><button class="btn a" id="btnStart">START PARTY</button><button class="btn ghost" id="btnLeave">LEAVE</button></div>
+        </div>
+        <div class="pane">
+          <h3>Your bean</h3>
+          <div class="field"><label class="lbl" for="myName">Name</label><input type="text" id="myName" maxlength="14" autocomplete="off"></div>
+          <div class="field"><span class="lbl">Colour</span><div class="swatches" id="swatches"></div></div>
+          <div id="hostSettings">
+            <h3 style="margin-top:18px">Match settings</h3>
+            <div class="field"><span class="lbl">Bots</span><div class="stepper"><button id="botsMinus">−</button><div class="val" id="botsVal">5</div><button id="botsPlus">+</button></div></div>
+            <div class="field"><span class="lbl">Rounds</span><div class="stepper"><button id="roundsMinus">−</button><div class="val" id="roundsVal">4</div><button id="roundsPlus">+</button></div></div>
+            <div class="field"><span class="lbl">Difficulty</span><div class="seg" id="diffSeg"><button data-d="chill">CHILL</button><button data-d="classic">CLASSIC</button><button data-d="chaos">CHAOS</button></div></div>
+            <div class="field"><span class="lbl">Tempo</span><div class="seg" id="tempoSeg"><button data-t="0.85">CALM</button><button data-t="1">NORMAL</button><button data-t="1.18">FRANTIC</button></div></div>
+            <div class="field"><span class="lbl">Rotation</span><div class="rotline" id="rotation"></div><button class="btn sm v" id="btnShuffle" style="margin-top:9px">SHUFFLE MODES</button></div>
+          </div>
+          <div id="guestSettings" style="display:none">
+            <h3 style="margin-top:18px">Match settings</h3>
+            <p class="notice" id="guestSummary"></p>
+            <button class="btn wide v" id="btnReady" style="margin-top:12px">READY UP</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-results">
+    <div class="card pe" style="width:min(620px,100%)">
+      <h2 id="resTitle">Round results</h2>
+      <p class="sub" style="text-align:left;margin:0 0 16px" id="resSub"></p>
+      <div id="resRows"></div>
+      <p class="notice center" id="resNext" style="margin-top:14px"></p>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-podium">
+    <div class="card pe" style="width:min(680px,100%)">
+      <h2 style="color:var(--amber)">Final standings</h2>
+      <p class="sub" style="text-align:left;margin:0" id="champLine"></p>
+      <div class="podgrid" id="podGrid"></div>
+      <div class="btnrow"><button class="btn a" id="btnAgain">PLAY AGAIN</button><button class="btn v" id="btnToLobby">LOBBY</button><button class="btn ghost" id="btnPodLeave">LEAVE</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-pause">
+    <div class="card pe" style="width:min(520px,100%)">
+      <h2>Paused</h2>
+      <p class="sub" style="text-align:left;margin:0 0 18px" id="pauseNote"></p>
+      <div class="field"><span class="lbl">Look sensitivity · <b id="sensVal" style="color:var(--cyan)">1.0</b></span><input type="range" id="sensRange" min="0.3" max="2.5" step="0.1" value="1"></div>
+      <div class="field"><span class="lbl">Field of view · <b id="fovVal" style="color:var(--cyan)">75</b>°</span><input type="range" id="fovRange" min="55" max="95" step="1" value="75"></div>
+      <div class="field"><span class="lbl">Look direction</span><div class="seg" id="invSeg"><button data-i="0">STANDARD</button><button data-i="1">INVERTED</button></div></div>
+      <div class="btnrow"><button class="btn a" id="btnResume">RESUME</button><button class="btn p" id="btnRestart">RESTART MATCH</button></div>
+      <div class="btnrow"><button class="btn ghost sm" id="btnPauseHow">HOW TO PLAY</button><button class="btn ghost sm" id="btnPauseLeave">LEAVE MATCH</button></div>
+    </div>
+  </section>
+
+  <div id="hud">
+    <div class="hudtop"><div id="hMode"></div><div id="hTimer">0:00</div><div id="hSub"></div><div id="hHolder"></div></div>
+    <div id="crosshair"><i></i></div>
+    <div id="deadBanner">
+      <div id="deadTitle">YOU'RE DEAD</div>
+      <div id="deadCause"></div>
+      <div id="specRow">
+        <button class="specBtn pe" id="specPrev">◀ PREV</button>
+        <div id="specName">—</div>
+        <button class="specBtn pe" id="specNext">NEXT ▶</button>
+      </div>
+      <div id="deadSub">Q / E or ← → to switch · you play again next round</div>
+    </div>
+    <div class="sb"><h5>SCORES</h5><div id="sbRows"></div></div>
+    <div class="hudright"><div class="chip" id="hAlive">0 alive</div><div class="chip" id="hRole">HOST</div></div>
+    <div class="hint">WASD move · SPACE jump · SHIFT sprint · MOUSE look · WHEEL fov · Q/E spectate · ENTER chat · TAB scores · P pause</div>
+    <div id="chatwrap"><div id="chatlog"></div><input type="text" id="chatin" maxlength="90" placeholder="say something… ENTER to send, ESC to cancel" autocomplete="off"></div>
+    <div id="touch">
+      <div id="stick"><div id="nub"></div></div>
+      <button id="jumpBtn">JUMP</button>
+      <button id="pauseTouch">II</button>
+      <button id="specTouch">NEXT<br>EYE</button>
+    </div>
+  </div>
+
+  <div id="scoreboard"><div class="card"><h2>Scoreboard</h2><div id="fsRows" style="margin-top:14px"></div></div></div>
+  <div id="announce"></div>
+  <div id="toasts"></div>
+</div>
+
+<div id="loader"><div><div class="spin"></div><div class="center" style="font-family:var(--mono);color:var(--dim);font-size:13px">building the arena…</div></div></div>
+
+<script src="js/vendor/three.min.js" onerror="window.__noThree=1"></script>
+<script src="js/vendor/peerjs.min.js" onerror="window.__noPeer=1"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
