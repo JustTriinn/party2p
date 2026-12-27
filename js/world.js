@@ -45,10 +45,16 @@ export function groundAt(mode,x,y,z,prevY){
   return 0;
 }
 /* Randomly generated parkour tower. Every round a fresh seed produces a rising
-   chain of pads whose gaps and steps are guaranteed reachable (rise <= .5 per pad
-   — well under the ~1.6m jump apex from JUMP=8.8/GRAV=24 — and edge-to-edge gap
-   <= 1.7m, or the next pad is higher which lets the jump arc shorten it). The
-   chain wanders around the arena like a random walk, sometimes doubling back as
+   chain of pads whose gaps and steps are guaranteed reachable. Centre-to-centre
+   step is 3m while pads are 2.6-4.5m wide, so edge-to-edge gaps stay tiny; a
+   higher next pad lets the jump arc shorten them further. Hard limits keep the
+   course compact: MAX_H caps total climb height, LIM caps how far any path pad
+   centre may stray from the arena middle, and MAX_PADS/N caps chain length so
+   the course never sprawls across the map. Everything (including the summit's
+   outward offset and half-width) stays well inside LAVA_LIMIT(20), the player
+   clamp box, so no pad can ever generate off-map. Per-pad rise stays
+   <= .5 — well under the ~1.6m jump apex from JUMP=8.8/GRAV=24. The
+   chain spirals upward like a random walk, sometimes doubling back as
    an optional shortcut, and ends on a big summit pad that always stays above the
    maximum lava height (LAVA_START + rise*modeTime) for every difficulty.
    Decorative pillars sit between the path's loops; slabs are .6 thick (top h). */
@@ -56,35 +62,43 @@ var LAVA_MAX_H=0;
 export function lavaSummitH(){return LAVA_MAX_H;}
 export function lavaPlatforms(seed){
   var rng=mulberry32((seed>>>0)||((Math.random()*4294967295)>>>0));
-  var LIM=13.8; /* pad centres stay well inside LAVA_LIMIT(20): summit is +3.2 further out */
+  var LIM=10,MAX_H=10; /* path pad centres within LIM of origin, path top <= MAX_H; even with the +3.2 summit offset (+4.5 half-width) every edge stays inside LAVA_LIMIT(20) */
   var P=[{x:0,z:0,w:19,d:19,h:.5,c:PAL.violet,kind:'base'}];
   var x=0,z=0,h=.5,ang=rng()*Math.PI*2,k,t;
-  var N=62+((rng()*14)|0);
+  var N=40+((rng()*10)|0),MAX_PADS=70; /* pad count + hard instance cap: never sprawls off-map */
   var cols=[PAL.cyan,PAL.violet,PAL.blue,PAL.amber];
   for(k=0;k<N;k++){
     /* random walk heading, steered back toward the middle when it drifts out */
-    var cx,cz;
+    var cx,cz,ch;
     for(t=0;t<8;t++){
       ang+=(rng()-.5)*1.7;
-      if(Math.hypot(x,z)>LIM*.72){
+      /* steer inward whenever the walk nears the radius cap OR the climb nears
+         the height cap — steering only at the boundary lets a straight run of
+         retries escape past LIM entirely (the old off-the-map bug) */
+      if(Math.hypot(x,z)>LIM*.6||h>MAX_H*.6){
         var toC=Math.atan2(-x,-z)-ang;
         toC=((toC+Math.PI*3)%(Math.PI*2))-Math.PI; /* normalise to (-pi,pi] */
         ang+=clamp(toC,-.6,.6);
       }
       cx=x-Math.sin(ang)*3;cz=z-Math.cos(ang)*3;
-      if(Math.hypot(cx,cz)<=LIM)break;
+      ch=h+.35+rng()*.15; /* half-metre-ish steps, always climbing */
+      if(Math.hypot(cx,cz)<=LIM&&ch<=MAX_H)break;
     }
-    var ch=h+.35+rng()*.15; /* half-metre-ish steps, always climbing */
+    /* last-resort clamp: even after 8 steered retries keep the pad inside both
+       limits so nothing can ever generate off the map or above MAX_H */
+    var d=Math.hypot(cx,cz);
+    if(d>LIM){cx*=LIM/d;cz*=LIM/d;}
+    if(ch>MAX_H)ch=MAX_H;
     var w=2.6+rng()*1.9;
-    P.push({x:cx,z:cz,w:w,d:w,h:ch,c:cols[(k%5===4)?3:k%4],kind:'ramp'});
+    if(P.length<MAX_PADS)P.push({x:cx,z:cz,w:w,d:w,h:ch,c:cols[(k%5===4)?3:k%4],kind:'ramp'});
     x=cx;z=cz;h=ch;
     /* occasional side ledge / rest balcony branching off this pad — placed at a
        distance that keeps it reachable from the path pad it hangs off */
     if(rng()<.3){
       var ba=ang+(rng()<.5?1:-1)*(1.4+rng()),bw=2.2+rng()*1.6;
-      var bd=1.2+(w+bw)/2,bx=x+Math.sin(ba)*bd,bz=z+Math.cos(ba)*bd;
-      if(Math.hypot(bx,bz)<=LIM){
-        P.push({x:bx,z:bz,w:bw,d:bw,h:h+(rng()<.5?.5:-.25),c:PAL.amber,kind:'balcony'});
+      var bd=1.2+(w+bw)/2,bx=x+Math.sin(ba)*bd,bz=z+Math.cos(ba)*bd,bh=h+(rng()<.5?.5:-.25);
+      if(Math.hypot(bx,bz)<=LIM&&bh<=MAX_H&&P.length<MAX_PADS){
+        P.push({x:bx,z:bz,w:bw,d:bw,h:bh,c:PAL.amber,kind:'balcony'});
       }
     }
   }
@@ -94,10 +108,14 @@ export function lavaPlatforms(seed){
     cx=x-Math.sin(ang)*2.6;cz=z-Math.cos(ang)*2.6;
     if(Math.hypot(cx,cz)<=LIM-2.6)break;
   }
-  var sh=h+.5;
-  P.push({x:cx,z:cz,w:2.4,d:2.4,h:sh,c:PAL.cyan,kind:'ramp'});
+  /* keep the last ramp inward so the summit (offset a further 3.2m outward,
+     9m wide) still fits entirely inside LAVA_LIMIT(20) */
+  var dr=Math.hypot(cx,cz);
+  if(dr>LIM-2.6){var sc=(LIM-2.6)/Math.max(.001,dr);cx*=sc;cz*=sc;}
+  var sh=Math.min(h+.5,MAX_H);
+  if(P.length<MAX_PADS)P.push({x:cx,z:cz,w:2.4,d:2.4,h:sh,c:PAL.cyan,kind:'ramp'});
   x=cx;z=cz;h=sh;
-  var top=h+.6+rng()*.4;
+  var top=Math.min(h+.6+rng()*.4,MAX_H+1);
   P.push({x:x-Math.sin(ang)*3.2,z:z-Math.cos(ang)*3.2,w:9,d:9,h:top,c:PAL.acid,kind:'summit'});
   /* decorative inner-ring pillars (never part of the climbable path) */
   for(k=0;k<18;k++){
