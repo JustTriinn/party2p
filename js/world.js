@@ -44,33 +44,39 @@ export function groundAt(mode,x,y,z,prevY){
   }
   return 0;
 }
-/* guaranteed-connected parkour: every pad overlaps the reach window of the previous one.
-   Slabs are .6 thick (top h, bottom h-.6); heights are chosen so neighbouring slabs
-   never interpenetrate: ramp/inner start at 1.1 (bottom flush with the .5 base top),
-   ledges sit .6 above their ramp pad, and the summit clears the last ramp pad. */
+/* guaranteed-connected spiral "stairs": consecutive steps rise by DH=.5 (well under
+   the ~1.6m jump apex from JUMP=8.8/GRAV=24) and their footprints overlap, so every
+   step is reachable from the previous one. Slabs are .6 thick (top h, bottom h-.6):
+   - ramp starts at h=1.1 so its bottom sits flush on the .5-topped base slab;
+   - step pitch DA=.30 keeps centre spacing (~3m) inside the pad width (4.2), giving
+     a continuous stair with a visible riser at each overlap band;
+   - inner ring decorates the column core without touching the stair footprint;
+   - balconies/ledges are raised +.6 and pushed to clear radial ground so they never
+     interpenetrate the main stair slabs;
+   - the summit clears the last step and stays above max lava height for every
+     difficulty (LAVA_START + rise*modeTime). */
 export function lavaPlatforms(){
   var P=[],k,a;
-  P.push({x:0,z:0,w:17,d:17,h:.5,c:PAL.violet,kind:'base'});
-  var R=9,N=36,DA=.30,DH=.5,H0=1.1;
-  for(k=0;k<N-1;k++){
+  P.push({x:0,z:0,w:19,d:19,h:.5,c:PAL.violet,kind:'base'});
+  var R=10,TILE_R=4.2,DA=.30,DH=.5,H0=1.1,N=76; /* ~3.6 turns, ~39m of climb */
+  for(k=0;k<N;k++){
     a=k*DA;
-    P.push({x:Math.sin(a)*R,z:Math.cos(a)*R,w:3.8,d:3.8,h:H0+k*DH,c:(k%6===5)?PAL.amber:PAL.cyan,kind:'ramp'});
+    P.push({x:Math.sin(a)*R,z:Math.cos(a)*R,w:TILE_R,d:TILE_R,h:H0+k*DH,c:(k%6===5)?PAL.amber:PAL.cyan,kind:'ramp'});
   }
-  var R2=4.4,N2=18,DA2=.60;
-  for(k=0;k<N2;k++){
-    a=k*DA2;
-    P.push({x:Math.sin(a)*R2,z:Math.cos(a)*R2,w:3.2,d:3.2,h:H0+k*DH,c:PAL.blue,kind:'inner'});
+  for(k=0;k<18;k++){
+    a=k*(Math.PI*2/18);
+    P.push({x:Math.sin(a)*4.2,z:Math.cos(a)*4.2,w:2.8,d:2.8,h:1.1+k*.15,c:PAL.blue,kind:'inner'});
   }
   for(k=5;k<N-1;k+=6){
     a=k*DA;
-    P.push({x:Math.sin(a)*(R+3),z:Math.cos(a)*(R+3),w:4.8,d:4.8,h:H0+k*DH,c:PAL.amber,kind:'balcony'});
+    P.push({x:Math.sin(a)*(R+5.3),z:Math.cos(a)*(R+5.3),w:4.8,d:4.8,h:H0+k*DH+.6,c:PAL.amber,kind:'balcony'});
   }
   for(k=2;k<N-2;k+=8){
     a=k*DA;
-    P.push({x:Math.sin(a)*(R-3),z:Math.cos(a)*(R-3),w:3.4,d:3.4,h:H0+k*DH+.6,c:PAL.violet,kind:'ledge'});
+    P.push({x:Math.sin(a)*(R-5.2),z:Math.cos(a)*(R-5.2),w:3.4,d:3.4,h:H0+k*DH+.6,c:PAL.violet,kind:'ledge'});
   }
-  a=(N-1)*DA;
-  P.push({x:Math.sin(a)*R,z:Math.cos(a)*R,w:8,d:8,h:H0+(N-1)*DH+.5,c:PAL.acid,kind:'summit'});
+  a=N*DA;
+  P.push({x:Math.sin(a)*R,z:Math.cos(a)*R,w:9,d:9,h:H0+N*DH+.5,c:PAL.acid,kind:'summit'});
   return P;
 }
 function buildLavaPads(plats){
@@ -163,10 +169,10 @@ export function buildArena(mode){
     lavaPlane.rotation.x=-Math.PI/2;lavaPlane.userData.own=true;
     lavaGlow=mesh(GEO.plane,new THREE.MeshBasicMaterial({color:lin(PAL.red),transparent:true,opacity:.4,fog:false,side:THREE.DoubleSide}),0,G.lavaH+.06,0,70,70,1,worldGroup);
     lavaGlow.rotation.x=-Math.PI/2;lavaGlow.userData.own=true;
-    for(var q=0;q<16;q++){
-      var a3=q/16*Math.PI*2;
-      mesh(GEO.box,std(PAL.panel),Math.sin(a3)*22,-1,Math.cos(a3)*22,.9,7,.9,worldGroup);
-      mesh(GEO.box,glow(PAL.orange,.5),Math.sin(a3)*22,2.6,Math.cos(a3)*22,1.5,.14,1.5,worldGroup);
+    for(var q=0;q<20;q++){
+      var a3=q/20*Math.PI*2;
+      mesh(GEO.box,std(PAL.panel),Math.sin(a3)*28,-1,Math.cos(a3)*28,.9,7,.9,worldGroup);
+      mesh(GEO.box,glow(PAL.orange,.5),Math.sin(a3)*28,2.6,Math.cos(a3)*28,1.5,.14,1.5,worldGroup);
     }
     updatePadColors();
   }else if(mode==='podium'){
