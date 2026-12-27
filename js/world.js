@@ -1,5 +1,5 @@
 /* party2p — world module (split from the original single-file build) */
-import {PAL,GRID,TILE,NT,DIFFS,MODES,LAVA_START,LAVA_LIMIT} from './constants.js';
+import {PAL,GRID,TILE,NT,DIFFS,MODES,LAVA_START,LAVA_LIMIT,JUMP,GRAV,SPD} from './constants.js';
 import {lin,clamp,rnd,mulberry32} from './utils.js';
 import {scene,key} from './renderer.js';
 import {GEO,std,glow,mesh} from './assets.js';
@@ -60,9 +60,12 @@ export function groundAt(mode,x,y,z,prevY){
      * the heading advances monotonically around the tower, so a lap later the
        path is a full CLEAR above itself instead of doubling back onto its own
        level;
-     * step distance is derived from the two pad widths plus a random gap, so the
-       edge-to-edge hop stays inside MAXGAP at any radius, and each rise stays
-       under MAXRISE — well below the JUMP^2/(2*GRAV) = 1.61m apex;
+     * step distance is derived from the two pad widths plus a random gap, and
+       that gap is capped by reachFor(rise) — the horizontal distance the real
+       JUMP/GRAV arc covers at walking speed — minus a margin. Most hops leave
+       ~.7m of slack; roughly a third are "hard" hops leaving only ~.25m, so they
+       demand a run-up and an edge takeoff (sprint restores the slack). Each rise
+       stays under MAXRISE, well below the JUMP^2/(2*GRAV) = 1.61m apex;
      * height is never clamped: the climb simply stops when it reaches the top,
        so no two pads are ever forced onto the same plane;
      * the summit is the last pad of the chain (buildArena beacons the summit) and
@@ -76,7 +79,18 @@ export function lavaSummitH(){return LAVA_MAX_H;}
 export function lavaPlatforms(seed){
   var rng=mulberry32((seed>>>0)||((Math.random()*4294967295)>>>0));
   var TAU=Math.PI*2,k,t;
-  var CLEAR=2.0,MAXRISE=1.0,MAXGAP=1.9,RMIN=4.6,RMAX=9.4,MAX_PADS=72,SEP=.12;
+  var CLEAR=2.0,MAXRISE=1.0,MAXGAP=4.3,RMIN=4.6,RMAX=9.4,MAX_PADS=72,SEP=.12;
+  /* Difficulty is set by how much of the jump budget a gap eats, not by a raw
+     distance: SAFE leaves ~.7m of slack, HARD leaves ~.25m so the hop needs a
+     real run-up and an edge takeoff (sprinting makes it comfortable again). */
+  var SAFE=.7,HARD=.25,HARD_CHANCE=.3;
+  /* Horizontal distance coverable while rising dh, at walking speed, including
+     the .28 landing tolerance groundAt() grants. Derived from the same
+     JUMP/GRAV the player actually uses, so a gap can never outrun the jump. */
+  function reachFor(dh){
+    var disc=JUMP*JUMP-2*GRAV*dh;
+    return disc<=0?0:SPD*(JUMP+Math.sqrt(disc))/GRAV+.28;
+  }
   var maxRise=0;
   for(var dk in DIFFS)if(DIFFS[dk].rise>maxRise)maxRise=DIFFS[dk].rise;
   var summitMin=LAVA_START+maxRise*MODES.lava.time+1.2;
@@ -91,26 +105,32 @@ export function lavaPlatforms(seed){
     }
     return true;
   }
-  function hop(from,c){
-    var eg=Math.hypot(c.x-from.x,c.z-from.z)-(from.w+c.w)/2;
-    return eg<=MAXGAP&&eg>=-.15&&c.h-from.h<=MAXRISE&&c.h>from.h;
+  function hop(from,c,margin){
+    var eg=Math.hypot(c.x-from.x,c.z-from.z)-(from.w+c.w)/2,dh=c.h-from.h;
+    return eg<=MAXGAP&&eg>=-.15&&dh<=MAXRISE&&dh>0&&
+           eg<=reachFor(dh)-(margin==null?SAFE:margin);
   }
   var dir=rng()<.5?1:-1,a=rng()*TAU,r=5.2+rng()*1.2,h=.5,prev=null,fails=0;
   var cols=[PAL.cyan,PAL.violet,PAL.blue,PAL.amber];
   var guard=0;
   while(h<summitMin-.8&&P.length<MAX_PADS&&guard++<400){
-    var placed=null;
+    var placed=null,hard=rng()<HARD_CHANCE;
     for(t=0;t<24&&!placed;t++){
-      /* later retries widen the radius search and shrink the pad so a crowded
-         slot can still advance instead of ending the climb early */
+      /* later retries widen the radius search, shrink the pad and shorten the
+         gap so a crowded slot can still advance instead of ending the climb */
       var w=(t<12?2.8:2.3)+rng()*1.2;
-      var rise=.5+rng()*.28,gap=(t<12?.45:.2)+rng()*1.15;
+      var rise=.5+rng()*.28;
+      var margin=(hard&&t<12)?HARD:SAFE;
+      var want=(hard&&t<12)?3.2+rng()*1.0:1.8+rng()*1.4;
+      if(t>=12)want=Math.max(.9,want-1.6);
+      var gap=Math.min(want,reachFor(rise)-margin);
+      if(gap<.3)continue;
       var rr=clamp(r+(rng()-.5)*(t<12?1.1:2.4),RMIN,RMAX);
       var da=prev?2*Math.asin(clamp(((prev.w+w)/2+gap)/(2*rr),.05,.9)):0;
       var aa=a+dir*da+(rng()-.5)*(t<12?.12:.45);
       var c={x:Math.sin(aa)*rr,z:Math.cos(aa)*rr,w:w,d:w,h:h+rise,
              c:cols[P.length%4],kind:'ramp'};
-      if(prev&&!hop(prev,c))continue;
+      if(prev&&!hop(prev,c,margin))continue;
       if(!fits(c))continue;
       placed=c;a=aa;r=rr;
     }
@@ -136,14 +156,16 @@ export function lavaPlatforms(seed){
     var ic={x:Math.sin(ia)*ir,z:Math.cos(ia)*ir,w:1.0,d:1.0,h:1.0+rng()*.9,c:PAL.blue,kind:'inner'};
     if(fits(ic))P.push(ic);
   }
-  /* summit: the final hop, big enough to stand a crowd, always above the lava */
+  /* summit: the final hop, big enough to stand a crowd, always above the lava.
+     A long final leap, but still inside the jump budget with .5m to spare. */
   var sw=6.4,sh=Math.max(h+.6+rng()*.3,summitMin),summit=null;
+  var sgap=Math.min(2.0+rng()*1.2,reachFor(Math.max(0,sh-h))-.5);
   for(t=0;t<40&&!summit;t++){
     var sr=clamp(r+(rng()-.5)*1.2,RMIN,RMAX);
-    var sda=2*Math.asin(clamp(((prev.w+sw)/2+.8+rng()*.8)/(2*sr),.05,.95));
+    var sda=2*Math.asin(clamp(((prev.w+sw)/2+Math.max(.6,sgap))/(2*sr),.05,.95));
     var sa=a+dir*sda+(rng()-.5)*.2;
     var sc={x:Math.sin(sa)*sr,z:Math.cos(sa)*sr,w:sw,d:sw,h:sh,c:PAL.acid,kind:'summit'};
-    if(!hop(prev,sc)||!fits(sc))continue;
+    if(!hop(prev,sc,.5)||!fits(sc))continue;
     summit=sc;
   }
   /* if the last lap was too crowded for a 6.4m pad, take a smaller one rather
