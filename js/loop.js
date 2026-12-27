@@ -1,0 +1,132 @@
+/* party2p — loop module (split from the original single-file build) */
+import {PAL} from './constants.js';
+import {now,clamp,lerp,angLerp,rnd,pick,$} from './utils.js';
+import {S,G,players,me,aliveList,partList,beans,IN,ME} from './state.js';
+import {NET,netSend,netBroadcast,netEvent,netShutdown,joinStatus,removeGuest} from './net.js';
+import {beginRound} from './match.js';
+import {simMe,simBots,hostModes,issueBomb} from './sim.js';
+import {tileFx,updatePadColors,lavaMeshes,lavaPlane,lavaGlow,beacon,beaconRing} from './world.js';
+import {avatarUpdate} from './avatars.js';
+import {confettiUpdate,burst} from './confetti.js';
+import {DECOR} from './decor.js';
+import {Post,tntLight,lavaLight,canvas} from './renderer.js';
+import {cameraUpdate} from './camera.js';
+import {UI,updateHUD,showScreen,toast,leaveToMenu,exitLock} from './ui.js';
+import {resolveSpectate} from './spectate.js';
+
+var prevT=performance.now();
+export function frame(){
+  requestAnimationFrame(frame);
+  var t=performance.now(),dt=Math.min((t-prevT)/1000,.05);prevT=t;IN.dtGlobal=dt;
+  try{tick(dt);}catch(err){console.error(err);}
+  Post.render();
+}
+function tick(dt){
+  var soloPause=G.paused&&NET.role==='host'&&NET.conns.size===0,gdt=dt*S.tempo;
+  if(NET.role==='guest'){
+    if(!NET.welcomed){
+      G.joinT-=dt;
+      if(G.joinT<=0){G.joinT=.7;netSend(NET.hostConn,{t:'hello',n:S.name,c:S.col});}
+      if(now()-G.lastHost>20){joinStatus('No answer from the host. Check the code — or a firewall/NAT is blocking the connection. Try another network, or Solo Practice.',true);netShutdown();showScreen('join');}
+    }else if(now()-G.lastHost>8){toast('Lost the host',PAL.red);leaveToMenu();}
+  }
+  if(NET.role==='host'){
+    Array.from(NET.conns.entries()).forEach(function(e){
+      var p=players.get(e[0]);
+      if(p&&now()-p.last>9){try{e[1].close();}catch(err){}removeGuest(e[1]);}
+    });
+  }
+  if(G.phase==='countdown'&&!soloPause){
+    G.cd-=gdt;
+    var n=Math.max(0,Math.ceil(G.cd));
+    if(n!==G.countN&&n>0){G.countN=n;if(NET.role==='host')netEvent('count',{n:n});}
+    simMe(gdt);
+    if(NET.role==='host'&&G.cd<=0){
+      netEvent('go');
+      if(G.mode==='tag'){var a=aliveList();if(a.length)issueBomb(pick(a).id);}
+    }else if(NET.role==='guest'&&G.cd<-.6)G.phase='play';
+  }else if(G.phase==='play'&&!soloPause){
+    simMe(gdt);
+    if(NET.role==='host'){
+      G.timer-=gdt;simBots(gdt);hostModes(gdt);
+      G.snapT-=dt;
+      if(G.snapT<=0){
+        G.snapT=1/15;
+        var ps=partList().map(function(p){
+          var fl=(p.alive?1:0)|(p.finished?2:0)|(G.holder===p.id?4:0)|(clamp(Math.round(p.speed),0,31)<<3);
+          return [p.id,+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2),+p.yaw.toFixed(1),fl];
+        });
+        var st={};
+        if(G.mode==='freeze')st.ph=G.ph;
+        if(G.mode==='tag'){st.h=G.holder;st.et=+G.fuse.toFixed(1);st.pc=+G.passCd.toFixed(2);st.bt=+G.backT.toFixed(2);st.ph2=G.prevHolder;}
+        if(G.mode==='tile')st.sd=G.sudden;
+        if(G.mode==='lava')st.lh=+G.lavaH.toFixed(2);
+        netBroadcast({t:'snap',ps:ps,st:st,tm:+G.timer.toFixed(1)});
+      }
+    }else{
+      G.timer-=gdt;G.psT-=dt;
+      var p=me();
+      if(G.psT<=0&&NET.hostConn&&p){
+        G.psT=1/20;
+        netSend(NET.hostConn,{t:'ps',p:[+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2)],y:+p.yaw.toFixed(1),g:p.grounded?1:0,s:+p.speed.toFixed(1)});
+      }
+      var k=clamp(dt*12,0,1);
+      players.forEach(function(q){
+        if(q.id===ME)return;
+        q.x=lerp(q.x,q.tx,k);q.y=lerp(q.y,q.ty,k);q.z=lerp(q.z,q.tz,k);
+        q.yaw=angLerp(q.yaw,q.tyaw,k);
+      });
+      if(G.mode==='tag'){G.passCd-=gdt;G.backT-=gdt;}
+    }
+  }else if(G.phase==='results'){
+    G.reT-=dt;
+    if(NET.role==='host'){
+      $('resNext').textContent=(UI.resNext?'Next round':'Final results')+' in '+Math.max(0,Math.ceil(G.reT))+'…';
+      if(G.reT<=0){
+        if(G.ridx+1<G.order.length){G.ridx++;beginRound();}
+        else{
+          var rows=partList().map(function(p){return [p.id,p.score];}).sort(function(a,b){return b[1]-a[1]||a[0].localeCompare(b[0]);});
+          netEvent('podium',{rows:rows});
+        }
+      }
+    }else $('resNext').textContent='Waiting for the host…';
+  }
+  if(['countdown','play'].indexOf(G.phase)>=0){
+    var mp=me();
+    if(mp&&mp.alive&&!mp.spec){G.camTarget=mp.id;G.spectateId=null;}
+    else{
+      var w=resolveSpectate();
+      G.camTarget=w?w.id:null;
+      if(document.pointerLockElement===canvas)exitLock();
+    }
+  }else{G.camTarget=null;}
+  if(G.phase==='menu'){
+    var nb=Math.max(1,beans.length);
+    beans.forEach(function(b,i){
+      var a=now()*.35+i*Math.PI*2/nb,r=6+Math.sin(now()*.7+i)*1.5;
+      var nx=Math.sin(a)*r,nz=Math.cos(a)*r;
+      b.speed=3;b.yaw=Math.atan2(nx-b.x,nz-b.z)*180/Math.PI;
+      b.x=nx;b.y=Math.abs(Math.sin(now()*3+i))*.25;b.z=nz;
+      avatarUpdate(b,dt);
+    });
+  }
+  if(!aliveList().some(function(p){return G.holder===p.id;}))tntLight.intensity=0;
+  players.forEach(function(p){avatarUpdate(p,dt);});
+  tileFx(gdt);confettiUpdate(dt);
+  DECOR.forEach(function(d){d.ang+=d.spin*dt;d.m.rotation.y=d.ang;d.m.position.y=d.y+Math.sin(now()*.5+d.bob)*.3;});
+  lavaMeshes.forEach(function(l){l.material.opacity=.55+Math.sin(now()*1.6)*.16;});
+  if(G.mode==='lava'&&lavaPlane){
+    G.lavaH=lerp(G.lavaH,G.lavaTarget,clamp(dt*6,0,1));
+    lavaPlane.position.y=G.lavaH;lavaGlow.position.y=G.lavaH+.06;
+    lavaGlow.material.opacity=.34+Math.sin(now()*2.2)*.14;
+    lavaLight.position.set(0,G.lavaH+3,0);lavaLight.intensity=2.6;
+    updatePadColors();
+    if(beacon){beacon.material.opacity=.22+Math.sin(now()*2.4)*.12;beacon.rotation.y+=dt*.6;}
+    if(beaconRing){beaconRing.material.opacity=.26+Math.sin(now()*2.4+1)*.14;beaconRing.rotation.z+=dt*.5;}
+    if(Math.random()<dt*10)burst(rnd(-15,15),G.lavaH+.1,rnd(-15,15),3,PAL.orange,1.6,3.2);
+  }else lavaLight.intensity=0;
+  cameraUpdate(dt);
+  if(G.screen==='hud')updateHUD();
+  else{$('vig').style.opacity=0;$('deadBanner').classList.remove('on');}
+}
+export function startLoop(){prevT=performance.now();requestAnimationFrame(frame);}

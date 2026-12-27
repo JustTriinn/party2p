@@ -1,0 +1,104 @@
+/* party2p — wiring module (split from the original single-file build) */
+import {PAL,PCOLS,MKEYS} from './constants.js';
+import {$,clamp,el} from './utils.js';
+import {S,G,me} from './state.js';
+import {A} from './audio.js';
+import {NET,netSend,netShutdown,netEvent,broadcastRoster,broadcastSettings,hostParty,joinParty,joinStatus} from './net.js';
+import {cycleSpectate} from './spectate.js';
+import {syncBots,startMatch} from './match.js';
+import {lobbyAvatars,refreshName} from './avatars.js';
+import {UI,showScreen,refreshLobby,refreshPause,toast,leaveToMenu,goMenu} from './ui.js';
+import {renderer,camera,Post} from './renderer.js';
+
+export function applyName(){
+  var v=$('myName').value.trim().slice(0,14);if(!v)return;
+  S.name=v;var p=me();if(!p)return;
+  p.name=v;refreshName(p);
+  if(NET.role==='host'){broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
+  else if(NET.role==='guest')netSend(NET.hostConn,{t:'ev',k:'setname',n:v});
+}
+export function setColor(i){
+  S.col=PCOLS[i];var p=me();if(!p)return;
+  p.col=PCOLS[i];refreshName(p);
+  if(NET.role==='host'){broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
+  else if(NET.role==='guest')netSend(NET.hostConn,{t:'ev',k:'setcolor',c:PCOLS[i]});
+  refreshLobby();
+}
+export function toggleMute(){
+  A.init();
+  var off=A.toggle(),b=$('muteBtn');
+  b.textContent=off?'SOUND: OFF':'SOUND: ON';b.classList.toggle('off',off);
+}
+export function resume(){G.paused=false;showScreen('hud');}
+export function doJoin(){
+  var code=$('joinCode').value.trim().toUpperCase();
+  if(code.length!==5){joinStatus('Codes are exactly 5 characters, e.g. K7QMX.',true);return;}
+  var nm=$('joinName').value.trim().slice(0,14);if(nm)S.name=nm;
+  joinParty(code);
+}
+export function bindUI(){
+  var cols=[PAL.magenta,PAL.cyan,PAL.acid,PAL.amber,PAL.violet,PAL.orange,PAL.magenta,PAL.cyan],tl=$('titleLetters');
+  'PARTY2P'.split('').forEach(function(ch,i){
+    var s=el('span',null,ch);s.style.color=cols[i%cols.length];s.style.animationDelay=(i*.13)+'s';tl.appendChild(s);
+  });
+  var sw=$('swatches');
+  PCOLS.forEach(function(c,i){
+    var b=el('button','sw');b.style.background=c;b.title='Colour '+(i+1);
+    b.onclick=function(){A.sfx('click');setColor(i);};sw.appendChild(b);
+  });
+  function click(id,fn){var e=$(id);if(e)e.onclick=function(){A.init();A.resume();A.sfx('click');fn();};}
+  click('btnSolo',function(){hostParty(true);});
+  click('btnHost',function(){hostParty(false);});
+  click('btnJoin',function(){
+    $('joinName').value=S.name;$('joinCode').value='';
+    joinStatus('Peer-to-peer over WebRTC. Both players need internet for the handshake; after that game data flows directly between you.');
+    showScreen('join');setTimeout(function(){$('joinCode').focus();},80);
+  });
+  click('btnHow',function(){UI.howBack='menu';showScreen('howto');});
+  click('btnHowBack',function(){showScreen(UI.howBack);});
+  click('btnJoinBack',function(){netShutdown();goMenu();});
+  click('btnJoinGo',doJoin);
+  click('btnStart',startMatch);
+  click('btnLeave',leaveToMenu);
+  click('btnCopy',function(){
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(NET.code).then(function(){toast('Code copied: '+NET.code,PAL.acid);},function(){toast('Select the code and copy it manually',PAL.amber);});
+    }else toast('Select the code and copy it manually',PAL.amber);
+  });
+  click('botsMinus',function(){S.bots=clamp(S.bots-1,0,7);syncBots();broadcastRoster();lobbyAvatars();broadcastSettings();});
+  click('botsPlus',function(){S.bots=clamp(S.bots+1,0,7);syncBots();broadcastRoster();lobbyAvatars();broadcastSettings();});
+  click('roundsMinus',function(){S.rounds=clamp(S.rounds-1,1,6);broadcastSettings();});
+  click('roundsPlus',function(){S.rounds=clamp(S.rounds+1,1,6);broadcastSettings();});
+  click('btnShuffle',function(){S.order=MKEYS.slice().sort(function(){return Math.random()-.5;});broadcastSettings();});
+  Array.prototype.forEach.call($('diffSeg').children,function(b){b.onclick=function(){A.sfx('click');S.diff=b.dataset.d;broadcastSettings();};});
+  Array.prototype.forEach.call($('tempoSeg').children,function(b){b.onclick=function(){A.sfx('click');S.tempo=+b.dataset.t;broadcastSettings();};});
+  click('btnReady',function(){var p=me();if(!p)return;p.ready=!p.ready;netSend(NET.hostConn,{t:'ev',k:'ready',v:p.ready});refreshLobby();});
+  $('myName').addEventListener('change',applyName);
+  $('myName').addEventListener('blur',applyName);
+  click('btnAgain',startMatch);
+  click('btnToLobby',function(){if(NET.role==='host')netEvent('lobby');});
+  click('btnPodLeave',leaveToMenu);
+  click('btnResume',resume);
+  click('btnRestart',function(){if(NET.role==='host'){G.paused=false;startMatch();}});
+  click('btnPauseHow',function(){UI.howBack='pause';showScreen('howto');});
+  click('btnPauseLeave',leaveToMenu);
+  $('specPrev').onclick=function(e){e.stopPropagation();A.init();A.resume();cycleSpectate(-1);};
+  $('specNext').onclick=function(e){e.stopPropagation();A.init();A.resume();cycleSpectate(1);};
+  $('sensRange').oninput=function(e){S.sens=+e.target.value;$('sensVal').textContent=S.sens.toFixed(1);};
+  $('fovRange').oninput=function(e){S.fov=+e.target.value;$('fovVal').textContent=Math.round(S.fov);};
+  Array.prototype.forEach.call($('invSeg').children,function(b){b.onclick=function(){A.sfx('click');S.invert=+b.dataset.i;refreshPause();};});
+  $('muteBtn').onclick=function(){A.init();A.resume();toggleMute();};
+  $('joinCode').addEventListener('input',function(e){e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);});
+  $('chatin').addEventListener('blur',function(){$('chatin').classList.remove('on');});
+  addEventListener('resize',onResize);
+  addEventListener('orientationchange',function(){setTimeout(onResize,250);});
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden&&G.screen==='hud'&&['countdown','play'].indexOf(G.phase)>=0&&NET.role==='host'&&NET.conns.size===0){G.paused=true;showScreen('pause');}
+  });
+}
+export function onResize(){
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
+  renderer.setSize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  Post.resize();
+}
