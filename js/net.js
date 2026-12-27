@@ -182,7 +182,7 @@ export function rosterRows(){return Array.from(players.values()).map(function(p)
 export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order,tempo:S.tempo};}
 export function currentRoundState(){
   return {mode:G.mode,idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),ph:G.ph,holder:G.holder,
-    prevHolder:G.prevHolder,passCd:G.passCd,backT:G.backT,fuse:G.fuse,lavaH:G.lavaH,
+    prevHolder:G.prevHolder,passCd:G.passCd,backT:G.backT,fuse:G.fuse,lavaH:G.lavaH,seed:G.lavaSeed,
     timer:G.timer,td:G.td,tt:G.tt,alive:aliveList().map(function(p){return p.id;}),
     fin:partList().filter(function(p){return p.finished;}).map(function(p){return p.id;}),
     sudden:G.sudden,
@@ -562,11 +562,12 @@ function guestData(d){
     NET.welcomed=true;setME(d.id);mergeRoster(d.roster);Object.assign(S,d.settings);
     if(['countdown','play'].indexOf(d.phase)>=0&&d.round){
       var r=d.round;resetRound(r.mode);G.ridx=r.idx;G.order=r.order;
+      if(r.seed!==undefined)G.lavaSeed=r.seed; /* join mid-round: rebuild the host's exact course */
       G.tiles=r.tiles.map(function(v){return !!v;});G.ph=r.ph;G.sudden=!!r.sudden;G.holder=r.holder;
       G.prevHolder=r.prevHolder||null;G.passCd=r.passCd||0;G.backT=r.backT||0;
       G.fuse=r.fuse!=null?r.fuse:G.tt;G.lavaH=G.lavaTarget=(r.lavaH!=null?r.lavaH:LAVA_START);
       G.timer=r.timer;G.td=r.td;G.tt=r.tt;
-      buildArena(r.mode);
+      buildArena(r.mode,G.lavaSeed);
       G.tiles.forEach(function(v,k){if(!v)setTileVisual(k,false,0);});
       statuePhase(G.ph);updatePadColors();
       var sp=new Map(r.spawns);

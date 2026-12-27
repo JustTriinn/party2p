@@ -1,6 +1,6 @@
 /* party2p — world module (split from the original single-file build) */
 import {PAL,GRID,TILE,NT} from './constants.js';
-import {lin,clamp,rnd} from './utils.js';
+import {lin,clamp,rnd,mulberry32} from './utils.js';
 import {scene,key} from './renderer.js';
 import {GEO,std,glow,mesh} from './assets.js';
 import {burst} from './confetti.js';
@@ -44,39 +44,67 @@ export function groundAt(mode,x,y,z,prevY){
   }
   return 0;
 }
-/* guaranteed-connected spiral "stairs": consecutive steps rise by DH=.5 (well under
-   the ~1.6m jump apex from JUMP=8.8/GRAV=24) and their footprints overlap, so every
-   step is reachable from the previous one. Slabs are .6 thick (top h, bottom h-.6):
-   - ramp starts at h=1.1 so its bottom sits flush on the .5-topped base slab;
-   - step pitch DA=.30 keeps centre spacing (~3m) inside the pad width (4.2), giving
-     a continuous stair with a visible riser at each overlap band;
-   - inner ring decorates the column core without touching the stair footprint;
-   - balconies/ledges are raised +.6 and pushed to clear radial ground so they never
-     interpenetrate the main stair slabs;
-   - the summit clears the last step and stays above max lava height for every
-     difficulty (LAVA_START + rise*modeTime). */
-export function lavaPlatforms(){
-  var P=[],k,a;
-  P.push({x:0,z:0,w:19,d:19,h:.5,c:PAL.violet,kind:'base'});
-  var R=10,TILE_R=4.2,DA=.30,DH=.5,H0=1.1,N=76; /* ~3.6 turns, ~39m of climb */
+/* Randomly generated parkour tower. Every round a fresh seed produces a rising
+   chain of pads whose gaps and steps are guaranteed reachable (rise <= .5 per pad
+   — well under the ~1.6m jump apex from JUMP=8.8/GRAV=24 — and edge-to-edge gap
+   <= 1.7m, or the next pad is higher which lets the jump arc shorten it). The
+   chain wanders around the arena like a random walk, sometimes doubling back as
+   an optional shortcut, and ends on a big summit pad that always stays above the
+   maximum lava height (LAVA_START + rise*modeTime) for every difficulty.
+   Decorative pillars sit between the path's loops; slabs are .6 thick (top h). */
+var LAVA_MAX_H=0;
+export function lavaSummitH(){return LAVA_MAX_H;}
+export function lavaPlatforms(seed){
+  var rng=mulberry32((seed>>>0)||((Math.random()*4294967295)>>>0));
+  var LIM=13.8; /* pad centres stay well inside LAVA_LIMIT(20): summit is +3.2 further out */
+  var P=[{x:0,z:0,w:19,d:19,h:.5,c:PAL.violet,kind:'base'}];
+  var x=0,z=0,h=.5,ang=rng()*Math.PI*2,k,t;
+  var N=62+((rng()*14)|0);
+  var cols=[PAL.cyan,PAL.violet,PAL.blue,PAL.amber];
   for(k=0;k<N;k++){
-    a=k*DA;
-    P.push({x:Math.sin(a)*R,z:Math.cos(a)*R,w:TILE_R,d:TILE_R,h:H0+k*DH,c:(k%6===5)?PAL.amber:PAL.cyan,kind:'ramp'});
+    /* random walk heading, steered back toward the middle when it drifts out */
+    var cx,cz;
+    for(t=0;t<8;t++){
+      ang+=(rng()-.5)*1.7;
+      if(Math.hypot(x,z)>LIM*.72){
+        var toC=Math.atan2(-x,-z)-ang;
+        toC=((toC+Math.PI*3)%(Math.PI*2))-Math.PI; /* normalise to (-pi,pi] */
+        ang+=clamp(toC,-.6,.6);
+      }
+      cx=x-Math.sin(ang)*3;cz=z-Math.cos(ang)*3;
+      if(Math.hypot(cx,cz)<=LIM)break;
+    }
+    var ch=h+.35+rng()*.15; /* half-metre-ish steps, always climbing */
+    var w=2.6+rng()*1.9;
+    P.push({x:cx,z:cz,w:w,d:w,h:ch,c:cols[(k%5===4)?3:k%4],kind:'ramp'});
+    x=cx;z=cz;h=ch;
+    /* occasional side ledge / rest balcony branching off this pad — placed at a
+       distance that keeps it reachable from the path pad it hangs off */
+    if(rng()<.3){
+      var ba=ang+(rng()<.5?1:-1)*(1.4+rng()),bw=2.2+rng()*1.6;
+      var bd=1.2+(w+bw)/2,bx=x+Math.sin(ba)*bd,bz=z+Math.cos(ba)*bd;
+      if(Math.hypot(bx,bz)<=LIM){
+        P.push({x:bx,z:bz,w:bw,d:bw,h:h+(rng()<.5?.5:-.25),c:PAL.amber,kind:'balcony'});
+      }
+    }
   }
+  /* final stretch: a tighter hop up onto the big summit pad (steered inward) */
+  for(t=0;t<8;t++){
+    ang=Math.atan2(-x,-z)+(rng()-.5)*2.4;
+    cx=x-Math.sin(ang)*2.6;cz=z-Math.cos(ang)*2.6;
+    if(Math.hypot(cx,cz)<=LIM-2.6)break;
+  }
+  var sh=h+.5;
+  P.push({x:cx,z:cz,w:2.4,d:2.4,h:sh,c:PAL.cyan,kind:'ramp'});
+  x=cx;z=cz;h=sh;
+  var top=h+.6+rng()*.4;
+  P.push({x:x-Math.sin(ang)*3.2,z:z-Math.cos(ang)*3.2,w:9,d:9,h:top,c:PAL.acid,kind:'summit'});
+  /* decorative inner-ring pillars (never part of the climbable path) */
   for(k=0;k<18;k++){
-    a=k*(Math.PI*2/18);
-    P.push({x:Math.sin(a)*4.2,z:Math.cos(a)*4.2,w:2.8,d:2.8,h:1.1+k*.15,c:PAL.blue,kind:'inner'});
+    var ia=k*(Math.PI*2/18)+rng()*.3;
+    P.push({x:Math.sin(ia)*4.2,z:Math.cos(ia)*4.2,w:2.8,d:2.8,h:1.1+k*.15+rng()*.6,c:PAL.blue,kind:'inner'});
   }
-  for(k=5;k<N-1;k+=6){
-    a=k*DA;
-    P.push({x:Math.sin(a)*(R+5.3),z:Math.cos(a)*(R+5.3),w:4.8,d:4.8,h:H0+k*DH+.6,c:PAL.amber,kind:'balcony'});
-  }
-  for(k=2;k<N-2;k+=8){
-    a=k*DA;
-    P.push({x:Math.sin(a)*(R-5.2),z:Math.cos(a)*(R-5.2),w:3.4,d:3.4,h:H0+k*DH+.6,c:PAL.violet,kind:'ledge'});
-  }
-  a=N*DA;
-  P.push({x:Math.sin(a)*R,z:Math.cos(a)*R,w:9,d:9,h:H0+N*DH+.5,c:PAL.acid,kind:'summit'});
+  LAVA_MAX_H=top;
   return P;
 }
 function buildLavaPads(plats){
@@ -116,7 +144,7 @@ export function updatePadColors(){
   });
   if(dirty){lavaSlabs.instanceColor.needsUpdate=true;lavaCaps.instanceColor.needsUpdate=true;}
 }
-export function buildArena(mode){
+export function buildArena(mode,seed){
   destroyWorld();
   var i,j,m;
   if(mode==='tile'){
@@ -156,7 +184,7 @@ export function buildArena(mode){
     [[0,-14,28.6,.6],[0,14,28.6,.6],[-14,0,.6,28.6],[14,0,.6,28.6]].forEach(function(w){
       mesh(GEO.box,std(PAL.violet),w[0],.8,w[1],w[2],1.6,w[3],worldGroup);});
   }else if(mode==='lava'){
-    var plats=lavaPlatforms();
+    var plats=lavaPlatforms(seed);
     buildLavaPads(plats);
     var summit=plats[plats.length-1];
     beacon=mesh(GEO.box,new THREE.MeshBasicMaterial({color:lin(PAL.acid),transparent:true,opacity:.3,fog:false}),

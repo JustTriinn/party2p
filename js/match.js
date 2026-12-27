@@ -14,6 +14,8 @@ export function resetRound(mode){
   G.sudden=false;G.sudT=0;G.ph=0;G.phT=rnd(d.gr[0],d.gr[1]);G.graceT=d.grace;
   G.holder=null;G.prevHolder=null;G.passCd=0;G.backT=0;G.tt=d.tt;G.fuse=d.tt;G.reholder=0;G.finishN=0;G.ending=0;G.countN=99;
   G.lavaH=LAVA_START;G.lavaTarget=LAVA_START;G.lavaRise=d.rise;G.deadCause='';G.spectateId=null;
+  /* fresh random parkour layout every round (seed is shared via the round event) */
+  if(mode==='lava')G.lavaSeed=(Math.random()*4294967295)>>>0;
 }
 export function spawnsFor(mode,pl){
   var out=new Map(),n=pl.length;
@@ -32,7 +34,9 @@ export function spawnsFor(mode,pl){
   return out;
 }
 export function applyRound(d){
-  G.ridx=d.idx;G.order=d.order;resetRound(d.mode);buildArena(d.mode);
+  G.ridx=d.idx;G.order=d.order;resetRound(d.mode);
+  if(d.seed!==undefined)G.lavaSeed=d.seed; /* host's seed keeps every client on the same course */
+  buildArena(d.mode,G.lavaSeed);
   var spec=new Map((d.roster||[]).map(function(r){return [r.id,r.spec];})),sp=new Map(d.spawns);
   players.forEach(function(p){
     p.spec=spec.get(p.id)||false;p.alive=!p.spec;p.finished=false;p.place=0;p.vx=p.vz=p.vy=p.speed=0;
@@ -50,7 +54,7 @@ export function applyRound(d){
 export function beginRound(){
   players.forEach(function(p){p.spec=false;});
   var pl=partList(),mode=G.order[G.ridx],sp=spawnsFor(mode,pl);
-  netEvent('round',{mode:mode,idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries())});
+  netEvent('round',{mode:mode,idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries()),seed:G.lavaSeed});
 }
 export function startMatch(){
   if(NET.role!=='host')return;

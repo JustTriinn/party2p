@@ -7,7 +7,7 @@ export const MODES={
   tile:{name:'TILE TREMOR',col:PAL.amber,time:75,tag:'Tiles crumble underfoot — last bean standing'},
   freeze:{name:'FREEZE FRAME',col:PAL.cyan,time:65,tag:'Run on green — freeze on red'},
   tag:{name:'HOT POTATO',col:PAL.magenta,time:95,tag:'Pass the TNT — the fuse keeps burning through every pass'},
-  lava:{name:'FLOOR IS LAVA',col:PAL.orange,time:85,tag:'Follow the spiral ramp up — half a metre per pad, beacon marks the summit'}
+  lava:{name:'FLOOR IS LAVA',col:PAL.orange,time:85,tag:'Random parkour tower each round — hop the winding pads up, beacon marks the summit'}
 };
 export const MKEYS=['tile','freeze','tag','lava'];
 export const DIFFS={
