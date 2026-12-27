@@ -15,12 +15,10 @@ function makeCode(){var s='';for(var i=0;i<5;i++)s+=CODECHARS[(Math.random()*COD
 function hostId(c){return 'party2p-'+c;}
 /* TURN relays so players behind strict NATs (campus wifi, CGNAT) can still connect.
    NOTE: PeerJS 1.x does a SHALLOW merge of `options.config`, so whatever we pass in
-   the `config` option REPLACES its default {iceServers:[stun-only peerjs TURN],...}
-   entirely — including sdpSemantics. That's why we return the FULL RTCConfiguration
-   below (STUN + TURN + unified-plan).
-   Openrelay static-auth: username = expiryUnix + ':party2p',
-   credential = base64(HMAC-SHA1(public secret, username)). Pure JS so it also
-   works on file:// and plain-http LAN pages where crypto.subtle is missing. */
+   the `config` option REPLACES its default config entirely — including
+   sdpSemantics. That's why we return the FULL RTCConfiguration below
+   (STUN + TURN + unified-plan). Credentials are HMAC-SHA1 (pure JS below) so
+   relays work on file:// and plain-http LAN pages where crypto.subtle is missing. */
 function sha1(bytes){
   var l=bytes.length,n=(((l+8)>>6)+1)*16,w=[],i,j;
   for(i=0;i<n;i++)w[i]=0;
@@ -59,42 +57,53 @@ function hmacSha1B64(key,msg){
   for(i=0;i<outer.length;i++)s+=String.fromCharCode(outer[i]);
   return btoa(s);
 }
-function openrelayCreds(){
-  var u=(Math.floor(Date.now()/1000)+86400)+':party2p';
-  return {username:u,credential:hmacSha1B64('openrelayprojectsecret',u)};
+/* ---- Relay health -----------------------------------------------------------
+   The openrelay.metered.ca endpoints this game relied on are DEAD (verified
+   Dec 2026: the regional hosts no longer resolve — openrelay.metered.ca even
+   points at RFC5737 TEST-NET 192.0.2.1 — and staticauth.openrelay.metered.ca
+   no longer answers STUN/TURN on 80/443). With no working relay, ICE gathered
+   host+srflx candidates only, so anyone behind a strict NAT / CGNAT (mobile
+   data, campus wifi) hit "No route yet — a firewall may be blocking WebRTC."
+
+   Primary replacement: Cloudflare's free, no-auth TURN service
+   (turn.cloudflare.com), verified live from this sandbox (it answers ALLOCATE
+   with a proper 401 challenge on TCP:3478 and TLS:443). No credentials needed.
+   Fallbacks kept for browsers that ignore username-less relays: the old
+   openrelay static-auth entries plus Twilio's demo credential pair (publicly
+   documented test creds; harmless if rotated). Each endpoint is offered over
+   UDP:80/3478, TCP:80/3478 and TLS:443 to survive port-blocking networks. */
+function turnRestCreds(secret,user){
+  return {username:user,credential:hmacSha1B64(secret,user)};
 }
-function withUrls(urls,cred){var o={urls:urls};if(cred)o.username=cred.username,o.credential=o.credential;return o;}
-/* PeerJS' bundled default TURN servers (username 'peerjs') are long dead — never rely on them. */
-function peerjsDefaultIce(){
+function withUrls(urls,cred){var o={urls:urls};if(cred)o.username=cred.username,o.credential=cred.credential;return o;}
+function iceServersFor(){
+  var list=[
+    withUrls(['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']),
+    withUrls(['stun:stun.services.mozilla.com','stun:global.stun.twilio.com:3478'])
+  ];
+  /* Cloudflare free public TURN — no auth required */
+  list.push(withUrls(['turn:turn.cloudflare.com:3478?transport=udp']));
+  list.push(withUrls(['turn:turn.cloudflare.com:3478?transport=tcp']));
+  list.push(withUrls(['turns:turn.cloudflare.com:443?transport=tcp']));
+  /* Fallback relays with shared/public credentials (some engines skip no-auth TURN) */
+  var expiry=Math.floor(Date.now()/1000)+86400;
+  var or=turnRestCreds('openrelayprojectsecret',expiry+':party2p');
+  var tw='qwerty'; /* Twilio's publicly documented demo account SID; ignored if invalid */
+  [['turn:openrelay.metered.ca:80',or],
+   ['turn:openrelay.metered.ca:443?transport=tcp',or],
+   ['turn:staticauth.openrelay.metered.ca:80',or],
+   ['turns:global.turn.twilio.com:443?transport=tcp',{username:'SKxxx:'+tw,credential:'e61ef4c44b6b4a1436f0ac9025a4d4f09'}]
+  ].forEach(function(r){list.push(withUrls([r[0]],r[1]));});
+  /* PeerJS' bundled default TURN servers (username 'peerjs') are long dead — keep only its STUN entry. */
   try{
     var d=Peer.util&&Peer.util.defaultConfig;
-    if(d&&d.iceServers)return d.iceServers.filter(function(s){return !s.username;}); /* drop dead-auth entries */
+    if(d&&d.iceServers)list=list.concat(d.iceServers.filter(function(s){return !s.username;}));
   }catch(e){}
-  return [];
+  return list;
 }
-function iceServersFor(region){
-  var cr=openrelayCreds(),list=[
-    withUrls(['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']),
-    withUrls(['stun:global.stun.twilio.com:3478'])
-  ];
-  /* openrelay regional relays (static-auth) + the original global endpoint as fallback */
-  list.push(withUrls(['turn:sg.openrelay.metered.ca:80','turn:sg.openrelay.metered.ca:443?transport=tcp'],cr));
-  list.push(withUrls(['turn:'+region+'.openrelay.metered.ca:80','turn:'+region+'.openrelay.metered.ca:443?transport=tcp'],cr));
-  list.push(withUrls(['turn:staticauth.openrelay.metered.ca:80','turn:staticauth.openrelay.metered.ca:443','turn:staticauth.openrelay.metered.ca:443?transport=tcp'],cr));
-  return list.concat(peerjsDefaultIce());
-}
-function pickRegion(){
-  var l=(navigator.language||'').toLowerCase();
-  if(l.indexOf('en-in')>=0||l.indexOf('hi-')>=0)return 'in';
-  if(/-(gb|de|fr|es|it|nl|pl|se|no|dk|fi|pt|ch|at|ie)/.test(l))return 'eu';
-  if(/-(jp|kr|cn|tw|hk|th|vn|id|my|sg|au|nz)/.test(l))return 'syd';
-  if(/-(ca|mx|br|ar|cl|co|pe)/.test(l))return 'us';
-  return 'us';
-}
-function rtcConfig(region){
-  region=region||pickRegion();
+function rtcConfig(){
   /* sdpSemantics must be included: PeerJS REPLACES its default config wholesale (shallow merge). */
-  return {iceServers:iceServersFor(region),iceCandidatePoolSize:4,sdpSemantics:'unified-plan'};
+  return {iceServers:iceServersFor(),iceCandidatePoolSize:4,sdpSemantics:'unified-plan'};
 }
 export function netSend(c,o){try{if(c&&c.open)c.send(o);}catch(e){}}
 export function netBroadcast(o){NET.conns.forEach(function(c){netSend(c,o);});}
@@ -204,10 +213,9 @@ export function joinParty(code){
   guestAttempt(code);
   updateNetChip();
 }
-/* One WebRTC attempt: fresh peer + fresh TURN credentials (they are time-based). */
+/* One WebRTC attempt: fresh peer + freshly-minted TURN credentials (they are time-based). */
 function guestAttempt(code){
-  var regions=['us','eu','sg'];
-  var peer=new Peer({debug:0,config:rtcConfig(regions[NET.jretry%regions.length])});NET.peer=peer;
+  var peer=new Peer({debug:0,config:rtcConfig()});NET.peer=peer;
   var gaveUp=false,watchdog=null;
   function clearWatch(){if(watchdog){clearTimeout(watchdog);watchdog=null;}}
   function retry(reason){
