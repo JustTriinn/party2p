@@ -207,7 +207,10 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
   p.vy-=GRAV*dt;p.y+=p.vy*dt;
   var g=groundAt(G.mode,p.x,p.y,p.z,prevY);
   p.wasGround=p.grounded;p.grounded=false;
-  if(g!==null&&p.y<=g+.001&&p.vy<=0){p.y=g;p.vy=0;p.grounded=true;}
+  /* only land on a surface we were above last frame — otherwise a player who is
+     already below a platform (falling through a crumbled tile / under a pad)
+     gets snapped back up onto it instead of continuing to fall */
+  if(g!==null&&p.y<=g+.001&&p.vy<=0&&prevY>=g-.05){p.y=g;p.vy=0;p.grounded=true;}
   if(jump&&p.grounded){p.vy=JUMP;p.grounded=false;if(p.id===ME)A.sfx('jump');}
   if(p.id===ME&&p.grounded&&!p.wasGround)A.sfx('land');
   p.speed=Math.hypot(p.vx,p.vz);

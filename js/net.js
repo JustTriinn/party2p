@@ -190,7 +190,9 @@ export function rosterRows(){return Array.from(players.values()).map(function(p)
   return {id:p.id,n:p.name,c:p.col,bot:p.bot,host:p.host,ready:p.ready,score:p.score,spec:p.spec};});}
 export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order,tempo:S.tempo};}
 export function currentRoundState(){
-  return {mode:G.mode,idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),ph:G.ph,holder:G.holder,
+  /* tw = pending tile warnings (index:remaining seconds) so a guest joining
+     mid-round sees the same red tint on about-to-crumble tiles as everyone else */
+  return {mode:G.mode,idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),tw:Object.assign({},G.tileT),ph:G.ph,holder:G.holder,
     prevHolder:G.prevHolder,passCd:G.passCd,backT:G.backT,fuse:G.fuse,lavaH:G.lavaH,seed:G.lavaSeed,
     timer:G.timer,td:G.td,tt:G.tt,alive:aliveList().map(function(p){return p.id;}),
     fin:partList().filter(function(p){return p.finished;}).map(function(p){return p.id;}),
@@ -610,6 +612,8 @@ function guestData(d){
       var r=d.round;resetRound(r.mode);G.ridx=r.idx;G.order=r.order;
       if(r.seed!==undefined)G.lavaSeed=r.seed; /* join mid-round: rebuild the host's exact course */
       G.tiles=r.tiles.map(function(v){return !!v;});G.ph=r.ph;G.sudden=!!r.sudden;G.holder=r.holder;
+      /* restore pending tile warnings so the crumble tint matches the host */
+      if(r.tw)Object.keys(r.tw).forEach(function(key){var k=+key;if(G.tiles[k]){G.tileT[k]=r.tw[key];G.tileW[k]=r.tw[key];}});
       G.prevHolder=r.prevHolder||null;G.passCd=r.passCd||0;G.backT=r.backT||0;
       G.fuse=r.fuse!=null?r.fuse:G.tt;G.lavaH=G.lavaTarget=(r.lavaH!=null?r.lavaH:LAVA_START);
       G.timer=r.timer;G.td=r.td;G.tt=r.tt;
