@@ -51,8 +51,8 @@ function connectPkt(cid){
 function subscribePkt(pid,topic){
   return pkt(8,2,[((pid>>8)&255),pid&255].concat(sf([],topic),[0]));
 }
-function publishPkt(topic,str){
-  var b=u8(str);return pkt(3,0,sf([],topic).concat(b));
+function publishPkt(topic,str,retain){
+  var b=u8(str);return pkt(3,retain?1:0,sf([],topic).concat(b));
 }
 /* FNV-1a — not secret, just enough to make a topic unguessable from the code. */
 function h36(s){
@@ -160,15 +160,16 @@ function mkSession(base){
   };
   /* Immediate for control messages; position/stream chatter is coalesced so a
      shared public broker sees 8 msg/s per player instead of 20. */
-  S.pub=function(topic,obj){
-    var k=topic+':'+(obj&&obj.t);
+  S.pub=function(topic,obj,retain){
     if(obj&&(obj.t==='ps'||obj.t==='snap')){S.pending_out=S.pending_out||{};S.pending_out[topic]=S.pending_out[topic]||{};S.pending_out[topic][obj.t]=obj;startFlush();return;}
     if(obj&&obj.t==='bye'){delete (S.pending_out||{})[topic];}
-    send(topic,obj);
+    return send(topic,obj,retain);
   };
-  function send(topic,obj){
+  /* obj===null publishes an empty payload, which with retain=true is how MQTT
+     deletes a retained entry (used to delist a party). */
+  function send(topic,obj,retain){
     if(S.state!=='online'||!S.sock)return false;
-    try{S.sock.send(publishPkt(topic,JSON.stringify(obj)));return true;}catch(e){return false;}
+    try{S.sock.send(publishPkt(topic,obj==null?'':JSON.stringify(obj),retain));return true;}catch(e){return false;}
   }
   function startFlush(){
     if(S.flushT||S.dead)return;

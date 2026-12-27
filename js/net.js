@@ -9,6 +9,7 @@ import {resetRound,checkEnd,eliminate,syncBots} from './match.js';
 import {toast,refreshLobby,showScreen,announce,leaveToMenu} from './ui.js';
 import {handleEvent} from './events.js';
 import {dropSession,relayBase,relayGuestSide,relayHostSide,h36} from './relay.js';
+import {listParty,delistParty} from './lobby.js';
 
 export const NET={role:'off',peer:null,conns:new Map(),hostConn:null,code:'',welcomed:false,retry:0,jretry:0,diag:'',lastError:'',
   seed:'',relay:{hosts:new Map(),guest:null,seen:new Set()}};
@@ -154,6 +155,9 @@ export function netSend(c,o){try{if(c&&c.open)c.send(o);}catch(e){}}
 export function netBroadcast(o){NET.conns.forEach(function(c){netSend(c,o);});}
 export function netEvent(k,data){var d=Object.assign({t:'ev',k:k},data||{});netBroadcast(d);handleEvent(d);}
 export function netShutdown(){
+  /* Delist first, while the directory socket is still up, so the retained
+     announcement is actually removed rather than left to expire. */
+  try{delistParty();}catch(e){}
   /* Detach relay conns first: their close() would emit removeGuest and fire
      toasts across a party that is already coming down. */
   try{NET.conns.forEach(function(c){if(c._relay)c.detach();else c.close();});}catch(e){}
@@ -324,9 +328,20 @@ function startGuestRelay(code){
   },30000);
   return true;
 }
+/* Public listing is opt-out. The getter is re-evaluated on every beat, so
+   flipping to CODE ONLY, starting a round, filling up or leaving all delist the
+   party without any extra bookkeeping — and returning to the lobby relists it. */
+function startDirectory(){
+  listParty(NET.code,function(){
+    if(!S.listed||G.solo||NET.role!=='host'||!NET.code)return null;
+    if(G.phase!=='lobby')return null;
+    if(players.size>=8)return null;
+    return {n:players.size,name:S.name,mode:S.order[0]||''};
+  });
+}
 function createHostPeer(code){
   var peer=new Peer(hostId(code),{debug:0,config:rtcConfig()});NET.peer=peer;
-  peer.on('open',function(){NET.neterrs=0;updateNetChip();refreshLobby();});
+  peer.on('open',function(){NET.neterrs=0;startDirectory();updateNetChip();refreshLobby();});
   peer.on('disconnected',function(){if(NET.peer===peer&&!peer.destroyed){try{peer.reconnect();}catch(e){}}});
   peer.on('connection',function(conn){
     watchGuestRoute(conn);

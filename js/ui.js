@@ -10,7 +10,7 @@ import {NET,netSend,netBroadcast,netShutdown,updateNetChip} from './net.js';
 import {resolveSpectate,spectateList} from './spectate.js';
 
 export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu'};
-var SCREENS=['menu','howto','join','lobby','results','podium','pause'];
+var SCREENS=['menu','howto','join','random','lobby','results','podium','pause'];
 export function isTouch(){return matchMedia('(pointer:coarse)').matches;}
 export function showScreen(name){
   G.screen=name;
@@ -49,6 +49,9 @@ export function refreshLobby(){
   $('lobbyTitle').textContent=isHost?'Your party':'Party lobby';
   $('codeWrap').style.display=(isHost&&NET.code)?'flex':'none';
   $('roomCode').textContent=NET.code||'-----';
+  $('privacyWrap').style.display=(isHost&&NET.code&&!G.solo)?'':'none';
+  $('btnPrivacy').textContent=S.listed?'PUBLIC · anyone can join':'CODE ONLY · invite only';
+  $('btnPrivacy').className='btn sm wide '+(S.listed?'v':'ghost');
   $('lobbyHint').innerHTML=isHost
     ?(NET.code?'Friends open party2p, hit <b>JOIN WITH CODE</b> and type the code above.':'Offline solo session — bots only. Leave and pick <b>HOST A PARTY</b> for a shareable code.')
     :'The host starts the match. Ready up so they know you are set.';
@@ -92,6 +95,28 @@ export function refreshLobby(){
   $('guestSummary').innerHTML='Difficulty <b style="color:var(--magenta)">'+S.diff+'</b> · Rounds <b style="color:var(--cyan)">'+S.rounds+
     '</b> · Bots <b style="color:var(--violet)">'+S.bots+'</b> · Tempo <b style="color:var(--amber)">'+S.tempo+'×</b><br>Rotation: '+names.join(' → ');
   updateNetChip();
+}
+/* JOIN RANDOM list. Rows are rebuilt from the live directory, so a party that
+   fills up, goes code-only or starts a round disappears on the next update. */
+export function renderRandom(list,onJoin){
+  var r=$('randList');r.innerHTML='';
+  if(!list.length){
+    r.appendChild(el('div','row','No open parties yet.'));
+    $('randStatus').textContent='Nothing public right now. A host appears here only while their lobby is PUBLIC, not full and not mid-round — ask a friend to host, or host one yourself.';
+    return;
+  }
+  list.forEach(function(p){
+    var row=el('div','row');
+    row.appendChild(el('span','nm',p.name+"'s party"));
+    row.appendChild(el('span','tag bot',p.code));
+    row.appendChild(el('span','tag rdy',p.n+'/8'));
+    if(p.mode&&MODES[p.mode])row.appendChild(el('span','tag host',MODES[p.mode].name));
+    var b=el('button','btn sm c','JOIN');
+    b.onclick=function(){onJoin(p.code);};
+    row.appendChild(b);
+    r.appendChild(row);
+  });
+  $('randStatus').textContent=list.length+' open '+(list.length===1?'party':'parties')+' — pick one, or hit JOIN RANDOM.';
 }
 function medalColor(pl){return pl===1?PAL.amber:pl===2?PAL.cyan:pl===3?PAL.magenta:PAL.line;}
 export function buildResults(){
