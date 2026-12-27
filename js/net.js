@@ -8,8 +8,10 @@ import {buildAvatar,destroyAvatar,destroyAllAvatars,lobbyAvatars,refreshName} fr
 import {resetRound,checkEnd,eliminate,syncBots} from './match.js';
 import {toast,refreshLobby,showScreen,announce,leaveToMenu} from './ui.js';
 import {handleEvent} from './events.js';
+import {dropSession,relayBase,relayGuestSide,relayHostSide,h36} from './relay.js';
 
-export const NET={role:'off',peer:null,conns:new Map(),hostConn:null,code:'',welcomed:false,retry:0,jretry:0,diag:'',lastError:''};
+export const NET={role:'off',peer:null,conns:new Map(),hostConn:null,code:'',welcomed:false,retry:0,jretry:0,diag:'',lastError:'',
+  seed:'',relay:{hosts:new Map(),guest:null,seen:new Set()}};
 var CODECHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function makeCode(){var s='';for(var i=0;i<5;i++)s+=CODECHARS[(Math.random()*CODECHARS.length)|0];return s;}
 /* The party code IS the peer id, and PeerJS ids are case-sensitive.
@@ -47,6 +49,11 @@ function hostId(c){return 'party2p-'+normCode(c);}
         re-gather often finds a route the first pass missed.
      4. Surface WHICH stage failed (signalling / code / ICE / host silent) so the
         player learns whether it is the network, the host, or the typed code.
+     5. When ICE fails anyway, relay.js mirrors the same JSON messages over MQTT in
+        an ordinary WSS socket to a public broker. Both peers then only need
+        outbound HTTPS, which is the one thing carrier NAT never blocks — that is
+        what actually connects a PC against a phone on 5G with no TURN server
+        anywhere. Direct WebRTC stays preferred; the broker is the fallback.
    Any extra static relays you own can go in RELAYS below and both sides will
    start using them automatically — nothing else needs changing. */
 var RELAYS=[]; /* e.g. {urls:['turn:turn.example.org:3478'],username:'u',credential:'p'} */
@@ -59,10 +66,13 @@ var RELAYS=[]; /* e.g. {urls:['turn:turn.example.org:3478'],username:'u',credent
    blocked by CORS — the game then behaves exactly like before (direct + STUN).
    Response shape expected: {ttl, iceServers:[{urls,username,credential}]} */
 var TURN_APIS=[
-  'https://numb.viagenie.ca/cgi-bin/numbmobac?server=checkcredentials&username='+encodeURIComponent(window.__turnUser||'')+'&mobilenet=wifi', /* NUMB/viagenie: needs a free account -> set window.__turnUser/__turnPass in index.html */
-  '/api/turn-creds',            /* same-origin endpoint if the host ever adds one */
-  'https://openrelay.metered.ca/api?version=1' /* dead right now (TEST-NET sinkhole) — kept for when it returns */
+  '/api/turn-creds',            /* same-origin: only answers if a real backend is ever added — GitHub Pages cannot serve this */
+  'https://openrelay.metered.ca/api?version=1' /* dead 2026-12-27 (sinkholes to 192.0.2.1); kept so it works again if it returns */
 ];
+/* The old viagenie entry was removed: numbmobac CHECKS an existing account's
+   credentials, it never returns an iceServers array, so pickTurnCreds could not
+   use it even with window.__turnUser set. Point window.__turnApi at a real
+   TURN REST endpoint (draft-uberti shape) to add your own issuer. */
 if(window.__turnApi)TURN_APIS.unshift(String(window.__turnApi)); /* override hook */
 var TURN={creds:null,until:0,bad:false,tries:0,pending:false};
 function withUrls(urls,cred){var o={urls:urls};if(cred)o.username=cred.username,o.credential=cred.credential;return o;}
@@ -116,11 +126,14 @@ if(typeof window!=='undefined'){
   });
 }
 function iceServersFor(){
+  /* Every hostname below was probed from a plain internet host on 2026-12-27.
+     stun.services.mozilla.com and stun.stunprotocol.org fail DNS outright now,
+     so they are replaced by voipstunt / pjsip / nextcloud-on-443. */
   var list=[
     withUrls(['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302',
               'stun:stun3.l.google.com:19302','stun:stun4.l.google.com:19302']),
-    withUrls(['stun:stun.services.mozilla.com:3478','stun:global.stun.twilio.com:3478']),
-    withUrls(['stun:stun.cloudflare.com:3478','stun:stun.voipbuster.com','stun:stun.stunprotocol.org:3478'])
+    withUrls(['stun:stun.cloudflare.com:3478','stun:stun.voipstunt.com:3478','stun:stun.pjsip.org:3478']),
+    withUrls(['stun:global.stun.twilio.com:3478','stun:stun.voipbuster.com:3478','stun:stun.nextcloud.com:443'])
   ];
   RELAYS.forEach(function(r){list.push(r);});
   /* Live TURN REST pair (refreshed by refreshTurn) — the only thing that can
@@ -141,8 +154,19 @@ export function netSend(c,o){try{if(c&&c.open)c.send(o);}catch(e){}}
 export function netBroadcast(o){NET.conns.forEach(function(c){netSend(c,o);});}
 export function netEvent(k,data){var d=Object.assign({t:'ev',k:k},data||{});netBroadcast(d);handleEvent(d);}
 export function netShutdown(){
-  try{NET.conns.forEach(function(c){c.close();});}catch(e){}
-  try{if(NET.hostConn)NET.hostConn.close();}catch(e){}
+  /* Detach relay conns first: their close() would emit removeGuest and fire
+     toasts across a party that is already coming down. */
+  try{NET.conns.forEach(function(c){if(c._relay)c.detach();else c.close();});}catch(e){}
+  try{if(NET.hostConn&&!NET.hostConn._relay)NET.hostConn.close();}catch(e){}
+  try{if(NET.hostConn&&NET.hostConn.detach)NET.hostConn.detach();}catch(e){}
+  try{
+    NET.relay.hosts.forEach(function(h){try{h.close();dropSession(h.base);}catch(e){}});
+  }catch(e){}
+  NET.relay.hosts.clear();
+  try{
+    if(NET.relay.guest){NET.relay.guest.detach();if(NET.seed)dropSession(relayBase(NET.code,NET.seed));}
+  }catch(e){}
+  NET.relay.guest=null;NET.relay.seen.clear();NET.seed='';
   try{if(NET.peer)NET.peer.destroy();}catch(e){}
   NET.conns.clear();NET.hostConn=null;NET.peer=null;NET.role='off';NET.welcomed=false;NET.code='';NET.diag='';
   updateNetChip();
@@ -213,25 +237,90 @@ function ensureTurnCreds(){
     }
   },1000);
 }
+/* Add a guest to the roster. Shared by the WebRTC path and the broker relay so
+   both routes produce exactly the same player state. */
+function greetGuest(conn,md,viaRelay){
+  if(conn._pid)return;                      /* hellos repeat until welcomed */
+  var id='C'+(NET.conns.size+1)+'_'+((Math.random()*90+10)|0);
+  NET.conns.set(id,conn);conn._pid=id;
+  var name=String((md&&(md.name||md.n))||'Player').slice(0,14);
+  if(Array.from(players.values()).some(function(p){return p.name===name;}))name+=((Math.random()*9)|0);
+  var p=mkPlayer(id,name,md&&(md.col||md.c)||PCOLS[players.size%PCOLS.length]);
+  p.spec=['countdown','play'].indexOf(G.phase)>=0;p.last=now();players.set(id,p);
+  var wel={t:'welcome',id:id,roster:rosterRows(),phase:G.phase,settings:settingsObj()};
+  if(p.spec)wel.round=currentRoundState();
+  netSend(conn,wel);
+  A.sfx('join');toast(name+' joined the party'+(viaRelay?' over the relay':'')+'!',viaRelay?PAL.cyan:PAL.acid);
+  broadcastRoster();
+  if(G.phase==='lobby')lobbyAvatars();else buildAvatar(p);
+  updateNetChip();
+}
+/* A guest whose ICE handshake is doomed (carrier NAT, no TURN reachable) never
+   fires 'open'. Detect that per guest and open the broker channel for it, so a
+   phone on 5G can still play against a PC instead of being told to give up. */
+function watchGuestRoute(conn){
+  if(conn._rwatch)return;conn._rwatch=1;
+  var seed=conn.peer;
+  if(!seed)return;
+  var done=false;
+  function go(){if(done)return;done=true;if(!conn._pid&&!conn.open)openHostRelay(seed);}
+  var pc=conn.peerConnection;
+  if(pc&&pc.addEventListener){
+    try{pc.addEventListener('iceconnectionstatechange',function(){
+      if(pc.iceConnectionState==='failed')go();
+    });}catch(e){}
+  }
+  setTimeout(go,16000);   /* ICE can stall silently instead of reporting 'failed' */
+}
+function openHostRelay(gseed){
+  if(NET.role!=='host'||!NET.code)return;
+  if(NET.relay.hosts.has(gseed)||NET.relay.seen.has(gseed))return;
+  NET.relay.seen.add(gseed);
+  var hs;
+  try{hs=relayHostSide(relayBase(NET.code,gseed),function(short,rc,first){
+    rc._relay=1;
+    rc.on('data',function(d){
+      if(!rc._pid){if(d&&d.t==='hello')greetGuest(rc,{name:d.n,col:d.c},true);return;}
+      hostData(rc,d);
+    });
+    rc.on('close',function(){removeGuest(rc);});
+    if(first&&first.t==='hello'&&!rc._pid)greetGuest(rc,{name:first.n,col:first.c},true);
+  });}catch(e){return;}
+  NET.relay.hosts.set(gseed,hs);
+  toast('A guest looks stuck behind strict NAT — opening relay route…',PAL.amber);
+}
+/* Guest half of the fallback: same JSON, carried by an MQTT broker over WSS.
+   Both sides derive the topic from the party code plus this peer's random id,
+   which the host already sees on the signalling 'connection' event. */
+function startGuestRelay(code){
+  if(NET.relay.guest||NET.welcomed)return false;
+  var seed=NET.seed;
+  if(!seed)return false;                    /* never got a peer id, so no shared salt */
+  var rc;
+  try{rc=relayGuestSide(relayBase(code,seed),h36(seed).slice(0,7));}catch(e){return false;}
+  NET.relay.guest=rc;NET.hostConn=rc;
+  G.lastHost=now();                         /* don't let the 20s stall watchdog cut us off */
+  setDiag('relay route');
+  joinStatus('Peer-to-peer was blocked by your networks, so both sides are routing through a public relay server. Expect a little extra lag.');
+  rc.on('data',function(d){guestData(d);});
+  rc.on('error',function(){if(!NET.welcomed)joinStatus('Relay route dropped. Ask the host to reload and host again, then rejoin.',true);});
+  rc.send({t:'hello',n:S.name,c:S.col});    /* loop.js keeps re-sending until welcomed */
+  setTimeout(function(){
+    if(NET.role==='guest'&&!NET.welcomed){
+      setDiag('relay failed');
+      joinStatus('The relay route found no host either. The host tab has to stay open on the party screen — reload it, host again, and rejoin.',true);
+      netShutdown();showScreen('join');
+    }
+  },30000);
+  return true;
+}
 function createHostPeer(code){
   var peer=new Peer(hostId(code),{debug:0,config:rtcConfig()});NET.peer=peer;
   peer.on('open',function(){NET.neterrs=0;updateNetChip();refreshLobby();});
   peer.on('disconnected',function(){if(NET.peer===peer&&!peer.destroyed){try{peer.reconnect();}catch(e){}}});
   peer.on('connection',function(conn){
-    conn.on('open',function(){
-      var id='C'+(NET.conns.size+1)+'_'+((Math.random()*90+10)|0);
-      NET.conns.set(id,conn);conn._pid=id;
-      var md=conn.metadata||{},name=String(md.name||'Player').slice(0,14);
-      if(Array.from(players.values()).some(function(p){return p.name===name;}))name+=((Math.random()*9)|0);
-      var p=mkPlayer(id,name,md.col||PCOLS[players.size%PCOLS.length]);
-      p.spec=['countdown','play'].indexOf(G.phase)>=0;p.last=now();players.set(id,p);
-      var wel={t:'welcome',id:id,roster:rosterRows(),phase:G.phase,settings:settingsObj()};
-      if(p.spec)wel.round=currentRoundState();
-      netSend(conn,wel);
-      A.sfx('join');toast(name+' joined the party!',PAL.acid);broadcastRoster();
-      if(G.phase==='lobby')lobbyAvatars();else buildAvatar(p);
-      updateNetChip();
-    });
+    watchGuestRoute(conn);
+    conn.on('open',function(){greetGuest(conn,conn.metadata||{});});
     conn.on('data',function(d){hostData(conn,d);});
     conn.on('close',function(){removeGuest(conn);});
     conn.on('error',function(){removeGuest(conn);});
@@ -325,14 +414,21 @@ function guestAttempt(code){
       G.lastHost=now(); /* reset the give-up timer in loop.js */
       setTimeout(function(){if(NET.role==='guest'&&!NET.welcomed)guestAttempt(code);},1200+NET.jretry*800);
     }else{
+      /* Every direct route failed. Before telling the player it is hopeless,
+         fall back to the broker relay — that is the path that survives CGNAT. */
+      if(startGuestRelay(code)){
+        joinStatus('No direct route after '+NET.jretry+' tries ('+(reason||'ICE failed')+'). Routing through a relay server now…');
+        return;
+      }
       setDiag('failed');
-      var nat='The game reached the internet fine but could not find a peer-to-peer route between your two networks — that is carrier NAT / a strict firewall, not a broken code or a broken app. Same-Wi-Fi works because peers never leave the LAN; over the internet both sides need a relay, and every free public TURN server is offline right now.';
-      joinStatus((reason||'Connection failed')+' '+nat+' Fixes that DO work: host on a mobile hotspot while the guest stays on Wi-Fi (different NAT types usually find a direct route), reload the host tab so it picks up fresh relay credentials, or play Solo Practice.',true);
+      var nat='The game reached the internet fine but found no peer-to-peer route between your two networks, and the relay fallback could not start either (it needs the host page still registered with the signalling server). That is carrier NAT / a strict firewall, not a broken code or a broken app. Same-Wi-Fi works because peers never leave the LAN.';
+      joinStatus((reason||'Connection failed')+' '+nat+' Fixes that DO work: keep the host tab open on the party screen and reload it, host on a mobile hotspot while the guest stays on Wi-Fi, or play Solo Practice.',true);
     }
   }
   peer.on('disconnected',function(){if(NET.peer===peer&&!peer.destroyed&&!NET.welcomed){try{peer.reconnect();}catch(e){}}});
   peer.on('open',function(){
     if(gaveUp)return;
+    NET.seed=peer.id||NET.seed;   /* the relay topic salt both sides need */
     signalled=true;setDiag('route…');
     var conn=peer.connect(hostId(code),{reliable:true,serialization:'json',metadata:{name:S.name,col:S.col}});
     NET.hostConn=conn;
@@ -437,6 +533,9 @@ function guestData(d){
   if(!d)return;
   G.lastHost=now();
   if(d.t==='welcome'){
+    /* On the relay path the guest repeats 'hello' until welcomed, so a second
+       welcome can arrive. Re-applying it would re-seat our player id mid-game. */
+    if(NET.welcomed)return;
     NET.welcomed=true;setME(d.id);mergeRoster(d.roster);Object.assign(S,d.settings);
     if(['countdown','play'].indexOf(d.phase)>=0&&d.round){
       var r=d.round;resetRound(r.mode);G.ridx=r.idx;G.order=r.order;
