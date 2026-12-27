@@ -9,11 +9,15 @@ import {resetRound,checkEnd,eliminate,syncBots} from './match.js';
 import {toast,refreshLobby,showScreen,announce,leaveToMenu} from './ui.js';
 import {handleEvent} from './events.js';
 
-export const NET={role:'off',peer:null,conns:new Map(),hostConn:null,code:'',welcomed:false,retry:0};
+export const NET={role:'off',peer:null,conns:new Map(),hostConn:null,code:'',welcomed:false,retry:0,jretry:0};
 var CODECHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function makeCode(){var s='';for(var i=0;i<5;i++)s+=CODECHARS[(Math.random()*CODECHARS.length)|0];return s;}
 function hostId(c){return 'party2p-'+c;}
-/* TURN relay so players behind strict NATs (campus wifi, CGNAT) can still connect.
+/* TURN relays so players behind strict NATs (campus wifi, CGNAT) can still connect.
+   NOTE: PeerJS 1.x does a SHALLOW merge of `options.config`, so whatever we pass in
+   the `config` option REPLACES its default {iceServers:[stun-only peerjs TURN],...}
+   entirely — including sdpSemantics. That's why we return the FULL RTCConfiguration
+   below (STUN + TURN + unified-plan).
    Openrelay static-auth: username = expiryUnix + ':party2p',
    credential = base64(HMAC-SHA1(public secret, username)). Pure JS so it also
    works on file:// and plain-http LAN pages where crypto.subtle is missing. */
@@ -55,13 +59,42 @@ function hmacSha1B64(key,msg){
   for(i=0;i<outer.length;i++)s+=String.fromCharCode(outer[i]);
   return btoa(s);
 }
-function rtcConfig(){
-  var u=(Math.floor(Date.now()/1000)+86400)+':party2p',c=hmacSha1B64('openrelayprojectsecret',u);
-  return {iceServers:[
-    {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']},
-    {urls:['turn:staticauth.openrelay.metered.ca:80','turn:staticauth.openrelay.metered.ca:443','turn:staticauth.openrelay.metered.ca:443?transport=tcp'],username:u,credential:c},
-    {urls:'turns:staticauth.openrelay.metered.ca:443?transport=tcp',username:u,credential:c}
-  ],iceCandidatePoolSize:4};
+function openrelayCreds(){
+  var u=(Math.floor(Date.now()/1000)+86400)+':party2p';
+  return {username:u,credential:hmacSha1B64('openrelayprojectsecret',u)};
+}
+function withUrls(urls,cred){var o={urls:urls};if(cred)o.username=cred.username,o.credential=o.credential;return o;}
+/* PeerJS' bundled default TURN servers (username 'peerjs') are long dead — never rely on them. */
+function peerjsDefaultIce(){
+  try{
+    var d=Peer.util&&Peer.util.defaultConfig;
+    if(d&&d.iceServers)return d.iceServers.filter(function(s){return !s.username;}); /* drop dead-auth entries */
+  }catch(e){}
+  return [];
+}
+function iceServersFor(region){
+  var cr=openrelayCreds(),list=[
+    withUrls(['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']),
+    withUrls(['stun:global.stun.twilio.com:3478'])
+  ];
+  /* openrelay regional relays (static-auth) + the original global endpoint as fallback */
+  list.push(withUrls(['turn:sg.openrelay.metered.ca:80','turn:sg.openrelay.metered.ca:443?transport=tcp'],cr));
+  list.push(withUrls(['turn:'+region+'.openrelay.metered.ca:80','turn:'+region+'.openrelay.metered.ca:443?transport=tcp'],cr));
+  list.push(withUrls(['turn:staticauth.openrelay.metered.ca:80','turn:staticauth.openrelay.metered.ca:443','turn:staticauth.openrelay.metered.ca:443?transport=tcp'],cr));
+  return list.concat(peerjsDefaultIce());
+}
+function pickRegion(){
+  var l=(navigator.language||'').toLowerCase();
+  if(l.indexOf('en-in')>=0||l.indexOf('hi-')>=0)return 'in';
+  if(/-(gb|de|fr|es|it|nl|pl|se|no|dk|fi|pt|ch|at|ie)/.test(l))return 'eu';
+  if(/-(jp|kr|cn|tw|hk|th|vn|id|my|sg|au|nz)/.test(l))return 'syd';
+  if(/-(ca|mx|br|ar|cl|co|pe)/.test(l))return 'us';
+  return 'us';
+}
+function rtcConfig(region){
+  region=region||pickRegion();
+  /* sdpSemantics must be included: PeerJS REPLACES its default config wholesale (shallow merge). */
+  return {iceServers:iceServersFor(region),iceCandidatePoolSize:4,sdpSemantics:'unified-plan'};
 }
 export function netSend(c,o){try{if(c&&c.open)c.send(o);}catch(e){}}
 export function netBroadcast(o){NET.conns.forEach(function(c){netSend(c,o);});}
@@ -164,13 +197,34 @@ export function removeGuest(conn){
 export function joinParty(code){
   if(window.__noPeer||typeof Peer==='undefined'){joinStatus('PeerJS failed to load. Reconnect and reload, or play Solo Practice.',true);return;}
   netShutdown();
-  NET.role='guest';NET.code=code;NET.welcomed=false;G.lastHost=now();G.joinT=0;
+  NET.role='guest';NET.code=code;NET.welcomed=false;NET.jretry=0;G.lastHost=now();G.joinT=0;
   destroyAllAvatars();players.clear();
   setME('C0');players.set('C0',mkPlayer('C0',S.name,S.col));
   joinStatus('Connecting to '+code+'…');
-  var peer=new Peer({debug:0,config:rtcConfig()});NET.peer=peer;
-  peer.on('disconnected',function(){if(NET.peer===peer&&!peer.destroyed){try{peer.reconnect();}catch(e){}}});
+  guestAttempt(code);
+  updateNetChip();
+}
+/* One WebRTC attempt: fresh peer + fresh TURN credentials (they are time-based). */
+function guestAttempt(code){
+  var regions=['us','eu','sg'];
+  var peer=new Peer({debug:0,config:rtcConfig(regions[NET.jretry%regions.length])});NET.peer=peer;
+  var gaveUp=false,watchdog=null;
+  function clearWatch(){if(watchdog){clearTimeout(watchdog);watchdog=null;}}
+  function retry(reason){
+    if(gaveUp||NET.welcomed||NET.role!=='guest')return;gaveUp=true;clearWatch();
+    try{peer.destroy();}catch(e){}
+    if(NET.hostConn){try{NET.hostConn.close();}catch(e){}NET.hostConn=null;}
+    if(NET.jretry++<2){
+      joinStatus((reason||'Route failed')+' Retrying with a different relay ('+NET.jretry+'/2)…');
+      G.lastHost=now(); /* reset the loop.js give-up timer */
+      setTimeout(function(){if(NET.role==='guest'&&!NET.welcomed)guestAttempt(code);},1200);
+    }else{
+      joinStatus((reason||'Connection failed')+' Try another network (mobile hotspot), or Solo Practice.',true);
+    }
+  }
+  peer.on('disconnected',function(){if(NET.peer===peer&&!peer.destroyed&&!NET.welcomed){try{peer.reconnect();}catch(e){}}});
   peer.on('open',function(){
+    if(gaveUp)return;
     var conn=peer.connect(hostId(code),{reliable:true,serialization:'json',metadata:{name:S.name,col:S.col}});
     NET.hostConn=conn;
     var pc=conn.peerConnection;
@@ -178,19 +232,21 @@ export function joinParty(code){
       if(NET.welcomed||NET.hostConn!==conn)return;
       var s=pc.iceConnectionState;
       if(s==='checking')joinStatus('Finding a network route to '+code+' — trying direct and relay…');
-      else if(s==='failed')joinStatus('No route yet. A firewall may be blocking WebRTC — still retrying…',true);
+      else if(s==='failed')retry('No route yet — a firewall may be blocking WebRTC.');
     });
-    conn.on('open',function(){joinStatus('Handshake ok — waiting for the host…');netSend(conn,{t:'hello',n:S.name,c:S.col});});
+    conn.on('open',function(){if(gaveUp)return;clearWatch();joinStatus('Handshake ok — waiting for the host…');netSend(conn,{t:'hello',n:S.name,c:S.col});});
     conn.on('data',guestData);
-    conn.on('close',function(){if(G.screen!=='menu'){toast('Host closed the party',PAL.red);leaveToMenu();}});
-    conn.on('error',function(){joinStatus('Connection error. Check the code and try again.',true);});
+    conn.on('close',function(){if(!NET.welcomed)retry('The host did not answer.');else if(G.screen!=='menu'){toast('Host closed the party',PAL.red);leaveToMenu();}});
+    conn.on('error',function(){retry('Connection error');});
+    /* ICE can stall silently behind symmetric NATs — restart with another relay instead of hanging. */
+    watchdog=setTimeout(function(){retry('Still no route after 18s');},18000);
   });
   peer.on('error',function(err){
     var t=err&&err.type;
     if(t==='peer-unavailable')joinStatus('No party with code '+code+'. Is the host still in the lobby?',true);
+    else if(t==='network'||t==='server-error'||t==='socket-error'||t==='browser-incompatible')retry('Network error ('+(t||'unknown')+').');
     else joinStatus('Network error ('+(t||'unknown')+'). Solo Practice always works offline.',true);
   });
-  updateNetChip();
 }
 export function joinStatus(msg,err){var e=$('joinStatus');e.textContent=msg;e.className='notice'+(err?' err':'');}
 function hostData(conn,d){
