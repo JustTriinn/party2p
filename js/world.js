@@ -29,7 +29,14 @@ export function tileIJ(x,z){
 }
 export function groundAt(mode,x,y,z,prevY){
   var i,o,best;
-  if(mode==='tile'){var ij=tileIJ(x,z);return (ij&&G.tiles[ij[0]*GRID+ij[1]])?0:null;}
+  if(mode==='tile'){
+    var ij=tileIJ(x,z),k=ij?ij[0]*GRID+ij[1]:-1;
+    /* One-way support: a tile only catches a player coming down onto it. Guests
+       learn G.tiles from snapshots, which can lag the host's crumble event by a
+       tick — without the prevY gate a player who is already falling through the
+       hole gets snapped back up to y=0 the moment the stale 'alive' flag lands. */
+    return (k>=0&&G.tiles[k]&&(prevY==null||prevY>=-.001))?0:null;
+  }
   if(mode==='freeze')return (Math.abs(x)<=6.2&&z>=-2&&z<=58.5)?0:null;
   if(mode==='tag'||mode==='lava'){
     best=null;
