@@ -35,6 +35,7 @@
         <button class="btn p wide" id="btnSolo">SOLO PRACTICE · vs bots</button>
         <button class="btn c wide" id="btnHost">HOST A PARTY</button>
         <button class="btn a wide" id="btnJoin">JOIN WITH CODE</button>
+        <button class="btn v wide" id="btnRandom">JOIN RANDOM PARTY</button>
         <button class="btn ghost wide" id="btnHow">HOW TO PLAY</button>
       </div>
       <p class="foot">4 modes · 1–6 rounds · up to 8 players · WebRTC peer-to-peer</p>
@@ -79,6 +80,18 @@
     </div>
   </section>
 
+  <section class="screen" id="scr-random">
+    <div class="card pe" style="width:min(560px,100%)">
+      <h2>Join a random party</h2>
+      <p class="sub" style="text-align:left;margin:0 0 18px">Open parties hosted by other players right now. Only hosts who chose <b>PUBLIC</b> appear here.</p>
+      <div class="field"><label class="lbl" for="randName">Your name</label>
+        <input type="text" id="randName" maxlength="14" placeholder="Player" autocomplete="off"></div>
+      <div class="roster" id="randList" style="margin-bottom:14px"></div>
+      <div class="btnrow"><button class="btn c" id="btnRandomGo">JOIN RANDOM</button><button class="btn ghost" id="btnRandomBack">BACK</button></div>
+      <p class="notice" id="randStatus">Looking for open parties…</p>
+    </div>
+  </section>
+
   <section class="screen" id="scr-lobby">
     <div class="card pe">
       <div class="cols">
@@ -86,6 +99,7 @@
           <h2 id="lobbyTitle">Your party</h2>
           <div id="codeWrap" class="codebox" style="display:none"><span class="code" id="roomCode">-----</span><button class="btn sm c" id="btnCopy">COPY</button></div>
           <p class="notice" id="lobbyHint" style="margin:0 0 14px"></p>
+          <div id="privacyWrap" style="display:none;margin:0 0 14px"><button class="btn sm v wide" id="btnPrivacy">PUBLIC</button></div>
           <h3>Players <span id="pcount" style="color:var(--cyan)"></span></h3>
           <div class="roster" id="roster"></div>
           <div class="btnrow"><button class="btn a" id="btnStart">START PARTY</button><button class="btn ghost" id="btnLeave">LEAVE</button></div>

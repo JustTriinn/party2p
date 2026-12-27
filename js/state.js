@@ -3,7 +3,7 @@ import {PCOLS,MKEYS,NT,LAVA_START} from './constants.js';
 import {now} from './utils.js';
 
 export const S={name:'Player'+((Math.random()*90+10)|0),col:PCOLS[0],bots:5,rounds:4,diff:'classic',tempo:1,
-  order:MKEYS.slice(),sens:1,fov:75,invert:0};
+  order:MKEYS.slice(),sens:1,fov:75,invert:0,listed:true};
 export const G={phase:'menu',screen:'menu',mode:'tag',order:[],ridx:0,timer:0,cd:0,countN:99,reT:0,ending:0,
   paused:false,solo:true,tiles:new Array(NT).fill(true),tileT:{},tileW:{},td:1,sudden:false,sudT:0,
   ph:0,phT:0,graceT:0,holder:null,prevHolder:null,passCd:0,backT:0,tt:20,fuse:20,reholder:0,finishN:0,

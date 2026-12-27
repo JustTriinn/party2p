@@ -7,7 +7,8 @@ import {NET,netSend,netShutdown,netEvent,broadcastRoster,broadcastSettings,hostP
 import {cycleSpectate} from './spectate.js';
 import {syncBots,startMatch} from './match.js';
 import {lobbyAvatars,refreshName} from './avatars.js';
-import {UI,showScreen,refreshLobby,refreshPause,toast,leaveToMenu,goMenu} from './ui.js';
+import {UI,showScreen,refreshLobby,refreshPause,toast,leaveToMenu,goMenu,renderRandom} from './ui.js';
+import {watchParties,pickRandom,refreshListing} from './lobby.js';
 import {renderer,camera,Post} from './renderer.js';
 
 export function applyName(){
@@ -53,6 +54,31 @@ export function bindUI(){
     $('joinName').value=S.name;$('joinCode').value='';
     joinStatus('Peer-to-peer over WebRTC. Both players need internet for the handshake; after that game data flows directly between you.');
     showScreen('join');setTimeout(function(){$('joinCode').focus();},80);
+  });
+  var stopRandom=null;
+  function closeRandom(){if(stopRandom){stopRandom();stopRandom=null;}}
+  function joinFromRandom(code){
+    var nm=$('randName').value.trim().slice(0,14);if(nm)S.name=nm;
+    closeRandom();
+    $('joinCode').value=code;$('joinName').value=S.name;
+    showScreen('join');
+    joinParty(code);
+  }
+  click('btnRandom',function(){
+    $('randName').value=S.name;
+    showScreen('random');
+    closeRandom();
+    stopRandom=watchParties(function(list){renderRandom(list,joinFromRandom);});
+  });
+  click('btnRandomBack',function(){closeRandom();goMenu();});
+  click('btnRandomGo',function(){
+    var p=pickRandom();
+    if(!p){toast('No open parties right now — try again in a moment',PAL.amber);return;}
+    joinFromRandom(p.code);
+  });
+  click('btnPrivacy',function(){
+    S.listed=!S.listed;refreshListing();refreshLobby();
+    toast(S.listed?'Party is PUBLIC — it can appear in JOIN RANDOM':'Party is CODE ONLY — share the code to invite',PAL.cyan);
   });
   click('btnHow',function(){UI.howBack='menu';showScreen('howto');});
   click('btnHowBack',function(){showScreen(UI.howBack);});
