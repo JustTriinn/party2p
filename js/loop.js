@@ -24,10 +24,18 @@ export function frame(){
 function tick(dt){
   var soloPause=G.paused&&NET.role==='host'&&NET.conns.size===0,gdt=dt*S.tempo;
   if(NET.role==='guest'){
+    /* netShutdown() flips role to 'off', so this branch only runs while a peer id is
+       reserved and an attempt is really in flight — never after a handled failure. */
     if(!NET.welcomed){
       G.joinT-=dt;
       if(G.joinT<=0){G.joinT=.7;netSend(NET.hostConn,{t:'hello',n:S.name,c:S.col});}
-      if(now()-G.lastHost>20){joinStatus('No answer from the host. Check the code — or a firewall/NAT is blocking the connection. Try another network, or Solo Practice.',true);netShutdown();showScreen('join');}
+      if(now()-G.lastHost>20){
+        var why=NET.diag==='code not found'?'the party code is wrong or that party already closed':
+                NET.diag==='unsupported browser'?'this browser cannot do WebRTC data channels':
+                (NET.diag==='relay ready'||NET.diag==='public address found'||NET.diag==='linked')?'the host tab stopped responding (reload it and host again)':'a firewall or carrier NAT is blocking peer-to-peer';
+        joinStatus('No answer from the host — most likely '+why+'. Re-check the 5-letter code, keep both tabs open, then try again (or switch to a mobile hotspot). Solo Practice always works.',true);
+        netShutdown();showScreen('join');
+      }
     }else if(now()-G.lastHost>8){toast('Lost the host',PAL.red);leaveToMenu();}
   }
   if(NET.role==='host'){

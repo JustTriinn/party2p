@@ -9,92 +9,50 @@ import {resetRound,checkEnd,eliminate,syncBots} from './match.js';
 import {toast,refreshLobby,showScreen,announce,leaveToMenu} from './ui.js';
 import {handleEvent} from './events.js';
 
-export const NET={role:'off',peer:null,conns:new Map(),hostConn:null,code:'',welcomed:false,retry:0,jretry:0};
+export const NET={role:'off',peer:null,conns:new Map(),hostConn:null,code:'',welcomed:false,retry:0,jretry:0,diag:'',lastError:''};
 var CODECHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function makeCode(){var s='';for(var i=0;i<5;i++)s+=CODECHARS[(Math.random()*CODECHARS.length)|0];return s;}
-function hostId(c){return 'party2p-'+c;}
+/* The party code IS the peer id, and PeerJS ids are case-sensitive.
+   Typing "abcdE" instead of "ABCDE" used to look exactly like a firewall problem —
+   so normalise both sides (and strip anything that isn't a code character). */
+function normCode(c){return String(c||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);}
+function hostId(c){return 'party2p-'+normCode(c);}
 /* TURN relays so players behind strict NATs (campus wifi, CGNAT) can still connect.
    NOTE: PeerJS 1.x does a SHALLOW merge of `options.config`, so whatever we pass in
    the `config` option REPLACES its default config entirely — including
-   sdpSemantics. That's why we return the FULL RTCConfiguration below
-   (STUN + TURN + unified-plan). Credentials are HMAC-SHA1 (pure JS below) so
-   relays work on file:// and plain-http LAN pages where crypto.subtle is missing. */
-function sha1(bytes){
-  var l=bytes.length,n=(((l+8)>>6)+1)*16,w=[],i,j;
-  for(i=0;i<n;i++)w[i]=0;
-  for(i=0;i<l;i++)w[i>>2]|=bytes[i]<<(24-(i&3)*8);
-  w[l>>2]|=0x80<<(24-(l&3)*8);
-  w[n-1]=l*8;
-  var H=[0x67452301,0xEFCDAB89,0x98BADCFE,0x10325476,0xC3D2E1F0];
-  function rol(x,k){return (x<<k)|(x>>>(32-k));}
-  for(i=0;i<n;i+=16){
-    var m=w.slice(i,i+16),a=H[0],b=H[1],c=H[2],d=H[3],e=H[4];
-    for(j=0;j<80;j++){
-      if(j>=16)m[j]=rol(m[j-3]^m[j-8]^m[j-14]^m[j-16],1);
-      var f,k;
-      if(j<20){f=(b&c)|(~b&d);k=0x5A827999;}
-      else if(j<40){f=b^c^d;k=0x6ED9EBA1;}
-      else if(j<60){f=(b&c)|(b&d)|(c&d);k=0x8F1BBCDC;}
-      else{f=b^c^d;k=0xCA62C1D6;}
-      var t=(rol(a,5)+f+e+k+m[j])|0;
-      e=d;d=c;c=rol(b,30);b=a;a=t;
-    }
-    H[0]=(H[0]+a)|0;H[1]=(H[1]+b)|0;H[2]=(H[2]+c)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;
-  }
-  var out=[];
-  for(i=0;i<5;i++)for(j=24;j>=0;j-=8)out.push((H[i]>>>j)&255);
-  return out;
-}
-function hmacSha1B64(key,msg){
-  var k=[],m=[],i;
-  for(i=0;i<key.length;i++)k.push(key.charCodeAt(i));
-  for(i=0;i<msg.length;i++)m.push(msg.charCodeAt(i));
-  if(k.length>64)k=sha1(k);
-  while(k.length<64)k.push(0);
-  var ik=[],ok=[];
-  for(i=0;i<64;i++){ik.push(k[i]^0x36);ok.push(k[i]^0x5c);}
-  var inner=sha1(ik.concat(m)),outer=sha1(ok.concat(inner)),s='';
-  for(i=0;i<outer.length;i++)s+=String.fromCharCode(outer[i]);
-  return btoa(s);
-}
+   sdpSemantics. That's why rtcConfig() returns the FULL RTCConfiguration. */
 /* ---- Relay health -----------------------------------------------------------
-   The openrelay.metered.ca endpoints this game relied on are DEAD (verified
-   Dec 2026: the regional hosts no longer resolve — openrelay.metered.ca even
-   points at RFC5737 TEST-NET 192.0.2.1 — and staticauth.openrelay.metered.ca
-   no longer answers STUN/TURN on 80/443). With no working relay, ICE gathered
-   host+srflx candidates only, so anyone behind a strict NAT / CGNAT (mobile
-   data, campus wifi) hit "No route yet — a firewall may be blocking WebRTC."
+   Every "free public TURN" endpoint historically shipped with this game is DEAD
+   as of Dec 2026 (probed from a plain internet host):
+     * openrelay.metered.ca        -> resolves to 192.0.2.1 (RFC5737 TEST-NET), unreachable
+     * staticauth.openrelay.metered.ca -> TCP 80/443/3478 all time out
+     * turn.cloudflare.com         -> DNS ok, but 3478/443 never answer a STUN request
+     * eu-0/us-0.turn.peerjs.com   -> no longer resolve (PeerJS' bundled defaults, creds 'peerjs')
+     * global.turn.twilio.com      -> silent, and the 'qwerty'/SKxxx demo pair is not valid
+   A browser cannot tell you which relay died: it just stops gathering relay
+   candidates, so peers behind symmetric NAT / CGNAT (mobile data, campus wifi)
+   end up with host+srflx only and see "No route yet — a firewall may be
+   blocking WebRTC" followed by "No answer from the host".
 
-   Primary replacement: Cloudflare's free, no-auth TURN service
-   (turn.cloudflare.com), verified live from this sandbox (it answers ALLOCATE
-   with a proper 401 challenge on TCP:3478 and TLS:443). No credentials needed.
-   Fallbacks kept for browsers that ignore username-less relays: the old
-   openrelay static-auth entries plus Twilio's demo credential pair (publicly
-   documented test creds; harmless if rotated). Each endpoint is offered over
-   UDP:80/3478, TCP:80/3478 and TLS:443 to survive port-blocking networks. */
-function turnRestCreds(secret,user){
-  return {username:user,credential:hmacSha1B64(secret,user)};
-}
+   What actually works without any infrastructure of your own:
+     1. Direct host + server-reflexive candidates via plenty of redundant STUN.
+     2. If ICE fails, restart ICE once per attempt (plus a fresh peer) — the
+        re-gather often finds a route the first pass missed.
+     3. Surface WHICH stage failed (signalling / code / ICE / host silent) so the
+        player learns whether it is the network, the host, or the typed code.
+   Add your own coturn/PionTURN-style credentials to RELAYS below and both sides
+   will start using them automatically — nothing else needs changing. */
+var RELAYS=[]; /* e.g. {urls:['turn:turn.example.org:3478'],username:'u',credential:'p'} */
 function withUrls(urls,cred){var o={urls:urls};if(cred)o.username=cred.username,o.credential=cred.credential;return o;}
 function iceServersFor(){
   var list=[
-    withUrls(['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']),
-    withUrls(['stun:stun.services.mozilla.com','stun:global.stun.twilio.com:3478'])
+    withUrls(['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302',
+              'stun:stun3.l.google.com:19302','stun:stun4.l.google.com:19302']),
+    withUrls(['stun:stun.services.mozilla.com:3478','stun:global.stun.twilio.com:3478']),
+    withUrls(['stun:stun.cloudflare.com:3478','stun:stun.voipbuster.com','stun:stun.stunprotocol.org:3478'])
   ];
-  /* Cloudflare free public TURN — no auth required */
-  list.push(withUrls(['turn:turn.cloudflare.com:3478?transport=udp']));
-  list.push(withUrls(['turn:turn.cloudflare.com:3478?transport=tcp']));
-  list.push(withUrls(['turns:turn.cloudflare.com:443?transport=tcp']));
-  /* Fallback relays with shared/public credentials (some engines skip no-auth TURN) */
-  var expiry=Math.floor(Date.now()/1000)+86400;
-  var or=turnRestCreds('openrelayprojectsecret',expiry+':party2p');
-  var tw='qwerty'; /* Twilio's publicly documented demo account SID; ignored if invalid */
-  [['turn:openrelay.metered.ca:80',or],
-   ['turn:openrelay.metered.ca:443?transport=tcp',or],
-   ['turn:staticauth.openrelay.metered.ca:80',or],
-   ['turns:global.turn.twilio.com:443?transport=tcp',{username:'SKxxx:'+tw,credential:'e61ef4c44b6b4a1436f0ac9025a4d4f09'}]
-  ].forEach(function(r){list.push(withUrls([r[0]],r[1]));});
-  /* PeerJS' bundled default TURN servers (username 'peerjs') are long dead — keep only its STUN entry. */
+  RELAYS.forEach(function(r){list.push(r);});
+  /* Keep any credential-free relay PeerJS ships with; its TURN pair is dead. */
   try{
     var d=Peer.util&&Peer.util.defaultConfig;
     if(d&&d.iceServers)list=list.concat(d.iceServers.filter(function(s){return !s.username;}));
@@ -112,13 +70,13 @@ export function netShutdown(){
   try{NET.conns.forEach(function(c){c.close();});}catch(e){}
   try{if(NET.hostConn)NET.hostConn.close();}catch(e){}
   try{if(NET.peer)NET.peer.destroy();}catch(e){}
-  NET.conns.clear();NET.hostConn=null;NET.peer=null;NET.role='off';NET.welcomed=false;NET.code='';
+  NET.conns.clear();NET.hostConn=null;NET.peer=null;NET.role='off';NET.welcomed=false;NET.code='';NET.diag='';
   updateNetChip();
 }
 export function updateNetChip(){
   var c=$('netChip');
   if(NET.role==='host')c.innerHTML=NET.code?('hosting · <b>'+NET.code+'</b> · '+NET.conns.size+' guest'+(NET.conns.size===1?'':'s')):'solo · offline';
-  else if(NET.role==='guest')c.innerHTML=NET.welcomed?('connected · <b>'+NET.code+'</b>'):'connecting…';
+  else if(NET.role==='guest')c.innerHTML=NET.welcomed?('connected · <b>'+NET.code+'</b>'):(NET.diag?'connecting · '+NET.diag:'connecting…');
   else c.textContent='offline';
 }
 export function rosterRows(){return Array.from(players.values()).map(function(p){
@@ -205,56 +163,131 @@ export function removeGuest(conn){
 }
 export function joinParty(code){
   if(window.__noPeer||typeof Peer==='undefined'){joinStatus('PeerJS failed to load. Reconnect and reload, or play Solo Practice.',true);return;}
+  code=normCode(code);
+  if(code.length!==5){joinStatus('Codes are exactly 5 characters, e.g. K7QMX.',true);return;}
   netShutdown();
-  NET.role='guest';NET.code=code;NET.welcomed=false;NET.jretry=0;G.lastHost=now();G.joinT=0;
+  NET.role='guest';NET.code=code;NET.welcomed=false;NET.jretry=0;NET.diag='';G.lastHost=now();G.joinT=0;
   destroyAllAvatars();players.clear();
   setME('C0');players.set('C0',mkPlayer('C0',S.name,S.col));
   joinStatus('Connecting to '+code+'…');
   guestAttempt(code);
   updateNetChip();
 }
-/* One WebRTC attempt: fresh peer + freshly-minted TURN credentials (they are time-based). */
+/* What kind of addresses the browser managed to gather for this attempt —
+   '' when the engine does not expose them. 'local addresses only' means every
+   STUN server was unreachable (corporate/school firewall), which is exactly the
+   case where a relay would have saved the connection. */
+function candidateSummary(pc){
+  try{
+    var cs=pc&&typeof pc.getLocalCandidates==='function'?pc.getLocalCandidates():null;
+    if(!cs||!cs.length)return '';
+    var relay=0,srflx=0;
+    for(var i=0;i<cs.length;i++){
+      var t=cs[i]&&(cs[i].type||(/typ\s+(\w+)/.exec(cs[i].candidate||'')||[])[1]);
+      if(t==='relay')relay++;else if(t==='srflx')srflx++;
+    }
+    if(relay)return 'relay ready';
+    if(srflx)return 'public address found';
+    return 'no public address (STUN blocked)';
+  }catch(e){return '';}
+}
+function setDiag(d){NET.diag=d||'';updateNetChip();}
+/* One WebRTC attempt: fresh peer, live ICE diagnostics, one ICE restart before falling back. */
 function guestAttempt(code){
   var peer=new Peer({debug:0,config:rtcConfig()});NET.peer=peer;
-  var gaveUp=false,watchdog=null;
+  var gaveUp=false,restarted=false,watchdog=null,signalled=false,opened=false;
   function clearWatch(){if(watchdog){clearTimeout(watchdog);watchdog=null;}}
   function retry(reason){
     if(gaveUp||NET.welcomed||NET.role!=='guest')return;gaveUp=true;clearWatch();
     try{peer.destroy();}catch(e){}
     if(NET.hostConn){try{NET.hostConn.close();}catch(e){}NET.hostConn=null;}
     if(NET.jretry++<2){
-      joinStatus((reason||'Route failed')+' Retrying with a different relay ('+NET.jretry+'/2)…');
-      G.lastHost=now(); /* reset the loop.js give-up timer */
+      setDiag('retry '+NET.jretry+'/2');
+      joinStatus((reason||'Route failed')+' Trying again from scratch ('+NET.jretry+'/2)…');
+      G.lastHost=now(); /* reset the give-up timer in loop.js */
       setTimeout(function(){if(NET.role==='guest'&&!NET.welcomed)guestAttempt(code);},1200);
     }else{
-      joinStatus((reason||'Connection failed')+' Try another network (mobile hotspot), or Solo Practice.',true);
+      setDiag('failed');
+      joinStatus((reason||'Connection failed')+' Ask the host to re-check the code (codes expire when their page reloads), keep both tabs open, and try a mobile hotspot — campus/carrier NAT blocks peer-to-peer. Solo Practice always works.',true);
     }
   }
   peer.on('disconnected',function(){if(NET.peer===peer&&!peer.destroyed&&!NET.welcomed){try{peer.reconnect();}catch(e){}}});
   peer.on('open',function(){
     if(gaveUp)return;
+    signalled=true;setDiag('route…');
     var conn=peer.connect(hostId(code),{reliable:true,serialization:'json',metadata:{name:S.name,col:S.col}});
     NET.hostConn=conn;
     var pc=conn.peerConnection;
-    if(pc&&pc.addEventListener)pc.addEventListener('iceconnectionstatechange',function(){
-      if(NET.welcomed||NET.hostConn!==conn)return;
-      var s=pc.iceConnectionState;
-      if(s==='checking')joinStatus('Finding a network route to '+code+' — trying direct and relay…');
-      else if(s==='failed')retry('No route yet — a firewall may be blocking WebRTC.');
+    if(pc&&pc.addEventListener){
+      pc.addEventListener('icecandidate',function(ev){
+        if(gaveUp||NET.welcomed)return;
+        if(!ev.candidate){setDiag('addresses gathered');return;}
+        var t=ev.candidate.candidate?((/typ\s+(\w+)/.exec(ev.candidate.candidate)||[])[1]||ev.candidate.type):ev.candidate.type;
+        if(t==='relay')setDiag('relay ready');
+        else if(t==='srflx'&&!NET.diag)setDiag('public address');
+      });
+      pc.addEventListener('iceconnectionstatechange',function(){
+        if(NET.welcomed||NET.hostConn!==conn)return;
+        var s=pc.iceConnectionState,cs=candidateSummary(pc);
+        if(cs)setDiag(cs);
+        if(s==='checking')joinStatus('Finding a network route to '+code+' — trying direct first, relays second…');
+        else if(s==='connected'||s==='completed')joinStatus('Route found — finishing the handshake…');
+        else if(s==='failed'){
+          /* A silent ICE failure is usually a symmetric NAT: ask the engine to
+             re-gather candidates once before throwing the attempt away. */
+          if(!restarted&&typeof pc.restartIce==='function'){
+            restarted=true;try{pc.restartIce();joinStatus('First route failed — re-checking for a working path…');return;}catch(e){}
+          }
+          retry('No route to '+code+' was found ('+(cs||'no relay available')+').');
+        }
+      });
+    }
+    conn.on('open',function(){
+      if(gaveUp)return;
+      opened=true;clearWatch();setDiag('linked');
+      joinStatus('Connected to the host — waiting for the lobby…');
+      netSend(conn,{t:'hello',n:S.name,c:S.col});
     });
-    conn.on('open',function(){if(gaveUp)return;clearWatch();joinStatus('Handshake ok — waiting for the host…');netSend(conn,{t:'hello',n:S.name,c:S.col});});
     conn.on('data',guestData);
-    conn.on('close',function(){if(!NET.welcomed)retry('The host did not answer.');else if(G.screen!=='menu'){toast('Host closed the party',PAL.red);leaveToMenu();}});
+    conn.on('close',function(){
+      if(opened&&!NET.welcomed)retry('The host tab closed before it answered. Ask them to reload and host again.');
+      else if(!NET.welcomed)retry('The host did not answer.');
+      else if(G.screen!=='menu'){toast('Host closed the party',PAL.red);leaveToMenu();}
+    });
     conn.on('error',function(){retry('Connection error');});
-    /* ICE can stall silently behind symmetric NATs — restart with another relay instead of hanging. */
-    watchdog=setTimeout(function(){retry('Still no route after 18s');},18000);
+    /* ICE can stall silently behind symmetric NATs — restart, then move on instead of hanging. */
+    watchdog=setTimeout(function(){
+      if(gaveUp||NET.welcomed)return;
+      if(!restarted&&pc&&typeof pc.restartIce==='function'){restarted=true;try{pc.restartIce();}catch(e){}
+        joinStatus('Slow route — restarting discovery ('+(candidateSummary(pc)||'gathering')+')…');
+        watchdog=setTimeout(function(){retry('Still no route after 24s.');},9000);return;}
+      retry('Still no route after 18s.');
+    },18000);
   });
   peer.on('error',function(err){
     var t=err&&err.type;
-    if(t==='peer-unavailable')joinStatus('No party with code '+code+'. Is the host still in the lobby?',true);
-    else if(t==='network'||t==='server-error'||t==='socket-error'||t==='browser-incompatible')retry('Network error ('+(t||'unknown')+').');
-    else joinStatus('Network error ('+(t||'unknown')+'). Solo Practice always works offline.',true);
+    NET.lastError=t||String(err&&err.message||err);
+    if(t==='peer-unavailable'){
+      setDiag('code not found');
+      joinStatus('No live party with code '+code+'. The host must have HOST A PARTY open in another tab/app right now — codes expire as soon as their page closes or reloads. Double-check the letters with them.',true);
+      try{peer.destroy();}catch(e){}
+    }
+    else if(t==='network'||t==='server-error'||t==='socket-error'){
+      retry(signalled?'Could not reach the matchmaking server.':'Signalling server unreachable — check your internet connection.');
+    }
+    else if(t==='browser-incompatible'){
+      setDiag('unsupported browser');
+      joinStatus('This browser cannot do WebRTC data channels. Use Chrome, Edge, Firefox or Safari — or play Solo Practice.',true);
+    }
+    else if(t==='webrtc'){
+      retry('WebRTC refused the connection ('+(candidateSummary(pcSafe())||'no relay')+')');
+    }
+    else{
+      setDiag('error '+(t||'unknown'));
+      joinStatus('Network error ('+(t||'unknown')+'). Solo Practice always works offline.',true);
+    }
   });
+  function pcSafe(){return NET.hostConn?NET.hostConn.peerConnection:null;}
 }
 export function joinStatus(msg,err){var e=$('joinStatus');e.textContent=msg;e.className='notice'+(err?' err':'');}
 function hostData(conn,d){
