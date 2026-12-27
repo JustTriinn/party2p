@@ -1,7 +1,7 @@
 /* party2p — loop module (split from the original single-file build) */
 import {PAL} from './constants.js';
 import {now,clamp,lerp,angLerp,rnd,pick,$} from './utils.js';
-import {S,G,players,me,aliveList,partList,beans,IN,ME} from './state.js';
+import {S,G,players,me,aliveList,partList,beans,IN,ME,CID} from './state.js';
 import {NET,netSend,netBroadcast,netEvent,netShutdown,joinStatus,removeGuest} from './net.js';
 import {beginRound} from './match.js';
 import {simMe,simBots,hostModes,issueBomb} from './sim.js';
@@ -28,7 +28,7 @@ function tick(dt){
        reserved and an attempt is really in flight — never after a handled failure. */
     if(!NET.welcomed){
       G.joinT-=dt;
-      if(G.joinT<=0){G.joinT=.7;netSend(NET.hostConn,{t:'hello',n:S.name,c:S.col});}
+      if(G.joinT<=0){G.joinT=.7;netSend(NET.hostConn,{t:'hello',n:S.name,c:S.col,cid:CID});}
       /* Backstop only. net.js owns the give-up decision: it runs up to three
          direct attempts (each with its own ICE watchdog) and then the relay
          fallback. A 20s timer here used to fire mid-attempt and kill the join

@@ -13,6 +13,17 @@ export const CAM={yaw:0,pitch:0,syaw:0,spitch:18,sdist:19,fx:0,fy:2.2,fz:0,sfx:0
 export let ME='H';
 export function setME(v){ME=v;}
 export const players=new Map(),beans=[],keys=Object.create(null);
+/* Stable per-browser id, sent with every join so a host can refuse a player it
+   has kicked. Client-side and therefore spoofable — it stops a casual rejoin,
+   it is not a security boundary. Falls back to a per-session id if storage is
+   unavailable (private mode, blocked cookies). */
+export const CID=(function(){
+  var v=null;
+  try{v=localStorage.getItem('party2p.cid');}catch(e){}
+  if(!v){v=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-6);
+    try{localStorage.setItem('party2p.cid',v);}catch(e){}}
+  return v;
+})();
 export const IN={dragging:false,lastPX:0,lastPY:0,dragDX:0,dragDY:0,locked:false,lockAt:0,lastMX:0,lastMY:0,dtGlobal:0};
 export const touch={active:false,mx:0,my:0,jump:false,lookId:null};
 

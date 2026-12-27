@@ -6,7 +6,7 @@ import {A} from './audio.js';
 import {canvas} from './renderer.js';
 import {buildArena} from './world.js';
 import {destroyAllAvatars,makeBeans} from './avatars.js';
-import {NET,netSend,netBroadcast,netShutdown,updateNetChip} from './net.js';
+import {NET,netSend,netBroadcast,netShutdown,updateNetChip,kickGuest} from './net.js';
 import {resolveSpectate,spectateList} from './spectate.js';
 
 export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu'};
@@ -76,6 +76,12 @@ export function refreshLobby(){
     else if(p.bot)row.appendChild(el('span','tag bot','BOT'));
     else row.appendChild(el('span','tag '+(p.ready?'rdy':'wait'),p.ready?'READY':'WAITING'));
     if(p.spec)row.appendChild(el('span','tag wait','NEXT ROUND'));
+    if(isHost&&!p.host&&!p.bot){
+      var kb=el('button','btn sm ghost','KICK');
+      kb.title='Remove '+p.name+' from the party';
+      kb.onclick=function(){kickGuest(p.id);};
+      row.appendChild(kb);
+    }
     r.appendChild(row);
   });
   $('botsVal').textContent=S.bots;$('roundsVal').textContent=S.rounds;
