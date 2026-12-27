@@ -287,6 +287,15 @@ function openHostRelay(gseed){
     if(first&&first.t==='hello'&&!rc._pid)greetGuest(rc,{name:first.n,col:first.c},true);
   });}catch(e){return;}
   NET.relay.hosts.set(gseed,hs);
+  /* Every failed direct attempt carries a different peer id, so one guest can
+     leave several unused channels open. Reap any that never produced a guest. */
+  setTimeout(function(){
+    var h=NET.relay.hosts.get(gseed);
+    if(h&&!h.shorts().length){
+      try{h.close();dropSession(h.base);}catch(e){}
+      NET.relay.hosts.delete(gseed);
+    }
+  },45000);
   toast('A guest looks stuck behind strict NAT — opening relay route…',PAL.amber);
 }
 /* Guest half of the fallback: same JSON, carried by an MQTT broker over WSS.
@@ -298,6 +307,7 @@ function startGuestRelay(code){
   if(!seed)return false;                    /* never got a peer id, so no shared salt */
   var rc;
   try{rc=relayGuestSide(relayBase(code,seed),h36(seed).slice(0,7));}catch(e){return false;}
+  rc._relay=1;
   NET.relay.guest=rc;NET.hostConn=rc;
   G.lastHost=now();                         /* don't let the 20s stall watchdog cut us off */
   setDiag('relay route');
@@ -395,6 +405,13 @@ function candidateSummary(pc){
   }catch(e){return '';}
 }
 function setDiag(d){NET.diag=d||'';updateNetChip();}
+/* An ICE restart can only help if a relay might appear (fresh TURN creds) or a
+   relay candidate already exists. With neither, re-gathering produces the same
+   host/srflx candidates that just failed, so it only burns the player's time. */
+function relayPossible(pc){
+  if(TURN.creds&&now()<TURN.until)return true;
+  return candidateSummary(pc)==='relay ready';
+}
 /* One WebRTC attempt: fresh peer, live ICE diagnostics, one ICE restart before falling back. */
 function guestAttempt(code){
   var peer=new Peer({debug:0,config:rtcConfig()});NET.peer=peer;
@@ -402,15 +419,18 @@ function guestAttempt(code){
   function clearWatch(){if(watchdog){clearTimeout(watchdog);watchdog=null;}}
   function retry(reason){
     if(gaveUp||NET.welcomed||NET.role!=='guest')return;gaveUp=true;clearWatch();
+    var lastPc=NET.hostConn&&NET.hostConn.peerConnection;
     try{peer.destroy();}catch(e){}
     if(NET.hostConn){try{NET.hostConn.close();}catch(e){}NET.hostConn=null;}
-    /* Three from-scratch attempts with growing backoff. Each one re-fetches TURN
-       creds (they may have landed since page load) and re-gathers ICE, which is
-       what actually fixes transient carrier-NAT / symmetric-NAT failures. */
-    if(NET.jretry++<3){
+    /* From-scratch attempts with growing backoff: each re-fetches TURN creds and
+       re-gathers ICE, which does fix transient failures. But when no relay is
+       reachable at all, further direct attempts cannot succeed — spend one retry
+       on transients, then move to the broker rather than ~80s of futile ICE. */
+    var budget=relayPossible(lastPc)?3:2;
+    if(NET.jretry++<budget){
       refreshTurn(false);
-      setDiag('retry '+NET.jretry+'/3');
-      joinStatus((reason||'Route failed')+' Trying again from scratch ('+NET.jretry+'/3)…');
+      setDiag('retry '+NET.jretry+'/'+budget);
+      joinStatus((reason||'Route failed')+' Trying again from scratch ('+NET.jretry+'/'+budget+')…');
       G.lastHost=now(); /* reset the give-up timer in loop.js */
       setTimeout(function(){if(NET.role==='guest'&&!NET.welcomed)guestAttempt(code);},1200+NET.jretry*800);
     }else{
@@ -452,7 +472,7 @@ function guestAttempt(code){
              re-gather candidates once before throwing the attempt away. If TURN
              creds landed after this peer was built, restart with a fresh peer so
              the new config (with relay servers) is actually used. */
-          if(!restarted){
+          if(!restarted&&relayPossible(pc)){
             restarted=true;
             var fresh=TURN.creds&&now()<TURN.until;
             if(fresh){retry('Rebuilding with relay credentials…');return;}
@@ -475,18 +495,21 @@ function guestAttempt(code){
       else if(G.screen!=='menu'){toast('Host closed the party',PAL.red);leaveToMenu();}
     });
     conn.on('error',function(){retry('Connection error');});
-    /* ICE can stall silently behind symmetric NATs — restart, then move on instead of hanging. */
+    /* ICE can stall silently behind symmetric NATs. With a relay in play, allow
+       time plus one restart; with no relay reachable, fail fast so the broker
+       fallback is reached while the player is still waiting. */
+    var firstWait=relayPossible(pc)?18000:9000;
     watchdog=setTimeout(function(){
       if(gaveUp||NET.welcomed)return;
-      if(!restarted){
+      if(!restarted&&relayPossible(pc)){
         restarted=true;
         if(TURN.creds&&now()<TURN.until){retry('Rebuilding with relay credentials…');return;}
         try{pc.restartIce();}catch(e){}
         joinStatus('Slow route — restarting discovery ('+(candidateSummary(pc)||'gathering')+')…');
-        watchdog=setTimeout(function(){retry('Still no route after 24s.');},9000);return;
+        watchdog=setTimeout(function(){retry('Still no route after 27s.');},9000);return;
       }
-      retry('Still no route after 18s.');
-    },18000);
+      retry('No route after '+Math.round(firstWait/1000)+'s ('+(candidateSummary(pc)||turnStatus())+').');
+    },firstWait);
   });
   peer.on('error',function(err){
     var t=err&&err.type;

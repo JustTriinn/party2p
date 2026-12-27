@@ -8,7 +8,7 @@ export const G={phase:'menu',screen:'menu',mode:'tag',order:[],ridx:0,timer:0,cd
   paused:false,solo:true,tiles:new Array(NT).fill(true),tileT:{},tileW:{},td:1,sudden:false,sudT:0,
   ph:0,phT:0,graceT:0,holder:null,prevHolder:null,passCd:0,backT:0,tt:20,fuse:20,reholder:0,finishN:0,
   lavaH:LAVA_START,lavaTarget:LAVA_START,lavaRise:.14,deadCause:'',camTarget:null,spectateId:null,
-  snapT:0,psT:0,lastHost:0,joinT:0};
+  snapT:0,psT:0,lastHost:0,joinT:0,hbAt:0};
 export const CAM={yaw:0,pitch:0,syaw:0,spitch:18,sdist:19,fx:0,fy:2.2,fz:0,sfx:0,sfy:2.2,sfz:0,shake:0,fov:75};
 export let ME='H';
 export function setME(v){ME=v;}
