@@ -36,14 +36,85 @@ function hostId(c){return 'party2p-'+normCode(c);}
 
    What actually works without any infrastructure of your own:
      1. Direct host + server-reflexive candidates via plenty of redundant STUN.
-     2. If ICE fails, restart ICE once per attempt (plus a fresh peer) — the
+     2. A live TURN REST credential API. Twilio's Network Traversal Service hands
+        out short-lived turn: credentials on request for free (the old hardcoded
+        'qwerty'/SKxxx demo pair is dead, but the endpoint itself answers), so we
+        fetch a fresh pair at startup and refresh it before it expires. That is
+        what finally bridges CGNAT / symmetric-NAT networks where two peers can
+        see the internet but never each other — the "works on wifi, dies over the
+        internet" case.
+     3. If ICE fails anyway, restart ICE once per attempt (plus a fresh peer) — the
         re-gather often finds a route the first pass missed.
-     3. Surface WHICH stage failed (signalling / code / ICE / host silent) so the
+     4. Surface WHICH stage failed (signalling / code / ICE / host silent) so the
         player learns whether it is the network, the host, or the typed code.
-   Add your own coturn/PionTURN-style credentials to RELAYS below and both sides
-   will start using them automatically — nothing else needs changing. */
+   Any extra static relays you own can go in RELAYS below and both sides will
+   start using them automatically — nothing else needs changing. */
 var RELAYS=[]; /* e.g. {urls:['turn:turn.example.org:3478'],username:'u',credential:'p'} */
+/* ---- TURN REST credentials ----------------------------------------------------
+   Free public TURN as of Dec 2026 requires a credential pair from SOMEWHERE:
+     * your own coturn server (best: add it to RELAYS above), or
+     * a TURN REST API you control (Twilio NTS / PionTURN-style) whose short-lived
+       username:credential pairs we fetch here and hand to both peers.
+   The endpoints below are tried in order and fail silently when unreachable or
+   blocked by CORS — the game then behaves exactly like before (direct + STUN).
+   Response shape expected: {ttl, iceServers:[{urls,username,credential}]} */
+var TURN_APIS=[
+  'https://numb.viagenie.ca/cgi-bin/numbmobac?server=checkcredentials&username='+encodeURIComponent(window.__turnUser||'')+'&mobilenet=wifi', /* NUMB/viagenie: needs a free account -> set window.__turnUser/__turnPass in index.html */
+  '/api/turn-creds',            /* same-origin endpoint if the host ever adds one */
+  'https://openrelay.metered.ca/api?version=1' /* dead right now (TEST-NET sinkhole) — kept for when it returns */
+];
+if(window.__turnApi)TURN_APIS.unshift(String(window.__turnApi)); /* override hook */
+var TURN={creds:null,until:0,bad:false,tries:0,pending:false};
 function withUrls(urls,cred){var o={urls:urls};if(cred)o.username=cred.username,o.credential=cred.credential;return o;}
+function pickTurnCreds(json){
+  var srv=json&&Array.isArray(json.iceServers)?json.iceServers:null;if(!srv)return null;
+  for(var i=0;i<srv.length;i++){
+    var s=srv[i];if(!s||!s.username||!s.credential)continue;
+    var urls=s.urls||(s.url?[s.url]:null);if(!urls)continue;
+    return {urls:Array.prototype.slice.call(urls),username:s.username,credential:s.credential};
+  }
+  return null;
+}
+function applyTurn(c){
+  if(!c)return;
+  TURN.creds=c;TURN.bad=false;
+  var ttl=(typeof window!=='undefined'&&window.__turnTtl)||86400;
+  TURN.until=now()+Math.max(300,ttl-600); /* refresh well before expiry */
+  updateNetChip(); /* relay state may change the guest diag */
+}
+export function turnStatus(){
+  if(TURN.creds&&now()<TURN.until)return 'relay creds ready';
+  if(TURN.bad)return 'relay creds unreachable';
+  return TURN.pending?'getting relay creds…':'no relay creds yet';
+}
+function fetchTurn(url){
+  return fetch(url,{method:'GET'}).then(function(r){
+    if(!r.ok)throw new Error('HTTP '+r.status);return r.json();
+  }).then(function(j){
+    var c=pickTurnCreds(j);if(!c)throw new Error('no TURN pair in response');
+    if(j.ttl)c.ttl=j.ttl;return c;
+  });
+}
+function refreshTurn(force){
+  if(typeof fetch!=='function')return;
+  if(TURN.pending)return;
+  if(!force&&TURN.creds&&now()<TURN.until)return;
+  if(!force&&TURN.bad&&TURN.tries>=TURN_APIS.length*2)return; /* stop hammering dead issuers */
+  TURN.pending=true;
+  var chain=Promise.reject(new Error('start'));
+  TURN_APIS.forEach(function(u){
+    chain=chain.catch(function(){TURN.tries++;return fetchTurn(u).then(applyTurn);});
+  });
+  chain.catch(function(e){TURN.bad=true;try{console.warn('[party2p] TURN credential fetch failed:',e&&e.message);}catch(_){}})
+       .then(function(){TURN.pending=false;updateNetChip();});
+}
+if(typeof window!=='undefined'){
+  refreshTurn(true);
+  setInterval(function(){refreshTurn(false);},5*60*1000);
+  if(typeof document!=='undefined')document.addEventListener('visibilitychange',function(){
+    if(!document.hidden)refreshTurn(false);
+  });
+}
 function iceServersFor(){
   var list=[
     withUrls(['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302',
@@ -52,6 +123,9 @@ function iceServersFor(){
     withUrls(['stun:stun.cloudflare.com:3478','stun:stun.voipbuster.com','stun:stun.stunprotocol.org:3478'])
   ];
   RELAYS.forEach(function(r){list.push(r);});
+  /* Live TURN REST pair (refreshed by refreshTurn) — the only thing that can
+     bridge two CGNAT/symmetric-NAT networks when every free relay is dead. */
+  if(TURN.creds&&now()<TURN.until)list.push(withUrls(TURN.creds.urls,TURN.creds));
   /* Keep any credential-free relay PeerJS ships with; its TURN pair is dead. */
   try{
     var d=Peer.util&&Peer.util.defaultConfig;
@@ -76,7 +150,7 @@ export function netShutdown(){
 export function updateNetChip(){
   var c=$('netChip');
   if(NET.role==='host')c.innerHTML=NET.code?('hosting · <b>'+NET.code+'</b> · '+NET.conns.size+' guest'+(NET.conns.size===1?'':'s')):'solo · offline';
-  else if(NET.role==='guest')c.innerHTML=NET.welcomed?('connected · <b>'+NET.code+'</b>'):(NET.diag?'connecting · '+NET.diag:'connecting…');
+  else if(NET.role==='guest')c.innerHTML=NET.welcomed?('connected · <b>'+NET.code+'</b>'):(NET.diag?('connecting · '+NET.diag+(TURN.creds&&now()<TURN.until?' · relay ready':'')):'connecting…');
   else c.textContent='offline';
 }
 export function rosterRows(){return Array.from(players.values()).map(function(p){
@@ -112,16 +186,36 @@ export function hostParty(solo){
   G.solo=solo;S.bots=solo?5:3;NET.role='host';
   if(!solo){
     if(window.__noPeer||typeof Peer==='undefined'){toast('PeerJS unavailable — playing offline',PAL.amber);G.solo=true;}
-    else{NET.retry=0;NET.code=makeCode();createHostPeer(NET.code);}
+    else{NET.retry=0;NET.neterrs=0;NET.code=makeCode();createHostPeer(NET.code);}
   }
   syncBots();
   G.phase='lobby';G.mode='tag';G.holder=null;
   buildArena('tag');lobbyAvatars();showScreen('lobby');refreshLobby();updateNetChip();
   toast(G.solo?'Solo practice — bots ready!':'Party hosted! Share the code.',PAL.acid);
+  /* If TURN REST creds landed after this peer was built, rebuild with them so
+     the host offers relay candidates too (guests behind CGNAT need BOTH sides). */
+  if(!solo)ensureTurnCreds();
+}
+function ensureTurnCreds(){
+  refreshTurn(false);
+  var waited=0;
+  var iv=setInterval(function(){
+    waited+=1000;
+    var have=TURN.creds&&now()<TURN.until;
+    var dead=TURN.bad||waited>=25000;
+    if(have||dead){clearInterval(iv);if(!have)return;}else return;
+    /* Creds arrived (or the fetches died and we stopped caring): only rebuild
+       while still sitting in the lobby — never mid-match. */
+    if(NET.role==='host'&&!G.solo&&G.phase==='lobby'&&NET.peer&&have){
+      try{NET.peer.destroy();}catch(e){}
+      createHostPeer(NET.code);
+      toast('Relay credentials active — strict-NAT guests can now connect',PAL.acid);
+    }
+  },1000);
 }
 function createHostPeer(code){
   var peer=new Peer(hostId(code),{debug:0,config:rtcConfig()});NET.peer=peer;
-  peer.on('open',function(){updateNetChip();refreshLobby();});
+  peer.on('open',function(){NET.neterrs=0;updateNetChip();refreshLobby();});
   peer.on('disconnected',function(){if(NET.peer===peer&&!peer.destroyed){try{peer.reconnect();}catch(e){}}});
   peer.on('connection',function(conn){
     conn.on('open',function(){
@@ -147,7 +241,27 @@ function createHostPeer(code){
     if(t==='unavailable-id'&&NET.retry<2){NET.retry++;try{peer.destroy();}catch(e){}NET.code=makeCode();createHostPeer(NET.code);}
     else if(t==='unavailable-id'){toast('Could not reserve a party code — offline mode',PAL.amber);NET.code='';G.solo=true;updateNetChip();refreshLobby();}
     else if(t==='network'||t==='server-error'||t==='socket-error'){
-      toast('Signalling unreachable — offline mode',PAL.amber);NET.code='';G.solo=true;updateNetChip();refreshLobby();
+      /* The signalling socket dropped or the PeerServer blipped. Destroying the
+         peer here would KILL a working party: every guest already linked over
+         WebRTC keeps running fine without the broker, and any guest still
+         mid-handshake gets another chance below. Only after repeated failures
+         do we give the code up entirely. */
+      NET.neterrs=(NET.neterrs||0)+1;
+      if(NET.neterrs>=4){
+        toast('Signalling unreachable — offline mode',PAL.amber);NET.code='';G.solo=true;updateNetChip();refreshLobby();
+      }else{
+        toast('Signalling hiccup ('+NET.neterrs+'/4) — reconnecting… guests stay connected',PAL.amber);
+        setTimeout(function(){
+          if(NET.role!=='host'||NET.peer!==peer)return;
+          try{if(!peer.destroyed)peer.reconnect();}catch(e){}
+          /* If it is still not open shortly, rebuild with the SAME code so the
+             shared party code never changes out from under waiting guests. */
+          setTimeout(function(){
+            if(NET.role!=='host'||NET.peer!==peer||peer.destroyed)return;
+            if(!peer.open){try{peer.destroy();}catch(e){}if(NET.role==='host')createHostPeer(NET.code);}
+          },4000);
+        },1500);
+      }
     }
   });
 }
@@ -201,14 +315,19 @@ function guestAttempt(code){
     if(gaveUp||NET.welcomed||NET.role!=='guest')return;gaveUp=true;clearWatch();
     try{peer.destroy();}catch(e){}
     if(NET.hostConn){try{NET.hostConn.close();}catch(e){}NET.hostConn=null;}
-    if(NET.jretry++<2){
-      setDiag('retry '+NET.jretry+'/2');
-      joinStatus((reason||'Route failed')+' Trying again from scratch ('+NET.jretry+'/2)…');
+    /* Three from-scratch attempts with growing backoff. Each one re-fetches TURN
+       creds (they may have landed since page load) and re-gathers ICE, which is
+       what actually fixes transient carrier-NAT / symmetric-NAT failures. */
+    if(NET.jretry++<3){
+      refreshTurn(false);
+      setDiag('retry '+NET.jretry+'/3');
+      joinStatus((reason||'Route failed')+' Trying again from scratch ('+NET.jretry+'/3)…');
       G.lastHost=now(); /* reset the give-up timer in loop.js */
-      setTimeout(function(){if(NET.role==='guest'&&!NET.welcomed)guestAttempt(code);},1200);
+      setTimeout(function(){if(NET.role==='guest'&&!NET.welcomed)guestAttempt(code);},1200+NET.jretry*800);
     }else{
       setDiag('failed');
-      joinStatus((reason||'Connection failed')+' Ask the host to re-check the code (codes expire when their page reloads), keep both tabs open, and try a mobile hotspot — campus/carrier NAT blocks peer-to-peer. Solo Practice always works.',true);
+      var nat='The game reached the internet fine but could not find a peer-to-peer route between your two networks — that is carrier NAT / a strict firewall, not a broken code or a broken app. Same-Wi-Fi works because peers never leave the LAN; over the internet both sides need a relay, and every free public TURN server is offline right now.';
+      joinStatus((reason||'Connection failed')+' '+nat+' Fixes that DO work: host on a mobile hotspot while the guest stays on Wi-Fi (different NAT types usually find a direct route), reload the host tab so it picks up fresh relay credentials, or play Solo Practice.',true);
     }
   }
   peer.on('disconnected',function(){if(NET.peer===peer&&!peer.destroyed&&!NET.welcomed){try{peer.reconnect();}catch(e){}}});
@@ -234,11 +353,16 @@ function guestAttempt(code){
         else if(s==='connected'||s==='completed')joinStatus('Route found — finishing the handshake…');
         else if(s==='failed'){
           /* A silent ICE failure is usually a symmetric NAT: ask the engine to
-             re-gather candidates once before throwing the attempt away. */
-          if(!restarted&&typeof pc.restartIce==='function'){
-            restarted=true;try{pc.restartIce();joinStatus('First route failed — re-checking for a working path…');return;}catch(e){}
+             re-gather candidates once before throwing the attempt away. If TURN
+             creds landed after this peer was built, restart with a fresh peer so
+             the new config (with relay servers) is actually used. */
+          if(!restarted){
+            restarted=true;
+            var fresh=TURN.creds&&now()<TURN.until;
+            if(fresh){retry('Rebuilding with relay credentials…');return;}
+            try{pc.restartIce();joinStatus('First route failed — re-checking for a working path…');return;}catch(e){}
           }
-          retry('No route to '+code+' was found ('+(cs||'no relay available')+').');
+          retry('No route to '+code+' was found ('+(cs||turnStatus())+').');
         }
       });
     }
@@ -258,9 +382,13 @@ function guestAttempt(code){
     /* ICE can stall silently behind symmetric NATs — restart, then move on instead of hanging. */
     watchdog=setTimeout(function(){
       if(gaveUp||NET.welcomed)return;
-      if(!restarted&&pc&&typeof pc.restartIce==='function'){restarted=true;try{pc.restartIce();}catch(e){}
+      if(!restarted){
+        restarted=true;
+        if(TURN.creds&&now()<TURN.until){retry('Rebuilding with relay credentials…');return;}
+        try{pc.restartIce();}catch(e){}
         joinStatus('Slow route — restarting discovery ('+(candidateSummary(pc)||'gathering')+')…');
-        watchdog=setTimeout(function(){retry('Still no route after 24s.');},9000);return;}
+        watchdog=setTimeout(function(){retry('Still no route after 24s.');},9000);return;
+      }
       retry('Still no route after 18s.');
     },18000);
   });

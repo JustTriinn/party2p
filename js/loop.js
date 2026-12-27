@@ -30,9 +30,14 @@ function tick(dt){
       G.joinT-=dt;
       if(G.joinT<=0){G.joinT=.7;netSend(NET.hostConn,{t:'hello',n:S.name,c:S.col});}
       if(now()-G.lastHost>20){
+        /* Prefer the attempt-level diagnosis written by net.js (it knows whether a
+           route was found, the code was wrong, or retries were exhausted). This
+           watchdog only fires when that flow stalled silently. */
         var why=NET.diag==='code not found'?'the party code is wrong or that party already closed':
                 NET.diag==='unsupported browser'?'this browser cannot do WebRTC data channels':
-                (NET.diag==='relay ready'||NET.diag==='public address found'||NET.diag==='linked')?'the host tab stopped responding (reload it and host again)':'a firewall or carrier NAT is blocking peer-to-peer';
+                NET.diag==='failed'?NET.lastError||'every connection route failed':
+                (NET.diag==='relay ready'||NET.diag==='public address found'||NET.diag==='linked')?'the host tab stopped responding (reload it and host again)':
+                'a firewall or carrier NAT is blocking peer-to-peer — same-Wi-Fi works because peers never leave the LAN; across the internet a TURN relay is needed and none was reachable';
         joinStatus('No answer from the host — most likely '+why+'. Re-check the 5-letter code, keep both tabs open, then try again (or switch to a mobile hotspot). Solo Practice always works.',true);
         netShutdown();showScreen('join');
       }
