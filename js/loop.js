@@ -29,7 +29,11 @@ function tick(dt){
     if(!NET.welcomed){
       G.joinT-=dt;
       if(G.joinT<=0){G.joinT=.7;netSend(NET.hostConn,{t:'hello',n:S.name,c:S.col});}
-      if(now()-G.lastHost>(NET.relay&&NET.relay.guest?45:20)){
+      /* Backstop only. net.js owns the give-up decision: it runs up to three
+         direct attempts (each with its own ICE watchdog) and then the relay
+         fallback. A 20s timer here used to fire mid-attempt and kill the join
+         before the relay was ever tried. */
+      if(now()-G.lastHost>90){
         /* Prefer the attempt-level diagnosis written by net.js (it knows whether a
            route was found, the code was wrong, or retries were exhausted). This
            watchdog only fires when that flow stalled silently. */
@@ -43,13 +47,28 @@ function tick(dt){
         joinStatus('No answer from the host — most likely '+why+'. Re-check the 5-letter code, keep both tabs open, then try again (or switch to a mobile hotspot). Solo Practice always works.',true);
         netShutdown();showScreen('join');
       }
-    }else if(now()-G.lastHost>8){toast('Lost the host',PAL.red);leaveToMenu();}
+    }else if(now()-G.lastHost>(NET.relay&&NET.relay.guest?22:8)){toast('Lost the host',PAL.red);leaveToMenu();}
   }
   if(NET.role==='host'){
     Array.from(NET.conns.entries()).forEach(function(e){
       var p=players.get(e[0]);
-      if(p&&now()-p.last>9){try{e[1].close();}catch(err){}removeGuest(e[1]);}
+      /* A relay guest can legitimately go quiet for ~10s while its broker socket
+         reconnects, so that path needs more room than a direct link. */
+      var idle=(e[1]&&e[1]._relay)?22:9;
+      if(p&&now()-p.last>idle){try{e[1].close();}catch(err){}removeGuest(e[1]);}
     });
+  }
+  /* Both watchdogs above are driven purely by incoming traffic, and ps/snap only
+     flow during a round. Without a keepalive a guest sitting in the lobby gets
+     dropped ~8s after joining even on a flawless connection.
+     Wall clock, not accumulated dt: dt is clamped to 50ms, so on a slow or
+     backgrounded device a dt-driven timer fires far later than the wall-clock
+     watchdog it is meant to satisfy. */
+  if((NET.role==='guest'&&NET.welcomed&&NET.hostConn)||(NET.role==='host'&&NET.conns.size)){
+    if(now()-G.hbAt>2.5){
+      G.hbAt=now();
+      if(NET.role==='guest')netSend(NET.hostConn,{t:'hb'});else netBroadcast({t:'hb'});
+    }
   }
   if(G.phase==='countdown'&&!soloPause){
     G.cd-=gdt;
