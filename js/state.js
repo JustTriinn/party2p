@@ -24,5 +24,10 @@ export function mkPlayer(id,name,col,bot,host){
 export function me(){return players.get(ME);}
 export function aliveList(){return Array.from(players.values()).filter(function(p){return p.alive&&!p.spec;});}
 export function partList(){return Array.from(players.values()).filter(function(p){return !p.spec;});}
+/* Human guests who have not pressed READY. Bots are ready on creation and the
+   host is implicitly ready, so neither can hold up the start. */
+export function waitingPlayers(){
+  return Array.from(players.values()).filter(function(p){return !p.host&&!p.bot&&!p.ready;});
+}
 export function setPos(p,x,y,z){p.x=p.rx=p.tx=x;p.y=p.ry=p.ty=y;p.z=p.rz=p.tz=z;}
 export function isOut(){var p=me();return !!p&&(!p.alive||p.spec)&&['countdown','play'].indexOf(G.phase)>=0;}

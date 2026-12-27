@@ -58,7 +58,8 @@ export function bindUI(){
   click('btnHowBack',function(){showScreen(UI.howBack);});
   click('btnJoinBack',function(){netShutdown();goMenu();});
   click('btnJoinGo',doJoin);
-  click('btnStart',startMatch);
+  click('btnStart',function(){startMatch();});
+  click('btnStartAny',function(){startMatch(true);});
   click('btnLeave',leaveToMenu);
   click('btnCopy',function(){
     if(navigator.clipboard&&navigator.clipboard.writeText){
@@ -75,11 +76,11 @@ export function bindUI(){
   click('btnReady',function(){var p=me();if(!p)return;p.ready=!p.ready;netSend(NET.hostConn,{t:'ev',k:'ready',v:p.ready});refreshLobby();});
   $('myName').addEventListener('change',applyName);
   $('myName').addEventListener('blur',applyName);
-  click('btnAgain',startMatch);
+  click('btnAgain',function(){startMatch(true);});
   click('btnToLobby',function(){if(NET.role==='host')netEvent('lobby');});
   click('btnPodLeave',leaveToMenu);
   click('btnResume',resume);
-  click('btnRestart',function(){if(NET.role==='host'){G.paused=false;startMatch();}});
+  click('btnRestart',function(){if(NET.role==='host'){G.paused=false;startMatch(true);}});
   click('btnPauseHow',function(){UI.howBack='pause';showScreen('howto');});
   click('btnPauseLeave',leaveToMenu);
   $('specPrev').onclick=function(e){e.stopPropagation();A.init();A.resume();cycleSpectate(-1);};

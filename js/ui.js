@@ -1,7 +1,7 @@
 /* party2p — ui module (split from the original single-file build) */
 import {PAL,PCOLS,MODES} from './constants.js';
 import {$,el,clamp} from './utils.js';
-import {S,G,players,me,aliveList,partList,ME,isOut} from './state.js';
+import {S,G,players,me,aliveList,partList,ME,isOut,waitingPlayers} from './state.js';
 import {A} from './audio.js';
 import {canvas} from './renderer.js';
 import {buildArena} from './world.js';
@@ -55,6 +55,14 @@ export function refreshLobby(){
   $('hostSettings').style.display=isHost?'':'none';
   $('guestSettings').style.display=isHost?'none':'';
   $('btnStart').style.display=isHost?'':'none';
+  /* READY gates the start: show who is still outstanding, and offer an escape
+     so one idle guest cannot hold the party hostage. */
+  var waiting=waitingPlayers();
+  $('btnStart').disabled=waiting.length>0;
+  $('startWait').style.display=(isHost&&waiting.length)?'':'none';
+  $('startHint').textContent=waiting.length
+    ?'Waiting for '+waiting.map(function(q){return q.name;}).join(', ')+' to ready up.'
+    :'';
   $('pcount').textContent='· '+players.size;
   var r=$('roster');r.innerHTML='';
   Array.from(players.values()).sort(function(a,b){return (b.host-a.host)||(a.bot-b.bot)||a.name.localeCompare(b.name);}).forEach(function(p){
