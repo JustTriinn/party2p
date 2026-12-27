@@ -1,11 +1,11 @@
 /* party2p — match module (split from the original single-file build) */
-import {MODES,MKEYS,DIFFS,PTS,BOTNAMES,PCOLS,NT,GRID,LAVA_START} from './constants.js';
+import {PAL,MODES,MKEYS,DIFFS,PTS,BOTNAMES,PCOLS,NT,GRID,LAVA_START} from './constants.js';
 import {rnd,clamp} from './utils.js';
-import {S,G,CAM,players,me,aliveList,partList,mkPlayer,setPos} from './state.js';
+import {S,G,CAM,players,me,aliveList,partList,mkPlayer,setPos,waitingPlayers} from './state.js';
 import {buildArena,tileXZ} from './world.js';
 import {buildAvatar,destroyAvatar,destroyAllAvatars} from './avatars.js';
 import {NET,netEvent,rosterRows} from './net.js';
-import {showScreen,announce} from './ui.js';
+import {showScreen,announce,toast} from './ui.js';
 
 export function resetRound(mode){
   var d=DIFFS[S.diff];
@@ -62,8 +62,15 @@ export function beginRound(){
   if(mode==='lava')G.lavaSeed=((Math.random()*4294967295)>>>0)||1;
   netEvent('round',{mode:mode,idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries()),seed:G.lavaSeed});
 }
-export function startMatch(){
+export function startMatch(force){
   if(NET.role!=='host')return;
+  /* READY now means something: the party waits for every human guest. "Start
+     anyway" passes force so one idle player cannot hold the whole party up. */
+  var waiting=waitingPlayers();
+  if(waiting.length&&!force){
+    toast('Waiting for '+waiting.map(function(p){return p.name;}).join(', ')+' to ready up',PAL.amber);
+    return;
+  }
   players.forEach(function(p){p.score=0;});
   var base=S.order.length?S.order.slice():MKEYS.slice();
   G.order=[];for(var i=0;i<S.rounds;i++)G.order.push(base[i%base.length]);
