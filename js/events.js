@@ -75,6 +75,12 @@ export function handleEvent(d){
     case 'set':Object.assign(S,d.settings);refreshLobby();break;
     case 'chat':chatLine(d.n,d.m);A.sfx('click');break;
     case 'sys':toast(d.msg,d.col||PAL.ink);if(d.ann)announce(d.msg,d.col||PAL.red,'warn');break;
+    case 'kicked':
+      /* Distinct from 'closed': the host removed this player specifically. Say
+         so plainly, and leave before the channel close lands so the generic
+         "host closed the party" text cannot overwrite it. */
+      toast('The host removed you from the party',PAL.red);
+      leaveToMenu();break;
     case 'closed':toast('Host closed the party',PAL.red);leaveToMenu();break;
   }
 }
