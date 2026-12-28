@@ -1,9 +1,10 @@
 /* party2p — events module (split from the original single-file build) */
 import {PAL,CAUSE_TEXT,PASS_CD,BACK_BLOCK} from './constants.js';
 import {G,S,players,me,CAM,ME} from './state.js';
-import {crumble,statuePhase,buildArena,setTileVisual} from './world.js';
+import {crumble,statuePhase,buildArena} from './world.js';
 import {lobbyAvatars} from './avatars.js';
 import {burst} from './confetti.js';
+import {potatoTo,potatoBoom} from './potato.js';
 import {NET,netBroadcast,netSend,mergeRoster} from './net.js';
 import {applyRound,podiumScene} from './match.js';
 import {UI,announce,toast,chatLine,showScreen,refreshLobby,leaveToMenu,exitLock} from './ui.js';
@@ -16,14 +17,6 @@ export function handleEvent(d){
     case 'start':G.order=d.order;break;
     case 'count':announce(String(d.n),PAL.amber,'count');break;
     case 'go':G.phase='play';announce('GO!',PAL.acid,'go');break;
-    case 'tw':
-      /* d > 0: a player is on the tile — run its stay-warning; d <= 0: they
-         stepped off, so cancel the countdown and leave it merely cracked */
-      if(!G.tiles[d.i])break;
-      if(d.d>0){G.tileW[d.i]=d.d;G.tileT[d.i]=d.d;setTileVisual(d.i,true,d.d);}
-      else{delete G.tileW[d.i];delete G.tileT[d.i];setTileVisual(d.i,true);}
-      break;
-    case 'tp':if(!G.tiles[d.i])break;G.tileP[d.i]=d.n;setTileVisual(d.i,true);break;
     case 'tile':crumble(d.i);break;
     case 'phase':
       G.ph=d.v;statuePhase(G.ph);
@@ -33,14 +26,16 @@ export function handleEvent(d){
       break;
     case 'tag':
       G.holder=d.id;
-      if(d.fresh){G.fuse=G.tt;G.prevHolder=null;G.backT=0;G.passCd=1.0;announce('FUSE LIT!',PAL.red,'tag');}
+      potatoTo(d.id,d.fresh);
+      if(d.fresh){G.tt=d.tt||G.tt;G.fuse=G.tt;G.prevHolder=null;G.backT=0;G.passCd=1.0;announce('FRESH POTATO!',PAL.orange,'tag');}
       else{G.prevHolder=d.from||G.prevHolder;G.backT=BACK_BLOCK;G.passCd=PASS_CD;A.sfx('tag');}
-      if(d.id===ME)announce(d.fresh?'YOU HAVE THE BOMB!':"YOU'RE IT!",PAL.red);
-      else{p=players.get(d.id);if(p)toast(p.name+(d.fresh?' has a fresh bomb!':' caught the potato!'),PAL.red);}
+      p=players.get(d.id);
+      if(d.id===ME)announce('YOU HAVE THE POTATO!',PAL.orange);
+      else if(p&&d.from===ME)announce('PASSED TO '+p.name.toUpperCase()+'!',PAL.acid);
+      else if(p)toast(p.name+(d.fresh?' has a fresh potato!':' caught the potato!'),PAL.orange);
       break;
     case 'boom':
-      burst(d.pos[0],d.pos[1]+1,d.pos[2],44,PAL.orange,8,10);
-      burst(d.pos[0],d.pos[1]+1,d.pos[2],22,PAL.red,6,8);
+      potatoBoom(d.pos[0],d.pos[1],d.pos[2]);
       CAM.shake=1;A.sfx('boom');break;
     case 'elim':
       p=players.get(d.id);if(!p)break;

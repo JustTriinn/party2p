@@ -1,5 +1,5 @@
 /* party2p — world module (split from the original single-file build) */
-import {GOAL_Z,PAL,MAP,GRID,TILE,NT,DIFFS,MODES,LAVA_START,LAVA_LIMIT,JUMP,GRAV,SPD} from './constants.js';
+import {GOAL_Z,PAL,MAP,GRID,TILE,NT,DIFFS,MODES,LAVA_START,LAVA_LIMIT,JUMP,GRAV,SPD,TILE_FALL} from './constants.js';
 import {lin,clamp,lerp,rnd,mulberry32,now} from './utils.js';
 import {scene} from './renderer.js';
 import {setLighting} from './lighting.js';
@@ -133,13 +133,12 @@ export function tileFoot(x,z){
     if(i>=0&&i<GRID&&j>=0&&j<GRID)out.push(i*GRID+j);
   return out;
 }
-/* The one alive tile whose stay timer carries a player this tick.
-   Straddling a seam overlaps several tiles, but ticking all of their stay
-   timers in lockstep broke them on the same frame and dropped the player even
-   though a foot was still on solid ground. Prefer the tile under the player's
+/* The one alive tile that carries a player this tick.
+   Straddling a seam overlaps several tiles, but lighting all of them at once
+   would drop them on the same frame. Prefer the tile under the player's
    centre; if that tile is gone (centre hanging over a hole), fall back to the
    nearest alive tile still under the footprint so edge-standing over a hole
-   cannot dodge the stay timer forever. */
+   still lights the tile that holds the player. */
 export function tileStay(x,z){
   var ij=tileIJ(x,z),k=ij?ij[0]*GRID+ij[1]:-1;
   if(k>=0&&G.tiles[k])return k;
@@ -669,12 +668,8 @@ export function setTileVisual(k,alive,warnT){
   var i=(k/GRID)|0,j=k%GRID,p=tileXZ(i,j);
   if(!alive){_v.set(p[0],-40,p[1]);_s.set(0,0,0);_q.identity();}
   else{
-    /* one pass leaves a permanent cracked tint; the stay timer ramps that up
-       to full red until the tile either falls or the player steps off */
-    var w=warnT!=null?warnT:G.tileW[k];
-    var base=(G.tileP&&G.tileP[k])?.5:0;
-    var prog=w!=null?clamp(1-w/Math.max(.01,G.td),0,1):0;
-    var t=base+(1-base)*prog;
+    /* a touched tile cracks at once, then glows up to full red until it falls */
+    var prog=warnT!=null?clamp(1-warnT/TILE_FALL,0,1):0,t=warnT!=null?.35+.65*prog:0;
     _v.set(p[0]+rnd(-.05,.05)*prog,-.25,p[1]+rnd(-.05,.05)*prog);_q.identity();_s.set(TILE*.96,.5,TILE*.96);
     tileWear.array[k]=t;tileWear.needsUpdate=true;
     _c.copy(tileBase[k]).lerp(lin(PAL.red),t*.85);tileMesh.setColorAt(k,_c);
@@ -682,24 +677,24 @@ export function setTileVisual(k,alive,warnT){
   }
   _m4.compose(_v,_q,_s);tileMesh.setMatrixAt(k,_m4);tileMesh.instanceMatrix.needsUpdate=true;
 }
-var crumbleAt=0;
+/* light the fuse of tile k: tileFx() counts G.tileW[k] down and drops it at 0 */
 export function crumble(k){
-  setTimeout(() => {
-    if(k>=0&&k<NT)G.tiles[k]=false;
-    delete G.tileW[k];delete G.tileT[k];if(G.tileP)delete G.tileP[k];
-    if(tileMesh){var i=(k/GRID)|0,j=k%GRID,p=tileXZ(i,j);burst(p[0],.3,p[1],7,MAP.gold,2.5,3);setTileVisual(k,false,0);}
-    /* many tiles can drop at once in sudden death: don't stack the sound */
-    if(now()-crumbleAt>.07){crumbleAt=now();A.sfx('crumble');}
-  }, 1500);
+  if(G.tiles[k]&&!(k in G.tileW))G.tileW[k]=TILE_FALL;
+}
+var dropAt=0;
+function dropTile(k){
+  G.tiles[k]=false;delete G.tileW[k];
+  var p=tileXZ((k/GRID)|0,k%GRID);
+  burst(p[0],.3,p[1],7,MAP.gold,2.5,3);setTileVisual(k,false,0);
+  /* many tiles can drop at once in sudden death: don't stack the sound */
+  if(now()-dropAt>.07){dropAt=now();A.sfx('crumble');}
 }
 export function tileFx(dt){
   if(!tileMesh)return;
   Object.keys(G.tileW).forEach(function(key){
     var k=+key;
-    if(!G.tiles[k]){delete G.tileW[k];return;}
-    /* clamp at 0 instead of deleting: the tile stays full red until the host's
-       crumble event arrives, then crumble() hides it */
-    G.tileW[k]=Math.max(0,G.tileW[k]-dt);setTileVisual(k,true,G.tileW[k]);
+    G.tileW[k]-=dt;
+    if(G.tileW[k]<=0)dropTile(k);else setTileVisual(k,true,G.tileW[k]);
   });
 }
 export function statuePhase(ph){

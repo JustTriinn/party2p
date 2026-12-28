@@ -4,22 +4,24 @@ import {now,clamp,lerp,angLerp,rnd,pick,$} from './utils.js';
 import {S,G,players,me,aliveList,partList,beans,IN,ME,CID} from './state.js';
 import {NET,netSend,netBroadcast,netEvent,netShutdown,joinStatus,removeGuest} from './net.js';
 import {beginRound} from './match.js';
-import {simMe,simBots,hostModes,issueBomb} from './sim.js';
+import {simMe,simBots,hostModes,issuePotato} from './sim.js';
 import {tileFx,trackFx,updatePadColors,lavaPlane,lavaU,beacon,beaconRing} from './world.js';
 import {avatarUpdate} from './avatars.js';
+import {potatoUpdate} from './potato.js';
 import {confettiUpdate,burst} from './confetti.js';
 import {DECOR} from './decor.js';
-import {Post,watchQuality,tntLight,lavaLight,canvas} from './renderer.js';
+import {Post,lavaLight,canvas} from './renderer.js';
 import {cameraUpdate} from './camera.js';
 import {updateLighting} from './lighting.js';
-import {UI,updateHUD,showScreen,toast,leaveToMenu,exitLock} from './ui.js';
+import {watchQuality} from './graphics.js';
+import {UI,updateHUD,updateFps,showScreen,toast,leaveToMenu,exitLock} from './ui.js';
 import {resolveSpectate} from './spectate.js';
 
 var prevT=performance.now();
 export function frame(){
   requestAnimationFrame(frame);
   var t=performance.now(),raw=(t-prevT)/1000,dt=Math.min(raw,.05);prevT=t;IN.dtGlobal=dt;
-  watchQuality(raw);
+  watchQuality(raw);updateFps(raw);
   try{tick(dt);}catch(err){console.error(err);}
   Post.render();
 }
@@ -79,7 +81,7 @@ function tick(dt){
     simMe(gdt);
     if(NET.role==='host'&&G.cd<=0){
       netEvent('go');
-      if(G.mode==='tag'){var a=aliveList();if(a.length)issueBomb(pick(a).id);}
+      if(G.mode==='tag'){var a=aliveList();if(a.length)issuePotato(pick(a).id);}
     }else if(NET.role==='guest'&&G.cd<-.6)G.phase='play';
   }else if(G.phase==='play'&&!soloPause){
     simMe(gdt);
@@ -146,9 +148,9 @@ function tick(dt){
       avatarUpdate(b,dt);
     });
   }
-  if(!aliveList().some(function(p){return G.holder===p.id;}))tntLight.intensity=0;
   players.forEach(function(p){avatarUpdate(p,dt);});
-  tileFx(gdt);trackFx(gdt);confettiUpdate(dt);
+  tileFx(soloPause?0:gdt);   /* tiles must not fall while the game is paused */
+  trackFx(gdt);confettiUpdate(dt);
   DECOR.forEach(function(d){d.ang+=d.spin*dt;d.m.rotation.y=d.ang;d.m.position.y=d.y+Math.sin(now()*.5+d.bob)*(d.amp==null?.3:d.amp);});
   lavaU.uTime.value=now()%3600;
   if(G.mode==='lava'&&lavaPlane){
@@ -160,7 +162,7 @@ function tick(dt){
     if(beaconRing){beaconRing.material.opacity=.26+Math.sin(now()*2.4+1)*.14;beaconRing.rotation.z+=dt*.5;}
     if(Math.random()<dt*10)burst(rnd(-15,15),G.lavaH+.1,rnd(-15,15),3,PAL.orange,1.6,3.2);
   }else lavaLight.intensity=0;
-  cameraUpdate(dt);updateLighting();
+  cameraUpdate(dt);potatoUpdate(dt);updateLighting();
   if(G.screen==='hud')updateHUD();
   else{$('vig').style.opacity=0;$('deadBanner').classList.remove('on');}
 }

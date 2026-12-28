@@ -32,6 +32,7 @@ addEventListener('keydown',function(e){
   if(k==='c'){CAM.pitch=0;return;}
   if(k==='p'||k==='escape'){
     if(G.screen==='howto'){showScreen(UI.howBack);return;}
+    if(G.screen==='graphics'){showScreen(UI.gfxBack);return;}
     if(G.screen==='pause'){resume();return;}
     if(G.screen==='hud'&&['countdown','play'].indexOf(G.phase)>=0){G.paused=true;showScreen('pause');return;}
     return;

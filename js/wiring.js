@@ -7,9 +7,10 @@ import {NET,netSend,netShutdown,netEvent,broadcastRoster,broadcastSettings,hostP
 import {cycleSpectate} from './spectate.js';
 import {syncBots,startMatch} from './match.js';
 import {lobbyAvatars,refreshName} from './avatars.js';
-import {UI,showScreen,refreshLobby,refreshPause,toast,leaveToMenu,goMenu,renderRandom} from './ui.js';
+import {UI,showScreen,refreshLobby,refreshPause,refreshGraphics,toast,leaveToMenu,goMenu,renderRandom} from './ui.js';
 import {watchParties,pickRandom,refreshListing} from './lobby.js';
 import {renderer,camera,Post,applyPixelRatio} from './renderer.js';
+import {setPreset,setOption} from './graphics.js';
 
 export function applyName(){
   var v=$('myName').value.trim().slice(0,14);if(!v)return;
@@ -111,6 +112,16 @@ export function bindUI(){
   click('btnRestart',function(){if(NET.role==='host'){G.paused=false;startMatch(true);}});
   click('btnPauseHow',function(){UI.howBack='pause';showScreen('howto');});
   click('btnPauseLeave',leaveToMenu);
+  click('btnGfx',function(){UI.gfxBack='menu';showScreen('graphics');});
+  click('btnPauseGfx',function(){UI.gfxBack='pause';showScreen('graphics');});
+  click('btnGfxBack',function(){showScreen(UI.gfxBack);});
+  Array.prototype.forEach.call($('gfxPreset').children,function(b){b.onclick=function(){A.sfx('click');setPreset(b.dataset.p);refreshGraphics();};});
+  Array.prototype.forEach.call(document.querySelectorAll('#scr-graphics [data-gfx] button'),function(b){
+    b.onclick=function(){A.sfx('click');setOption(b.parentNode.dataset.gfx,+b.dataset.v);refreshGraphics();};
+  });
+  $('resRange').oninput=function(e){$('resVal').textContent=e.target.value;};
+  $('resRange').onchange=function(e){setOption('res',+e.target.value/100);refreshGraphics();};
+  $('brightRange').oninput=function(e){setOption('bright',+e.target.value);refreshGraphics();};
   $('specPrev').onclick=function(e){e.stopPropagation();A.init();A.resume();cycleSpectate(-1);};
   $('specNext').onclick=function(e){e.stopPropagation();A.init();A.resume();cycleSpectate(1);};
   $('sensRange').oninput=function(e){S.sens=+e.target.value;$('sensVal').textContent=S.sens.toFixed(1);};

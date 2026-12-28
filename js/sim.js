@@ -1,7 +1,7 @@
 /* party2p — sim module (split from the original single-file build) */
-import {DIFFS,GRID,NT,GOAL_Z,PASS_CD,BACK_BLOCK,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,TILE_PASSES} from './constants.js';
+import {DIFFS,GRID,NT,GOAL_Z,PASS_CD,BACK_BLOCK,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,TILE_FALL} from './constants.js';
 import {PAL} from './constants.js';
-import {clamp,rnd,pick,$,now} from './utils.js';
+import {clamp,rnd,pick,$} from './utils.js';
 import {G,S,CAM,players,me,aliveList,setPos,keys,touch,ME} from './state.js';
 import {tileIJ,tileXZ,tileStay,groundAt,obstacles,course} from './world.js';
 import {netEvent} from './net.js';
@@ -10,63 +10,33 @@ import {burst} from './confetti.js';
 import {eliminate,checkEnd,endRound} from './match.js';
 import {A} from './audio.js';
 
-export function issueBomb(id){
+export function issuePotato(id){
+  /* share the clock between the potatoes still to come, so that a round ends
+     with one bean left instead of running out of time */
+  G.tt=clamp((G.timer-2)/Math.max(1,aliveList().length-1)-1,8,DIFFS[S.diff].tt);
   G.holder=id;G.fuse=G.tt;G.prevHolder=null;G.backT=0;G.passCd=1.0;
-  netEvent('tag',{id:id,fresh:true});
+  netEvent('tag',{id:id,fresh:true,tt:+G.tt.toFixed(1)});
 }
 export function hostModes(dt){
   var d=DIFFS[S.diff],i;
   if(G.mode==='tile'){
-    /* Tiles no longer crumble on a single fuse: each tile cracks on the first
-       pass and breaks on the second, and a tile only drops on its own while
-       somebody stays on/over it for longer than td seconds. */
-    var occ={};
+    /* The first step on a tile lights its fuse, and it falls TILE_FALL seconds
+       later whether anyone is still on it or not. Only the tile that carries a
+       player is lit, so standing on a seam does not drop both sides at once. */
     aliveList().forEach(function(p){
-      var ij=tileIJ(p.x,p.z),k=ij?ij[0]*GRID+ij[1]:-1;
-      /* pass = touching down on a tile that is not the one the player was last
-         standing on (hopping straight up on the same tile does not count) */
-      if(p.grounded&&k>=0&&p.gtile!==k){
-        p.gtile=k;
-        if(G.tiles[k]){
-          var tp=(G.tileP[k]||0)+1;
-          if(tp>=TILE_PASSES){
-            delete G.tileT[k];
-            tileBreak(k);
-          }else{
-            G.tileP[k]=tp;
-            netEvent('tp',{i:k,n:tp});
-          }
-        }
-      }
-      /* stay timer: exactly one supporting tile per player ticks at a time.
-         Footprint support in groundAt() still keeps a player up while any
-         overlapped tile is alive, so when the tile under their centre breaks
-         the timer moves to the next alive tile underfoot instead of all
-         overlapped tiles expiring together and dropping them. */
-      if(p.y>-1.5){
-        var stay=tileStay(p.x,p.z);
-        if(stay>=0)occ[stay]=1;
-      }
+      if(!p.grounded)return;
+      var k=tileStay(p.x,p.z);
+      if(k>=0&&!tileLit(k))netEvent('tile',{i:k});
     });
-    Object.keys(occ).forEach(function(key){
-      var k=+key;
-      if(!(k in G.tileT)){G.tileT[k]=G.td;netEvent('tw',{i:k,d:G.td});}
-    });
-    Object.keys(G.tileT).forEach(function(key){
-      var k=+key;
-      if(!G.tiles[k]){delete G.tileT[k];return;}
-      if(!occ[k]){delete G.tileT[k];netEvent('tw',{i:k,d:0});return;}
-      G.tileT[k]-=dt;
-      if(G.tileT[k]<=0){delete G.tileT[k];tileBreak(k);}
-    });
-    if(!G.sudden&&G.timer<d.sud){G.sudden=true;tileSudden={};netEvent('sys',{msg:'SUDDEN DEATH!',ann:true,col:PAL.red});}
+    if(!G.sudden&&G.timer<d.sud){G.sudden=true;netEvent('sys',{msg:'SUDDEN DEATH!',ann:true,col:PAL.red});}
     if(G.sudden){
       G.sudT-=dt;
       if(G.sudT<=0){
-        var at=[];for(i=0;i<NT;i++)if(G.tiles[i]&&!tileSudden[i])at.push(i);
-        /* fast enough that the last tile drops as the clock runs out */
-        G.sudT+=clamp((G.timer-TILE_FALL*S.tempo)/Math.max(1,at.length),.05,.35);
-        if(at.length){var k2=pick(at);tileSudden[k2]=1;delete G.tileT[k2];netEvent('tile',{i:k2});}}
+        var at=[];for(i=0;i<NT;i++)if(G.tiles[i]&&!tileLit(i))at.push(i);
+        /* fast enough that the last tile falls as the clock runs out */
+        var gap=clamp((G.timer-TILE_FALL)/Math.max(1,at.length),.01,.35);
+        for(;G.sudT<=0&&at.length;G.sudT+=gap)netEvent('tile',{i:at.splice((Math.random()*at.length)|0,1)[0]});
+      }
     }
     aliveList().forEach(function(p){if(p.y<-11)eliminate(p,'fell');});
   }else if(G.mode==='freeze'){
@@ -87,7 +57,7 @@ export function hostModes(dt){
     G.passCd-=dt;G.backT-=dt;
     if(!G.holder){
       G.reholder-=dt;
-      if(G.reholder<=0){var a=aliveList();if(a.length>1)issueBomb(pick(a).id);}
+      if(G.reholder<=0){var a=aliveList();if(a.length>1)issuePotato(pick(a).id);}
     }else{
       var h=players.get(G.holder);
       if(h&&h.alive){
@@ -120,7 +90,7 @@ export function hostModes(dt){
 }
 /* ---- TNT Run bot movement -----------------------------------------------
    A bot moves from tile to tile: a walk to one of the 8 tiles around it, or a
-   jump over a hole (or over a good tile, which saves that tile a pass). On
+   jump over a hole (or over a good tile, which leaves that tile for later). On
    every landing it scores each move by how much standing floor it leads to and
    how crowded that floor is, and keeps its heading when moves are about equal.
    It may linger a moment on a tile, and good bots use up the whole life of a
@@ -129,27 +99,12 @@ export function hostModes(dt){
      sloppy = how badly it misjudges moves (0 = always the best one)
      stall = chance to use up a tile when floor is scarce
    Per-bot state is p.tb, made anew each round. */
-var tileSudden={},        /* tiles sudden death has already picked */
-    TILE_FALL=1.5,        /* world.js crumble(): delay before a broken tile drops */
-    tileDoom={},tileDoomFor=null;
-/* remember when a broken tile will drop, so bots know it is about to go */
-function tileBreak(k){
-  if(tileDoomFor!==G.tiles){tileDoomFor=G.tiles;tileDoom={};}
-  if(!(k in tileDoom))tileDoom[k]=now()+TILE_FALL;
-  netEvent('tile',{i:k});
-}
-function tileDoomed(k){return tileDoomFor===G.tiles&&k in tileDoom;}
-/* game seconds before tile k drops under someone who stays on it. The drop
-   runs on the real clock, everything else on game time (S.tempo). */
-function tileLife(k){
-  if(k<0||!G.tiles[k])return 0;
-  if(tileDoomed(k))return Math.max(0,tileDoom[k]-now())*S.tempo;
-  return (k in G.tileT?G.tileT[k]:G.td)+TILE_FALL*S.tempo;
-}
-/* passes a tile can still take: 0 for a hole or a tile about to drop */
-function tilePasses(k){
-  return !G.tiles[k]||tileDoomed(k)?0:Math.max(0,TILE_PASSES-(G.tileP[k]||0));
-}
+/* has someone stepped on tile k, so that it is about to fall? */
+function tileLit(k){return k in G.tileW;}
+/* seconds before tile k falls under someone who stays on it */
+function tileLife(k){return k<0||!G.tiles[k]?0:tileLit(k)?G.tileW[k]:TILE_FALL;}
+/* 1 for a tile nobody has touched, 0 for a hole or a tile about to fall */
+function tileFresh(k){return G.tiles[k]&&!tileLit(k)?1:0;}
 function tileAt(x,z){
   var ij=tileIJ(x,z);
   return ij?ij[0]*GRID+ij[1]:-1;
@@ -172,11 +127,11 @@ function tileGap(k,s){
     if(groundAt('tile',c[0]+s[0]*2*a/n,0,c[1]+s[1]*2*a/n)===null)return true;
   return false;
 }
-/* floor worth having for each tile: passes left, less where others stand */
+/* floor worth having for each tile: untouched, less where others stand */
 function tileWorth(p){
   var w=new Array(NT),others=aliveList().filter(function(q){return q!==p;});
   for(var k=0;k<NT;k++){
-    w[k]=tilePasses(k);
+    w[k]=tileFresh(k);
     if(!w[k])continue;
     var c=tileXZ((k/GRID)|0,k%GRID),crowd=0;
     others.forEach(function(q){crowd+=Math.max(0,1-Math.hypot(q.x-c[0],q.z-c[1])/6);});
@@ -222,9 +177,9 @@ function tilePlan(p,b,cur,d){
       if(!gap&&(!wild||len>2))return;
     }else if(!tileStepOk(cur,s))return;
     /* it must still stand when we get there, with time to leave again */
-    if(tileLife(k)<len*2/d.bs+(jump?.75:.45))return;
+    if(tileLit(k)&&tileLife(k)<len*2/d.bs+(jump?.75:.45))return;
     var v=tileValue(k,cur,w)+w[k]*.8;
-    if(gap)v=v*.62-(len>2.9?1.5:0);   /* only jump for clearly better floor */
+    if(gap)v=v*.62-(len>2.9?.75:0);   /* only jump for clearly better floor */
     if(tileClaimed(p,k))v*=.55;
     if(sp>1)v*=1+.10*(p.vx*s[0]+p.vz*s[1])/(sp*len);
     v*=1+rnd(-d.tnt.sloppy,d.tnt.sloppy);
@@ -257,8 +212,8 @@ function tileSave(p,b,reach){
 /* on landing: how long to stay before moving on */
 function tileLinger(cur,d){
   var near=0;
-  for(var i=0;i<8;i++){var k=tileOff(cur,TILE_STEPS[i][0],TILE_STEPS[i][1]);if(k>=0)near+=tilePasses(k);}
-  if(near<=6&&Math.random()<d.tnt.stall)return 9;   /* cut short by b.margin */
+  for(var i=0;i<8;i++){var k=tileOff(cur,TILE_STEPS[i][0],TILE_STEPS[i][1]);if(k>=0)near+=tileFresh(k);}
+  if(near<=3&&Math.random()<d.tnt.stall)return 9;   /* cut short by b.margin */
   return Math.random()<.22?rnd(.1,.55):0;
 }
 function tileBotWish(p,dt){
@@ -550,6 +505,45 @@ function redBotRun(p,mayJump){
   }
   return [dx,dz,jump];
 }
+/* ---- Hot Potato bots: look a short way ahead in 16 directions and take the best
+   one, so they run round blocks and slip out of corners. They look again every
+   d.br seconds, which is their reaction time.
+   p.ax/p.az = chosen direction, p.aiT = time to the next look ---- */
+function potatoBlocked(x,z,y){
+  if(Math.abs(x)>12.9||Math.abs(z)>12.9)return true;
+  return obstacles.some(function(o){return y<o.h-.25&&Math.abs(x-o.x)<o.w/2+.4&&Math.abs(z-o.z)<o.d/2+.4;});
+}
+function potatoBotWish(p,d){
+  var h=G.holder?players.get(G.holder):null,mine=h===p,prey=null,bd=1e9;
+  if(mine)aliveList().forEach(function(q){
+    if(q===p||(G.backT>0&&q.id===G.prevHolder))return;
+    var dd=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z);if(dd<bd){bd=dd;prey=q;}
+  });
+  /* arm's length: go straight in, and hop at anyone standing on a block */
+  if(prey&&bd<2.6&&prey.y>p.y+.5)return [(prey.x-p.x)/bd,(prey.z-p.z)/bd,p.grounded];
+  if(p.aiT>0)return [p.ax,p.az,false];
+  p.aiT=d.br*rnd(.3,.8);
+  var tx=0,tz=0,sign=0; /* what to run to (1) or from (-1) */
+  if(prey){var lead=Math.min(.45,bd/9);tx=prey.x+prey.vx*lead;tz=prey.z+prey.vz*lead;sign=1;}
+  else if(h&&!mine){tx=h.x+h.vx*.25;tz=h.z+h.vz*.25;if(Math.hypot(tx-p.x,tz-p.z)<9)sign=-1;}
+  var best=-1e9,bx=0,bz=0,sl=Math.hypot(p.ax,p.az);
+  for(var i=0;i<16;i++){
+    var a=i*Math.PI/8,ux=Math.sin(a),uz=Math.cos(a),free=0;
+    while(free<4&&!potatoBlocked(p.x+ux*(free+1)*.8,p.z+uz*(free+1)*.8,p.y))free++;
+    if(!free)continue;
+    var x=p.x+ux*free*.8,z=p.z+uz*free*.8,v;
+    /* chasing: never step past the prey */
+    if(sign>0){var s=Math.min(free*.8,bd);v=-Math.hypot(tx-p.x-ux*s,tz-p.z-uz*s);if(free<2&&bd>1.6)v-=1.5;}
+    else if(sign<0)v=Math.hypot(tx-x,tz-z)*1.3-Math.max(0,Math.max(Math.abs(x),Math.abs(z))-8)*.45;
+    else v=-Math.hypot(x,z)*.12+rnd(0,1.2); /* safe for now: wander */
+    if(sl>.1)v+=(ux*p.ax+uz*p.az)*(sign?.45:1.6); /* no dithering between equals */
+    v+=rnd(0,d.br);
+    if(v>best){best=v;bx=ux;bz=uz;}
+  }
+  if(!sign){bx*=.55;bz*=.55;p.aiT=rnd(.4,.9);}
+  p.ax=bx;p.az=bz;
+  return [bx,bz,sign<0&&bd>1&&Math.random()<.03];
+}
 export function botWish(p,dt){
   var d=DIFFS[S.diff];p.aiT-=dt;
   if(G.mode==='tile')return tileBotWish(p,dt);
@@ -570,33 +564,7 @@ export function botWish(p,dt){
     if(p.aiFail>0){p.aiFail-=dt;return [0,1,false];}
     return [0,0,false];
   }
-  if(G.mode==='tag'){
-    if(p.id===G.holder){
-      var prey=null,bd=1e9;
-      aliveList().forEach(function(q){
-        if(q.id===p.id)return;
-        if(G.backT>0&&q.id===G.prevHolder)return;
-        var dd=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z);if(dd<bd){bd=dd;prey=q;}
-      });
-      if(prey){
-        var tx=prey.x+prey.vx*.3,tz=prey.z+prey.vz*.3,dx3=tx-p.x,dz3=tz-p.z,l3=Math.max(.01,Math.hypot(dx3,dz3));
-        return [dx3/l3,dz3/l3,Math.random()<dt*.8];
-      }
-      return [0,0,false];
-    }
-    var h=G.holder?players.get(G.holder):null;
-    if(h&&Math.hypot(h.x-p.x,h.y-p.y,h.z-p.z)<9){
-      var dx4=p.x-h.x,dz4=p.z-h.z,l4=Math.max(.01,Math.hypot(dx4,dz4));dx4/=l4;dz4/=l4;
-      if(Math.abs(p.x)>11)dx4=-Math.sign(p.x)*.8;
-      if(Math.abs(p.z)>11)dz4=-Math.sign(p.z)*.8;
-      var l5=Math.max(.01,Math.hypot(dx4,dz4));
-      return [dx4/l5,dz4/l5,Math.random()<dt*1.2];
-    }
-    if(p.aiT<=0){p.aiT=rnd(.8,2);p.ax=rnd(-11,11);p.az=rnd(-11,11);}
-    var dx5=p.ax-p.x,dz5=p.az-p.z,l6=Math.max(.01,Math.hypot(dx5,dz5));
-    if(l6<.6)return [0,0,false];
-    return [dx5/l6,dz5/l6,false];
-  }
+  if(G.mode==='tag')return potatoBotWish(p,d);
   if(G.mode==='lava')return lavaBotWish(p,d);
   return [0,0,false];
 }

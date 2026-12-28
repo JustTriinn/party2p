@@ -11,9 +11,9 @@ export const MAP={
   haze:'#f3b193',cliff:'#5b4c55',cliffLit:'#a98a78',cliffWet:'#2b3b45',paving:'#b39a80',wall:'#3f7f8c'
 };
 export const MODES={
-  tile:{name:'TNT RUN',col:PAL.amber,time:75,tag:'Tiles crack on the first pass and break on the second — linger too long and they fall'},
+  tile:{name:'TNT RUN',col:PAL.amber,time:75,tag:'Every tile you touch falls a moment later — keep moving'},
   freeze:{name:'RED LIGHT',col:PAL.red,time:100,tag:'Run on green — freeze on red'},
-  tag:{name:'HOT POTATO',col:PAL.magenta,time:95,tag:'Pass the TNT — the fuse keeps burning through every pass'},
+  tag:{name:'HOT POTATO',col:PAL.magenta,time:95,tag:'Pass the potato before it bursts — it keeps cooking through every pass'},
   lava:{name:'FLOOR IS LAVA',col:PAL.orange,time:85,tag:'Random parkour tower each round — hop the winding pads up, beacon marks the summit'}
 };
 export const MKEYS=['tile','freeze','tag','lava'];
@@ -23,9 +23,9 @@ export const MKEYS=['tile','freeze','tag','lava'];
 /* tnt = TNT Run bots: slip = chance a jump over a hole falls short, sloppy = how
    badly they misjudge where to go, stall = chance to use up a tile when floor is scarce */
 export const DIFFS={
-  chill:{td:1.68,bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rise:.125,slip:.14,rest:1.4,tnt:{slip:.32,sloppy:.7,stall:.1}},
-  classic:{td:1.2768,bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rise:.175,slip:.10,rest:1.0,tnt:{slip:.2,sloppy:.4,stall:.25}},
-  chaos:{td:.9072,bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rise:.24,slip:.06,rest:.6,tnt:{slip:.08,sloppy:.12,stall:.7}}
+  chill:{bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rise:.125,slip:.14,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1}},
+  classic:{bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rise:.175,slip:.10,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25}},
+  chaos:{bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rise:.24,slip:.06,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7}}
 };
 export const BOTNAMES=['Ziggy','Nova','Momo','Pixel','Biscuit','Turbo','Waffle','Kiwi','Boop','Sunny','Trix','Gizmo'];
 export const PTS={1:5,2:3,3:2};
@@ -34,9 +34,9 @@ export const PTS={1:5,2:3,3:2};
 export let GRID=12,NT=GRID*GRID;
 export function setGrid(n){GRID=n;NT=n*n;}
 /* big enough that the floor lasts about as long as the round clock (75s) */
-export function gridFor(players){return Math.min(24,Math.round(15+players*.9));}
+export function gridFor(players){return Math.min(30,Math.round(22.3+players*.85));}
 export const TILE=2,GOAL_Z=66,GRAV=24,JUMP=8.8,SPD=6.2,HOLDSPD=7.7;
-export const TILE_PASSES=2;
+export const TILE_FALL=1.5;   /* seconds from the first step on a TNT Run tile until it falls */
 export const PASS_CD=2.8,BACK_BLOCK=4.0,LAVA_LIMIT=20,LAVA_START=-1.5;
 export const QUICK=['GG!','LOL','RUN!!'];
-export const CAUSE_TEXT={fell:'Fell into the void',moved:'Moved on red light',boom:'Caught the explosion',lava:'Sank into the lava'};
+export const CAUSE_TEXT={fell:'Fell into the void',moved:'Moved on red light',boom:'Held the potato too long',lava:'Sank into the lava'};

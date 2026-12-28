@@ -10,8 +10,8 @@ import {showScreen,announce,toast} from './ui.js';
 
 export function resetRound(mode){
   var d=DIFFS[S.diff];
-  G.mode=mode;G.timer=MODES[mode].time;G.td=d.td;
-  G.tiles=new Array(NT).fill(true);G.tileT={};G.tileW={};G.tileP={};
+  G.mode=mode;G.timer=MODES[mode].time;
+  G.tiles=new Array(NT).fill(true);G.tileW={};
   G.sudden=false;G.sudT=0;G.ph=0;G.phT=rnd(d.gr[0],d.gr[1]);G.graceT=d.grace;
   G.holder=null;G.prevHolder=null;G.passCd=0;G.backT=0;G.tt=d.tt;G.fuse=d.tt;G.reholder=0;G.finishN=0;G.ending=0;G.countN=99;
   G.lavaH=LAVA_START;G.lavaTarget=LAVA_START;G.lavaRise=d.rise;G.deadCause='';G.spectateId=null;
@@ -41,7 +41,7 @@ export function applyRound(d){
   buildArena(d.mode,G.lavaSeed);
   var spec=new Map((d.roster||[]).map(function(r){return [r.id,r.spec];})),sp=new Map(d.spawns);
   players.forEach(function(p){
-    p.spec=spec.get(p.id)||false;p.alive=!p.spec;p.finished=false;p.place=0;p.vx=p.vz=p.vy=p.speed=0;p.gtile=-1;
+    p.spec=spec.get(p.id)||false;p.alive=!p.spec;p.finished=false;p.place=0;p.vx=p.vz=p.vy=p.speed=0;
     var s=sp.get(p.id)||[0,.1,0];setPos(p,s[0],s[1],s[2]);
     /* freeze: face +z (yaw 0) — the statue and goal are down the track,
        not behind the start line */

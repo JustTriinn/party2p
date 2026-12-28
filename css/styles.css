@@ -67,8 +67,11 @@ h1.title span{display:inline-block}
 .menu-grid{display:grid;gap:10px;grid-template-columns:repeat(6,1fr);max-width:780px;margin:0 auto}
 .menu-grid .btn{grid-column:span 2}
 .menu-grid .btn:nth-child(1){grid-column:1/-1;padding:17px 20px;font-size:18px}
-.menu-grid .btn:nth-child(5){grid-column:1/-1;padding:10px 20px}
-@media(max-width:640px){.menu-grid .btn{grid-column:1/-1}}
+.menu-grid .btn:nth-child(n+5){grid-column:span 3;padding:10px 20px}
+.gfxgrid{display:grid;gap:0 18px;grid-template-columns:1fr 1fr}
+.gfxgrid .field:nth-child(-n+2){margin-bottom:18px}
+@media(max-width:560px){.gfxgrid{grid-template-columns:1fr}}
+@media(max-width:640px){.menu-grid .btn,.menu-grid .btn:nth-child(n+5){grid-column:1/-1}}
 .foot{text-align:center;color:var(--dim);font-size:12px;margin-top:20px;font-family:var(--mono)}
 h2{font-size:clamp(22px,3vw,32px);margin-bottom:4px}
 h3{font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);font-weight:700;margin-bottom:12px}
@@ -127,7 +130,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 #hTimer.low{color:var(--red);animation:tick .5s steps(2) infinite}
 @keyframes tick{50%{opacity:.55}}
 #hSub{font-size:13px;color:var(--dim)}
-#hHolder{margin-top:4px;font-size:14px;font-weight:700;color:var(--red)}
+#hHolder{margin-top:4px;font-size:14px;font-weight:700;color:var(--orange)}
+#hFuse{display:none;height:6px;margin-top:6px;border-radius:3px;background:var(--line);overflow:hidden}
+#hFuse.on{display:block}
+#hFuse i{display:block;height:100%;background:var(--orange);transform-origin:left}
 .sb{position:absolute;top:64px;left:12px;width:196px;background:rgba(11,6,32,.78);border:1px solid var(--line);border-radius:8px;padding:10px}
 .sb h5{font-size:10px;letter-spacing:.18em;color:var(--dim);margin-bottom:8px;font-weight:700}
 .sbrow{display:flex;align-items:center;gap:7px;font-size:12.5px;padding:3px 0}

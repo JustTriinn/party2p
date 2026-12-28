@@ -7,10 +7,11 @@ import {canvas} from './renderer.js';
 import {buildArena} from './world.js';
 import {destroyAllAvatars,makeBeans} from './avatars.js';
 import {NET,netSend,netBroadcast,netShutdown,updateNetChip,kickGuest} from './net.js';
+import {GFX} from './graphics.js';
 import {resolveSpectate,spectateList} from './spectate.js';
 
-export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu'};
-var SCREENS=['menu','howto','join','random','lobby','results','podium','pause'];
+export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',gfxBack:'menu'};
+var SCREENS=['menu','howto','join','random','lobby','results','podium','pause','graphics'];
 export function isTouch(){return matchMedia('(pointer:coarse)').matches;}
 export function showScreen(name){
   G.screen=name;
@@ -25,6 +26,7 @@ export function showScreen(name){
   if(name==='podium')buildPodium();
   if(name==='lobby')refreshLobby();
   if(name==='pause')refreshPause();
+  if(name==='graphics')refreshGraphics();
   if(name!=='hud')exitLock();
   $('touch').classList.toggle('on',hudOn&&isTouch());
 }
@@ -164,6 +166,25 @@ export function refreshPause(){
   $('sensRange').value=S.sens;$('fovRange').value=S.fov;
   Array.prototype.forEach.call($('invSeg').children,function(b){b.classList.toggle('on',+b.dataset.i===S.invert);});
 }
+export function refreshGraphics(){
+  Array.prototype.forEach.call($('gfxPreset').children,function(b){b.classList.toggle('on',b.dataset.p===GFX.preset);});
+  Array.prototype.forEach.call(document.querySelectorAll('#scr-graphics [data-gfx]'),function(seg){
+    var k=seg.dataset.gfx,v=k==='fps'?GFX.fps:GFX.o[k];
+    Array.prototype.forEach.call(seg.children,function(b){b.classList.toggle('on',+b.dataset.v===v);});
+  });
+  $('gfxNote').textContent={auto:'Picks a level for you and lowers it if the game runs slowly.',low:'For older laptops and phones.',medium:'A good balance for most phones.',
+    high:'For computers with a graphics card.',ultra:'Everything on. Needs a strong graphics card.',custom:'Your own mix of the options below.'}[GFX.preset];
+  $('resRange').value=Math.round(GFX.o.res*100);$('resVal').textContent=Math.round(GFX.o.res*100);
+  $('brightRange').value=GFX.bright;$('brightVal').textContent=Math.round(GFX.bright*100);
+}
+var fpsT=0,fpsN=0;
+export function updateFps(dt){
+  var c=$('fpsChip');
+  if(c.hidden!==!GFX.fps)c.hidden=!GFX.fps;
+  if(!GFX.fps){fpsT=fpsN=0;return;}
+  fpsT+=dt;fpsN++;
+  if(fpsT>=.5){c.textContent=Math.round(fpsN/fpsT)+' fps';fpsT=fpsN=0;}
+}
 export function updateDeadBanner(p){
   var banner=$('deadBanner'),out=isOut();
   if(!out){
@@ -207,10 +228,17 @@ export function updateHUD(){
   $('hSub').textContent=sub;
   var h=G.holder?players.get(G.holder):null;
   if(G.mode==='tag'&&h){
-    var lock=G.passCd>0?(' · PASS LOCKED '+G.passCd.toFixed(1)+'s'):'';
-    var back=(G.backT>0&&G.prevHolder)?' · no pass-back':'';
-    $('hHolder').textContent='TNT: '+h.name+' · '+Math.max(0,G.fuse).toFixed(0)+'s'+lock+back;
+    var mine=h.id===ME;
+    $('hHolder').textContent=(mine?'You have':h.name+' has')+' the potato · '+Math.max(0,Math.ceil(G.fuse))+'s';
+    if(!isOut()){
+      var prev=G.backT>0&&players.get(G.prevHolder);
+      sub=!mine?'Keep away from '+h.name:G.passCd>0?'You can pass in '+G.passCd.toFixed(1)+'s':
+        'Touch someone to pass it'+(prev&&prev.alive?' (not back to '+prev.name+' yet)':'');
+      $('hSub').textContent=sub;
+    }
+    $('hFuse').firstChild.style.transform='scaleX('+clamp(G.fuse/Math.max(1,G.tt),0,1).toFixed(3)+')';
   }else $('hHolder').textContent='';
+  $('hFuse').classList.toggle('on',G.mode==='tag'&&!!h);
   $('hAlive').textContent=aliveList().length+' alive · '+players.size+' players';
   $('hRole').textContent=NET.role==='host'?(NET.code?'HOST · '+NET.code:'SOLO HOST'):'GUEST · '+NET.code;
   var ranked=partList().sort(function(a,b){return b.score-a.score;}),box=$('sbRows');
@@ -239,6 +267,8 @@ export function updateHUD(){
   var o=0;
   if(G.mode==='freeze'&&p&&p.alive&&!p.finished){if(G.ph===2)o=.85;else if(G.ph===1)o=.35;}
   if(G.mode==='lava'&&p&&p.alive)o=clamp(1-(p.y-G.lavaH)/3.5,0,1)*.55;
+  if(G.mode==='tag'&&h&&p&&p.alive&&!p.spec)
+    o=h===p?.3+.45*clamp(1-G.fuse/Math.max(1,G.tt),0,1):clamp(1-Math.hypot(h.x-p.x,h.z-p.z)/6,0,1)*.4;
   if(isOut())o=Math.max(o,.4);
   $('vig').style.opacity=o;
 }

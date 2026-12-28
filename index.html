@@ -17,6 +17,7 @@
   <div id="topbar">
     <div class="brandmark pe"><span class="branddot"></span>PARTY2P</div>
     <div class="spacer"></div>
+    <div class="chip" id="fpsChip" hidden></div>
     <div class="chip pe" id="netChip">offline</div>
     <button class="btn sm v pe" id="muteBtn">SOUND: ON</button>
   </div>
@@ -37,6 +38,7 @@
         <button class="btn a wide" id="btnJoin">JOIN WITH CODE</button>
         <button class="btn v wide" id="btnRandom">JOIN RANDOM PARTY</button>
         <button class="btn ghost wide" id="btnHow">HOW TO PLAY</button>
+        <button class="btn ghost wide" id="btnGfx">GRAPHICS</button>
       </div>
       <p class="foot">4 modes · 1–6 rounds · up to 8 players · WebRTC peer-to-peer</p>
     </div>
@@ -47,9 +49,9 @@
       <h2>How to play</h2>
       <p class="sub" style="text-align:left;margin:0">Short rounds, one champion. Points each round: <b style="color:var(--amber)">1st +5</b> · <b style="color:var(--cyan)">2nd +3</b> · <b style="color:var(--magenta)">3rd +2</b> · everyone else +1.</p>
       <div class="howgrid">
-        <div class="howcard" style="color:var(--amber)"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="8" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="19" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="30" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="5" y="16" width="38" height="13" rx="1.5"/><path d="M10 18.5h8v2.5h-2.7v5.5h-2.6V21H10zM19.5 18.5h2.5l4 4.5v-4.5h2.5v8H26l-4-4.5v4.5h-2.5zM30 18.5h8v2.5h-2.7v5.5h-2.6V21H30z" fill="var(--well)"/><path d="M24 10c0-5 3-6 8-6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="34" cy="4" r="3"/></svg><h4>TNT RUN</h4><p>Every tile cracks on your <b>first pass</b> and breaks on the <b>second</b> — and if you stay on one tile for too long it falls out from under you anyway. Keep moving, cut off rivals, and don't be the last one over the void. With 12 seconds left, <b>sudden death</b> deletes tiles at random.</p></div>
+        <div class="howcard" style="color:var(--amber)"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="8" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="19" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="30" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="5" y="16" width="38" height="13" rx="1.5"/><path d="M10 18.5h8v2.5h-2.7v5.5h-2.6V21H10zM19.5 18.5h2.5l4 4.5v-4.5h2.5v8H26l-4-4.5v4.5h-2.5zM30 18.5h8v2.5h-2.7v5.5h-2.6V21H30z" fill="var(--well)"/><path d="M24 10c0-5 3-6 8-6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="34" cy="4" r="3"/></svg><h4>TNT RUN</h4><p>The <b>first step</b> on a tile cracks it, and a moment later it <b>falls</b>, whether you are still on it or not. Keep moving, cut off rivals, and don't be the last one over the void. With 12 seconds left, <b>sudden death</b> deletes tiles at random.</p></div>
         <div class="howcard" style="color:var(--red)"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="15" y="1" width="18" height="34" rx="5" opacity=".45"/><circle cx="24" cy="8" r="4.5"/><circle cx="24" cy="18" r="4" fill="var(--well)"/><circle cx="24" cy="28" r="4" fill="var(--well)"/></svg><h4>RED LIGHT</h4><p>Run while the statue looks away and the lights are <b style="color:var(--acid)">green</b>. When it turns and they go <b style="color:var(--red)">red</b>, freeze: any step on red is an elimination. The course is <b>shuffled every round</b>. Fall in the water and you restart from the last gate, so never jump on amber.</p></div>
-        <div class="howcard" style="color:var(--magenta)"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><path d="M5 24c-1-7 4-12 11-13 5-1 8 1 13-1 8-2 15 3 15 11 0 7-6 12-13 12-5 0-7 2-13 2-7 0-12-4-13-11z"/><g fill="var(--well)"><ellipse cx="15" cy="19" rx="2.6" ry="1.7" transform="rotate(-20 15 19)"/><ellipse cx="27" cy="23" rx="2.6" ry="1.7"/><ellipse cx="36" cy="17" rx="2.6" ry="1.7" transform="rotate(25 36 17)"/><circle cx="18" cy="28" r="1.5"/></g><path d="M17 8c-2-2 2-4 0-6M25 7c-2-2 2-4 0-6M33 7c-2-2 2-4 0-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity=".5"/></svg><h4>HOT POTATO</h4><p>One bean carries live TNT and runs faster. Touch someone to pass it — then a <b>2.8s pass lock</b> and no instant pass-backs stop ping-pong. <b>The fuse never resets on a pass</b>; at zero the holder explodes and a fresh bomb is lit.</p></div>
+        <div class="howcard" style="color:var(--magenta)"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><path d="M5 24c-1-7 4-12 11-13 5-1 8 1 13-1 8-2 15 3 15 11 0 7-6 12-13 12-5 0-7 2-13 2-7 0-12-4-13-11z"/><g fill="var(--well)"><ellipse cx="15" cy="19" rx="2.6" ry="1.7" transform="rotate(-20 15 19)"/><ellipse cx="27" cy="23" rx="2.6" ry="1.7"/><ellipse cx="36" cy="17" rx="2.6" ry="1.7" transform="rotate(25 36 17)"/><circle cx="18" cy="28" r="1.5"/></g><path d="M17 8c-2-2 2-4 0-6M25 7c-2-2 2-4 0-6M33 7c-2-2 2-4 0-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity=".5"/></svg><h4>HOT POTATO</h4><p>One bean carries a piping hot potato and runs faster. Touch someone to pass it — then a <b>2.8s pass lock</b> and no instant pass-backs stop ping-pong. <b>It keeps cooking through every pass</b>; when time is up it bursts, the holder is out and a fresh potato drops in. Last bean standing wins.</p></div>
         <div class="howcard" style="color:var(--orange)"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="5" y="20" width="13" height="4" rx="1.5"/><rect x="18" y="12" width="13" height="4" rx="1.5"/><rect x="31" y="4" width="13" height="4" rx="1.5"/><path d="M2 30c4-4 7-4 11 0s7 4 11 0 7-4 11 0 7 4 11 0v6H2z" opacity=".6"/></svg><h4>FLOOR IS LAVA</h4><p>A <b>randomly generated parkour tower</b> every round — two matching staircases of pads wind up opposite sides and meet at one summit. Every seventh pad is a wide one to rest on. Pads turn <b style="color:var(--red)">dark red</b> once the lava swallows them. Follow the green beacon to the summit before the lava reaches it.</p></div>
       </div>
       <h3>Controls · first person</h3>
@@ -156,12 +158,33 @@
       <div class="field"><span class="lbl">Field of view · <b id="fovVal" style="color:var(--cyan)">75</b>°</span><input type="range" id="fovRange" min="55" max="95" step="1" value="75"></div>
       <div class="field"><span class="lbl">Look direction</span><div class="seg" id="invSeg"><button data-i="0">STANDARD</button><button data-i="1">INVERTED</button></div></div>
       <div class="btnrow"><button class="btn a" id="btnResume">RESUME</button><button class="btn p" id="btnRestart">RESTART MATCH</button></div>
-      <div class="btnrow"><button class="btn ghost sm" id="btnPauseHow">HOW TO PLAY</button><button class="btn ghost sm" id="btnPauseLeave">LEAVE MATCH</button></div>
+      <div class="btnrow"><button class="btn ghost sm" id="btnPauseGfx">GRAPHICS</button><button class="btn ghost sm" id="btnPauseHow">HOW TO PLAY</button><button class="btn ghost sm" id="btnPauseLeave">LEAVE MATCH</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-graphics">
+    <div class="card pe" style="width:min(680px,100%)">
+      <h2>Graphics</h2>
+      <p class="sub" style="text-align:left;margin:0 0 16px" id="gfxNote"></p>
+      <div class="field"><span class="lbl">Quality</span><div class="seg" id="gfxPreset"><button data-p="auto">AUTO</button><button data-p="low">LOW</button><button data-p="medium">MEDIUM</button><button data-p="high">HIGH</button><button data-p="ultra">ULTRA</button></div></div>
+      <div class="gfxgrid">
+        <div class="field"><label class="lbl" for="resRange">Resolution · <b id="resVal" style="color:var(--cyan)">100</b>%</label><input type="range" id="resRange" min="40" max="100" step="5" value="100"></div>
+        <div class="field"><label class="lbl" for="brightRange">Brightness · <b id="brightVal" style="color:var(--cyan)">100</b>%</label><input type="range" id="brightRange" min="0.6" max="1.5" step="0.05" value="1"></div>
+        <div class="field"><span class="lbl">Shadows</span><div class="seg" data-gfx="shadow"><button data-v="0">OFF</button><button data-v="1024">LOW</button><button data-v="2048">HIGH</button><button data-v="4096">ULTRA</button></div></div>
+        <div class="field"><span class="lbl">Smooth edges</span><div class="seg" data-gfx="aa"><button data-v="0">OFF</button><button data-v="2">2×</button><button data-v="4">4×</button></div></div>
+        <div class="field"><span class="lbl">Contact shading</span><div class="seg" data-gfx="ao"><button data-v="0">OFF</button><button data-v="1">ON</button></div></div>
+        <div class="field"><span class="lbl">Sun rays</span><div class="seg" data-gfx="rays"><button data-v="0">OFF</button><button data-v="1">ON</button></div></div>
+        <div class="field"><span class="lbl">Water reflections</span><div class="seg" data-gfx="refl"><button data-v="0">OFF</button><button data-v="1">ON</button></div></div>
+        <div class="field"><span class="lbl">Glow</span><div class="seg" data-gfx="bloom"><button data-v="0">OFF</button><button data-v="1">ON</button></div></div>
+        <div class="field"><span class="lbl">Lava embers</span><div class="seg" data-gfx="embers"><button data-v="0">OFF</button><button data-v="1">ON</button></div></div>
+        <div class="field"><span class="lbl">FPS counter</span><div class="seg" data-gfx="fps"><button data-v="0">OFF</button><button data-v="1">ON</button></div></div>
+      </div>
+      <div class="btnrow"><button class="btn a" id="btnGfxBack">DONE</button></div>
     </div>
   </section>
 
   <div id="hud">
-    <div class="hudtop"><div id="hMode"></div><div id="hTimer">0:00</div><div id="hSub"></div><div id="hHolder"></div></div>
+    <div class="hudtop"><div id="hMode"></div><div id="hTimer">0:00</div><div id="hSub"></div><div id="hHolder"></div><div id="hFuse"><i></i></div></div>
     <div id="crosshair"><i></i></div>
     <div id="deadBanner">
       <div id="deadTitle">YOU'RE DEAD</div>

@@ -1,12 +1,12 @@
 /* party2p — avatars module (split from the original single-file build) */
 import {PAL,PCOLS,BOTNAMES,SPD} from './constants.js';
 import {clamp,lerp,angLerp,now,pick,lin} from './utils.js';
-import {scene,tntLight} from './renderer.js';
+import {scene} from './renderer.js';
 import {GEO,mesh} from './assets.js';
 import {G,players,beans,mkPlayer,setPos} from './state.js';
 import {groundAt} from './world.js';
 
-var AGEO={
+export const AGEO={
   capsule:new THREE.CapsuleGeometry(.5,.5,10,22),
   cyl:new THREE.CylinderGeometry(.5,.5,1,18),
   smile:new THREE.TorusGeometry(1,.16,10,28,2.1),
@@ -14,7 +14,7 @@ var AGEO={
 };
 var CREAM='#d9cfc4';
 /* Pull player colours toward a softer, less saturated tone for avatar bodies. */
-function soft(hex,s){
+export function soft(hex,s){
   s=s==null?.82:s;
   var n=parseInt(hex.slice(1),16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255;
   var mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,h=0,sa=0;
@@ -40,10 +40,17 @@ function noBloom(m,rim){
   m.customProgramCacheKey=function(){return rim?'bean-rim':'bean';};
   return m;
 }
-function stdA(hex,rough){
+export function stdA(hex,rough){
   var k='s'+hex+(rough||.62);
   if(!matCache[k])matCache[k]=noBloom(new THREE.MeshStandardMaterial({color:lin(hex),roughness:rough||.62,metalness:.05}),true);
   return matCache[k];
+}
+/* body of the bean holding the hot potato: flushes red as the potato cooks.
+   Only one bean can hold it, so one material is enough. */
+var hotMat=null;
+function flushed(col,t){
+  if(!hotMat)hotMat=noBloom(new THREE.MeshStandardMaterial({roughness:.42,metalness:.05}),true);
+  hotMat.color.copy(lin(col)).lerp(lin(PAL.red),t);return hotMat;
 }
 function glowA(hex){
   var k='g'+hex;
@@ -114,21 +121,11 @@ export function buildAvatar(p){
   /* round feet */
   var f1=mesh(GEO.sphere,stdA(PAL.deep,.55),-.19,.15,.05,.26,.18,.36,r);f1.castShadow=true;
   var f2=mesh(GEO.sphere,stdA(PAL.deep,.55),.19,.15,.05,.26,.18,.36,r);f2.castShadow=true;
-  /* live bomb prop: three sticks of TNT + band + burning fuse */
-  var tnt=new THREE.Group();tnt.position.set(0,.9,.4);tnt.visible=false;up.in.add(tnt);
-  [0,1,2].forEach(function(i){
-    var a=i*Math.PI*2/3,x=Math.sin(a)*.095,z=Math.cos(a)*.095;
-    mesh(AGEO.cyl,glowA('#e8303f'),x,0,z,.165,.4,.165,tnt);
-    mesh(AGEO.cyl,stdA(CREAM,.6),x,.2,z,.13,.02,.13,tnt);
-  });
-  mesh(AGEO.cyl,stdA(PAL.deep,.4),0,0,0,.37,.11,.37,tnt);
-  mesh(AGEO.cyl,stdA(PAL.deep,.5),0,.26,0,.03,.16,.03,tnt);
-  var spark=mesh(GEO.sphere,glowA(PAL.amber),0,.36,0,.1,.1,.1,tnt);
   var spr=new THREE.Sprite(new THREE.SpriteMaterial({map:nameTexture(p.name,col),transparent:true,depthTest:false,fog:false}));
   spr.scale.set(2.2,.55,1);spr.position.set(0,2.45,0);spr.renderOrder=10;r.add(spr);
   var sh=mesh(GEO.plane,new THREE.MeshBasicMaterial({map:blobTex(),color:0x000000,transparent:true,opacity:.6,depthWrite:false,fog:false}),0,.03,0,1.25,1.25,1);
   sh.rotation.x=-Math.PI/2;
-  p.root=r;p.parts={body:body,head:head,f1:f1,f2:f2,tnt:tnt,spark:spark,arms:arms,eyes:eyes,blink:Math.random()*4,
+  p.root=r;p.parts={body:body,head:head,f1:f1,f2:f2,arms:arms,eyes:eyes,blink:Math.random()*4,
     up:up,neck:hd,ant:an,
     /* animation state, see pose() */
     phase:Math.random()*6.28,seed:Math.random()*6.28,v:0,vy:0,air:0,fall:0,sq:0,sqV:0,ax:0,az:0,avx:0,avz:0};p.shadow=sh;p.tagSprite=spr;
@@ -187,7 +184,7 @@ function pose(p,dt,vx,vy,vz,turn,airborne,carry){
   a.avz+=(-150*a.az-7*a.avz+s*30*kick+turn*.5*kick)*dt;a.az=clamp(a.az+a.avz*dt,-.7,.7);
   a.ant.rotation.set(a.ax,0,a.az);
 
-  /* arms pump against the legs, fly up in a jump, and hug the TNT when carrying */
+  /* arms pump against the legs, fly up in a jump, and hug the potato when carrying */
   a.arms.forEach(function(arm,i){
     var sx=i?1:-1,swing=sx*c*(.75+.45*run)*gait-.12*w;
     var flap=Math.sin(now()*17+i)*.14*air;
@@ -216,14 +213,7 @@ export function avatarUpdate(p,dt){
   if(p.parts.blink<0)p.parts.blink=2.4+Math.random()*3;
   var shut=p.parts.blink<.12?.12:1;
   p.parts.eyes.forEach(function(e,i){e.scale.y=(i%2?.05:.18)*shut;});
-  p.parts.tnt.visible=hot;
-  if(hot){
-    var f=(Math.sin(now()*18)+1)/2*.6;
-    p.parts.body.material=stdA(f>.3?'#ffffff':PAL.red,.42);
-    p.parts.tnt.rotation.y+=dt*4;
-    p.parts.spark.scale.setScalar(.09+Math.random()*.07);
-    tntLight.position.set(p.rx,p.ry+2,p.rz);tntLight.intensity=2.4;
-  }else p.parts.body.material=stdA(soft(p.col),.42);
+  p.parts.body.material=hot?flushed(soft(p.col),(.25+.45*clamp(1-G.fuse/Math.max(1,G.tt),0,1))*(.6+.4*Math.sin(now()*7))):stdA(soft(p.col),.42);
   if(G.phase==='podium'){p.shadow.visible=false;return;}
   var g=ground;
   if(g===null){p.shadow.visible=false;return;}

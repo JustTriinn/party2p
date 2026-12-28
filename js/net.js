@@ -196,11 +196,11 @@ export function rosterRows(){return Array.from(players.values()).map(function(p)
   return {id:p.id,n:p.name,c:p.col,bot:p.bot,host:p.host,ready:p.ready,score:p.score,spec:p.spec};});}
 export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order,tempo:S.tempo};}
 export function currentRoundState(){
-  /* tp = pass count per cracked tile, tw = stay-timer warnings (index:remaining
-     seconds) so a guest joining mid-round sees the same cracked/red tiles */
-  return {mode:G.mode,idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),tp:Object.assign({},G.tileP),tw:Object.assign({},G.tileT),ph:G.ph,holder:G.holder,
+  /* tw = tiles about to fall (index: seconds left), so a guest joining
+     mid-round sees them go too */
+  return {mode:G.mode,idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),tw:Object.assign({},G.tileW),ph:G.ph,holder:G.holder,
     prevHolder:G.prevHolder,passCd:G.passCd,backT:G.backT,fuse:G.fuse,lavaH:G.lavaH,seed:G.lavaSeed,
-    timer:G.timer,td:G.td,tt:G.tt,alive:aliveList().map(function(p){return p.id;}),
+    timer:G.timer,tt:G.tt,alive:aliveList().map(function(p){return p.id;}),
     fin:partList().filter(function(p){return p.finished;}).map(function(p){return p.id;}),
     sudden:G.sudden,
     spawns:partList().map(function(p){return [p.id,[p.x,p.y,p.z]];})};
@@ -618,16 +618,14 @@ function guestData(d){
       var r=d.round;setGrid(Math.round(Math.sqrt(r.tiles.length)));resetRound(r.mode);G.ridx=r.idx;G.order=r.order;
       if(r.seed!==undefined)G.lavaSeed=r.seed; /* join mid-round: rebuild the host's exact course */
       G.tiles=r.tiles.map(function(v){return !!v;});G.ph=r.ph;G.sudden=!!r.sudden;G.holder=r.holder;
-      /* restore tile passes + stay warnings so cracked/red tiles match the host */
-      if(r.tp)Object.keys(r.tp).forEach(function(key){var k=+key;if(G.tiles[k])G.tileP[k]=r.tp[key];});
-      if(r.tw)Object.keys(r.tw).forEach(function(key){var k=+key;if(G.tiles[k]&&r.tw[key]>0){G.tileT[k]=r.tw[key];G.tileW[k]=r.tw[key];}});
+      /* tiles already about to fall keep falling here too */
+      if(r.tw)Object.keys(r.tw).forEach(function(key){var k=+key;if(G.tiles[k])G.tileW[k]=r.tw[key];});
       G.prevHolder=r.prevHolder||null;G.passCd=r.passCd||0;G.backT=r.backT||0;
       G.fuse=r.fuse!=null?r.fuse:G.tt;G.lavaH=G.lavaTarget=(r.lavaH!=null?r.lavaH:LAVA_START);
-      G.timer=r.timer;G.td=r.td;G.tt=r.tt;
+      G.timer=r.timer;G.tt=r.tt;
       buildArena(r.mode,G.lavaSeed);
       G.tiles.forEach(function(v,k){
         if(!v)setTileVisual(k,false,0);
-        else if(G.tileP[k]||G.tileW[k]!=null)setTileVisual(k,true,G.tileW[k]);
       });
       statuePhase(G.ph);updatePadColors();
       var sp=new Map(r.spawns);
