@@ -1,6 +1,6 @@
 /* party2p — Hot Potato bots (host only)
    The arena becomes a graph of 1 m cells, one node for every floor a cell has: the ground,
-   a roof, a bridge. Links are walked, dropped down, or jumped (onto a low wall or a crate,
+   a roof, a bridge, a tunnel below. Links are walked, dropped down, or jumped (onto a low wall or a crate,
    over the hole in a bridge). A few times a second one search from the holder gives the way
    and the distance to everyone. The holder follows it to the nearest bean. The others pick
    the spot nearby that is furthest from the holder along the paths, not as the crow flies,
@@ -8,8 +8,8 @@
    They look again every DIFFS.br seconds, which is their reaction time. State is p.pb. */
 import {DIFFS,BLAST,GRAV,HOLDSPD,SPD} from './constants.js';
 import {clamp,rnd,pick,now} from './utils.js';
-import {S,G,players,aliveList} from './state.js';
-import {loadTag,tagMap,tagSolid,tagGround,tagClear} from './potato-map.js';
+import {S,G,players,aliveList,holdBoost} from './state.js';
+import {tagMap,tagSolid,tagGround,tagClear,tagUnder} from './potato-map.js';
 import {ROCK_V,rockSpots,rockThrow} from './rocks.js';
 
 const WALK=0,JUMPS=1,GAP=2,FALL=3;              /* kinds of link */
@@ -26,20 +26,21 @@ function walkLine(ax,ay,az,bx,by,bz){
 }
 function build(){
   var h=tagMap.half,N=2*h,nodes=[],cells=[],i,j,k;
-  var m=tagMap;
+  var m=tagMap,built=m.boxes.filter(function(o){return o.kind!=='earth'&&o.kind!=='slab';}),things=built.concat(m.ramps);
   function busy(x,z){                            /* anything but bare ground near here? */
-    return m.boxes.concat(m.ramps).some(function(o){return Math.abs(x-o.x)<o.w/2+1.9&&Math.abs(z-o.z)<o.d/2+1.9;});
+    return things.some(function(o){return Math.abs(x-o.x)<o.w/2+1.9&&Math.abs(z-o.z)<o.d/2+1.9;});
   }
   for(j=0;j<N;j++)for(i=0;i<N;i++){
-    var x=i-h+.5,z=j-h+.5,c=[],b=busy(x,z),ys=[0];
+    var x=i-h+.5,z=j-h+.5,c=[],b=busy(x,z),dug=m.open?m.open[j*N+i]:0,ys=dug===2?[]:[0];
+    if(dug===1)ys.push(m.floor);
     if(b){
-      m.boxes.forEach(function(o){if(Math.abs(x-o.x)<=o.w/2&&Math.abs(z-o.z)<=o.d/2)ys.push(o.y1);});
+      built.forEach(function(o){if(Math.abs(x-o.x)<=o.w/2&&Math.abs(z-o.z)<=o.d/2)ys.push(o.y1);});
       m.ramps.forEach(function(o){if(Math.abs(x-o.x)<=o.w/2&&Math.abs(z-o.z)<=o.d/2)ys.push(tagGround(x,3,z));});
     }
     ys.forEach(function(y){
-      if(b&&tagSolid(x,y,z,.33))return;
+      if((b||y<0)&&tagSolid(x,y,z,.33))return;
       if(c.some(function(q){return Math.abs(nodes[q].y-y)<.2;}))return;
-      c.push(nodes.length);nodes.push({x:x,y:y,z:z,i:i,j:j,b:b,to:[],room:0});
+      c.push(nodes.length);nodes.push({x:x,y:y,z:z,i:i,j:j,b:b||y<0,to:[],room:0});
     });
     cells.push(c);
   }
@@ -53,7 +54,7 @@ function build(){
         var b=nodes[k],dh=b.y-a.y;
         if((!a.b&&!b.b)||walkLine(a.x,a.y,a.z,b.x,b.y,b.z)){a.to.push([k,len,WALK]);flat=true;return;}
         if(dh>.3&&dh<=1.4&&len===1&&!tagSolid(a.x,a.y+dh,a.z,.33))a.to.push([k,len+1.2,JUMPS]);
-        else if(dh<-.3&&!tagSolid(b.x,a.y,b.z,.33)&&(len===1||!tagSolid((a.x+b.x)/2,a.y,(a.z+b.z)/2,.33)))a.to.push([k,len+.35,FALL]);
+        else if(dh<-.3&&Math.abs(tagGround(b.x,a.y,b.z)-b.y)<.3&&!tagSolid(b.x,a.y,b.z,.33)&&(len===1||!tagSolid((a.x+b.x)/2,a.y,(a.z+b.z)/2,.33)))a.to.push([k,len+.35,FALL]);
       });
       if(!flat&&len===1&&a.y>2)gapDirs.push([di,dj]);
     }
@@ -208,17 +209,18 @@ function flee(p,b,h,dt,d){
   if(b.think<=0||(!b.path.length&&b.idle<=0)){
     b.think=d.br*rnd(.6,1.2);
     var me=nodeOf(p),f=h?field(h):null,away=f?f.cost[me]:1e9;
-    var late=h&&G.fuse<3.5,scared=h&&(away<13||(late&&Math.hypot(h.x-p.x,h.z-p.z)<BLAST+3));
+    var late=h&&G.fuse<3.5,scared=h&&(away<13||(late&&tagUnder(h.y)===tagUnder(p.y)&&Math.hypot(h.x-p.x,h.z-p.z)<BLAST+3));
     if(!scared){
       b.scared=false;
       if(!b.path.length)stroll(p,b,me,f);
     }else{
       b.scared=true;b.idle=0;
-      var slow=d.bs*1.18/d.bs,best=me,bs=-1e9;           /* how much faster the holder is */
-      if(!h.bot)slow=HOLDSPD/d.bs;
+      var slow=1.18*holdBoost(),best=me,bs=-1e9;           /* how much faster the holder is */
+      if(!h.bot)slow=HOLDSPD*holdBoost()/d.bs;
       var g=search(nav.near,me,11,function(k,c){return f.cost[k]>c*slow+.6;});
       g.seen.forEach(function(k){
         var n=nav.nodes[k],e=Math.hypot(n.x-h.x,n.z-h.z,n.y-h.y);
+        if(tagUnder(n.y)!==tagUnder(h.y))e=99;                /* the blast stays on its side of the ground */
         var v=Math.min(f.cost[k],26)-g.cost[k]*.35+n.room*3.5+rnd(0,d.br*5);
         if(late)v-=Math.max(0,BLAST+1.5-e)*4;
         if(b.goal>=0&&Math.hypot(n.x-nav.nodes[b.goal].x,n.z-nav.nodes[b.goal].z)<1.6)v+=2;   /* no dithering */

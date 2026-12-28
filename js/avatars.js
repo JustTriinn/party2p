@@ -3,7 +3,7 @@ import {PAL,PCOLS,BOTNAMES,SPD} from './constants.js';
 import {clamp,lerp,angLerp,now,pick,lin} from './utils.js';
 import {scene} from './renderer.js';
 import {GEO,mesh} from './assets.js';
-import {G,ME,players,beans,mkPlayer,setPos,inRound,firstPerson} from './state.js';
+import {G,ME,players,beans,mkPlayer,setPos,inRound,firstPerson,standUp} from './state.js';
 import {groundAt} from './world.js';
 import {royaleAvatar} from './royale-look.js';
 import {dress,poseWear} from './wear.js';
@@ -257,6 +257,6 @@ export function lobbyAvatars(){
     var a=k/n*Math.PI*2;
     setPos(p,Math.sin(a)*6,0,Math.cos(a)*6);
     p.yaw=p.ryaw=Math.atan2(-p.x,-p.z)*180/Math.PI;
-    p.alive=true;p.spec=false;p.speed=0;buildAvatar(p);
+    p.alive=true;p.spec=false;p.speed=0;standUp(p);buildAvatar(p);
   });
 }

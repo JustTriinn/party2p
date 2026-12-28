@@ -1,7 +1,7 @@
 /* party2p — sim module (split from the original single-file build) */
-import {PAL,MODES,DIFFS,GRID,NT,GOAL_Z,BLAST,CHAOS_FUSE,PASS_CD,PASS_CD_FEW,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,LAVA_START,TILE_FALL} from './constants.js';
+import {PAL,MODES,DIFFS,GRID,NT,GOAL_Z,CHAOS_FUSE,PASS_CD,PASS_CD_FEW,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,LAVA_START,TILE_FALL} from './constants.js';
 import {clamp,rnd,pick,$} from './utils.js';
-import {G,S,CAM,players,me,aliveList,setPos,keys,touch,sprinting,ME,inRound,canCrouch} from './state.js';
+import {G,S,CAM,players,me,aliveList,setPos,keys,touch,sprinting,ME,inRound,canCrouch,holdBoost} from './state.js';
 import {tileIJ,tileXZ,tileStay,groundAt,obstacles,course} from './world.js';
 import {netEvent} from './net.js';
 import {TRACK_Z0,TRACK_Z1,SEC_N,sectionAt,checkpointZ} from './course.js';
@@ -14,7 +14,7 @@ import {A} from './audio.js';
 import {royaleHost,royaleStep,royalePace} from './royale.js';
 import {royaleBot,botsTick} from './royale-bots.js';
 import {potatoBot} from './potato-nav.js';
-import {tagStep,tagClear,tagMap} from './potato-map.js';
+import {tagStep,tagClear,tagMap,blastHits} from './potato-map.js';
 
 export function issuePotato(id){
   /* share the clock between the potatoes still to come, so that a round ends
@@ -25,13 +25,14 @@ export function issuePotato(id){
   G.holder=id;G.giver=null;G.fuse=G.tt;G.passCd=1.0;
   netEvent('tag',{id:id,fresh:true,tt:+G.tt.toFixed(1)});
 }
-/* The burst takes the holder and everyone within BLAST. The holder places last of
+/* The burst takes the holder and everyone within BLAST, but
+   not through the ground. The holder places last of
    them, then nearest to farthest. Somebody has to win, so if it would take the
    whole field, whoever stood farthest away survives. */
 function potatoBlast(h){
   function dist(q){return Math.hypot(q.x-h.x,q.y-h.y,q.z-h.z);}
   var rest=aliveList().filter(function(q){return q!==h;});
-  var hit=rest.filter(function(q){return dist(q)<BLAST;}).sort(function(a,b){return dist(a)-dist(b);});
+  var hit=rest.filter(function(q){return blastHits(h,q);}).sort(function(a,b){return dist(a)-dist(b);});
   var spared=hit.length&&hit.length===rest.length?hit.pop():null;
   netEvent('boom',{pos:[h.x,h.y,h.z],spared:spared&&spared.id});
   eliminate(h,'boom');hit.forEach(function(q){eliminate(q,'blast');});
@@ -689,7 +690,7 @@ export function simMe(dt){
   }
   touch.jumpT=Math.max(0,touch.jumpT-dt);
   if(p.stunT>0){wx=wz=0;jump=false;}
-  var spd=(G.mode==='tag'&&G.holder===p.id)?HOLDSPD:SPD;
+  var spd=(G.mode==='tag'&&G.holder===p.id)?HOLDSPD*holdBoost():SPD;
   if(sprinting())spd*=1.18;
   if(G.mode==='freeze'&&p.finished)spd*=.7;
   if(canCrouch()){
@@ -725,12 +726,12 @@ function dashBots(dt){
   });
 }
 function stepBots(dt){
-  var d=DIFFS[S.diff];
+  var d=DIFFS[S.diff],hold=1.18*holdBoost();
   botsTick();
   players.forEach(function(p){
     if(!p.bot||!p.alive||p.spec||G.phase!=='play')return;
     if(G.mode==='royale'){royaleBot(p,dt);return;}
     var w=p.stunT>0?[0,0,false]:botWish(p,dt);
-    stepPlayer(p,dt,w[0],w[1],w[2],d.bs*(G.holder===p.id?1.18:1));
+    stepPlayer(p,dt,w[0],w[1],w[2],d.bs*(G.holder===p.id?hold:1));
   });
 }

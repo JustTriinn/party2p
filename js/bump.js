@@ -7,7 +7,7 @@
    on this machine, for sound, particles or a pose. */
 import {BUMP} from './constants.js';
 import {now} from './utils.js';
-import {G,ME,players} from './state.js';
+import {G,CAM,ME,players} from './state.js';
 import {NET,netSend} from './net.js';
 
 const WIDE=.8,          /* how close two players can stand, centre to centre */
@@ -60,6 +60,9 @@ function take(p,q,nx,nz,speed){
   p.bumpAt[q.id]=now();
   p.kx=nx*v;p.kz=nz*v;
   if(b.up&&p.grounded){p.vy=b.up;p.grounded=false;p.ride=null;p.off=1;}
+  /* flash my screen red, drawn by updateHUD. Not again until it has mostly faded, so a
+     crowd can't make it strobe. */
+  if(p.id===ME&&CAM.red<.3)CAM.red=1;
   if(onBump[G.mode])onBump[G.mode](p,nx,nz,speed,q);
 }
 function sendBump(id,d){

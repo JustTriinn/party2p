@@ -98,7 +98,7 @@ export function rockEvent(d){
     burst(p.rx,p.ry+1.3,p.rz,10,'#a9adb5',3,4);burst(p.rx,p.ry+1.6,p.rz,6,PAL.amber,2,4);
     if(p.id===ME){announce('STUNNED!',PAL.amber,'bonk');CAM.shake=Math.max(CAM.shake,.5);if(q)toast(q.name+' hit you with a rock',PAL.amber);}
     else if(d.by===ME){toast('You stunned '+p.name+'!',PAL.acid);A.sfx('hit');}
-    else A.tone(210,.16,'triangle',-120,6,.6*near(p.x,p.z));
+    else{toast(q?q.name+' stunned '+p.name:p.name+' is stunned',PAL.amber);A.tone(210,.16,'triangle',-120,6,.6*near(p.x,p.z));}
   }
 }
 function near(x,z){return clamp(1-Math.hypot(x-camera.position.x,z-camera.position.z)/22,.05,1);}
@@ -119,7 +119,7 @@ export function rocksTick(dt){
     for(var s=0;s<n;s++){
       f.t+=h;f.vy-=DROP*h;
       var v=Math.hypot(f.vx,f.vy,f.vz),l=v*h;
-      if(tagRay(f.x,f.y,f.z,f.vx/v,f.vy/v,f.vz/v,l+.12)<l+.12||f.t>4||f.y<-3){
+      if(tagRay(f.x,f.y,f.z,f.vx/v,f.vy/v,f.vz/v,l+.12)<l+.12||f.t>4||f.y<-6){
         flying.splice(flying.indexOf(f),1);
         burst(f.x,f.y,f.z,7,'#a9adb5',2.2,3);A.noise(.09,16,700,.5*near(f.x,f.z));
         return;

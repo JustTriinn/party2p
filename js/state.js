@@ -1,5 +1,5 @@
 /* party2p — state module (split from the original single-file build) */
-import {PCOLS,MKEYS,MANY_BOTS,NT,LAVA_START} from './constants.js';
+import {PCOLS,MKEYS,MANY_BOTS,CHAOS_HOLD,NT,LAVA_START} from './constants.js';
 import {now} from './utils.js';
 
 export const S={name:'Player'+((Math.random()*90+10)|0),col:PCOLS[0],bots:5,rounds:6,diff:'classic',tempo:1,
@@ -9,7 +9,7 @@ export const G={phase:'menu',screen:'menu',mode:'tag',order:[],ridx:0,timer:0,cd
   ph:0,phT:0,graceT:0,holder:null,giver:null,passCd:0,tt:20,fuse:20,reholder:0,finishN:0,
   lavaH:LAVA_START,lavaTarget:LAVA_START,lavaRise:.14,deadCause:'',camTarget:null,spectateId:null,lavaSeed:0,raceT:0,raceErr:0,rockT:[],
   starters:0,zt:0,snapT:0,psT:0,lastHost:0,joinT:0};
-export const CAM={yaw:0,pitch:0,syaw:0,spitch:18,sdist:19,fx:0,fy:2.2,fz:0,sfx:0,sfy:2.2,sfz:0,shake:0,fov:75,cover:0,out:0};
+export const CAM={yaw:0,pitch:0,syaw:0,spitch:18,sdist:19,fx:0,fy:2.2,fz:0,sfx:0,sfy:2.2,sfz:0,shake:0,red:0,fov:75,cover:0,out:0};
 export let ME='H';
 export function setME(v){ME=v;}
 export const players=new Map(),beans=[],keys=Object.create(null);
@@ -52,6 +52,8 @@ export function winners(rows){
 export function realPlayers(){return Array.from(players.values()).filter(function(p){return !p.bot;}).length;}
 /* a Chaos lobby: a lot of bots (Josh, 2026-12-28) */
 export function isChaos(){return players.size-realPlayers()>=MANY_BOTS;}
+/* extra pace for whoever holds the potato, on top of the usual boost */
+export function holdBoost(){return isChaos()?CHAOS_HOLD:1;}
 /* Human guests who have not pressed READY. Bots are ready on creation and the
    host is implicitly ready, so neither can hold up the start. */
 export function waitingPlayers(){

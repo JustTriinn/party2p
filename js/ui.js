@@ -1,5 +1,5 @@
 /* party2p — ui module (split from the original single-file build) */
-import {PAL,PCOLS,MAXP,MODES,GOAL_Z,BLAST} from './constants.js';
+import {PAL,PCOLS,MAXP,MODES,GOAL_Z} from './constants.js';
 import {$,el,clamp,setText,setStyle} from './utils.js';
 import {CAM,S,G,players,me,aliveList,partList,ME,isOut,waitingPlayers,winners,IN,isChaos} from './state.js';
 import {A} from './audio.js';
@@ -13,6 +13,7 @@ import {raceOrder,raceLeft,timeText,tookSwim} from './race.js';
 import {roundCoins,matchCoins,newMatch,rateText,winBonus,COIN_TIE} from './coins.js';
 import {shopLeft} from './shop.js';
 import {hasRock} from './rocks.js';
+import {tagUnder,blastHits} from './potato-map.js';
 import {royaleHud} from './royale-hud.js';
 
 export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',setBack:'menu',setPane:'paneGame',shopBack:'menu'};
@@ -317,11 +318,13 @@ export function updateHUD(){
   if(out)sub=(p&&!p.alive&&!p.spec)?'Eliminated · spectating':'Spectating · you join next round';
   var h=G.holder?players.get(G.holder):null;
   if(G.mode==='tag'&&h){
-    var mine=h.id===ME;
-    setText($('hHolder'),(mine?'You have':h.name+' has')+' the potato · '+Math.max(0,Math.ceil(G.fuse))+'s');
+    var mine=h.id===ME,low=tagUnder(h.ry),eye=players.get(G.camTarget),mylow=!!eye&&tagUnder(eye.ry);
+    setText($('hHolder'),(mine?'You have':h.name+' has')+' the potato · '+Math.max(0,Math.ceil(G.fuse))+'s'+
+      (mine||low===mylow?'':low?' · UNDERGROUND':' · ABOVE GROUND'));
     if(!out){
-      sub=!mine?(p&&Math.hypot(h.x-p.x,h.y-p.y,h.z-p.z)<BLAST?'IN THE BLAST RING — get away from ':'Keep away from ')+h.name:G.passCd>0?'You can pass in '+G.passCd.toFixed(1)+'s':
+      sub=!mine?(p&&blastHits(h,p)?'IN THE BLAST RING — get away from ':'Keep away from ')+h.name:G.passCd>0?'You can pass in '+G.passCd.toFixed(1)+'s':
         'Touch someone to pass it';
+      if(mylow)sub='Underground · '+sub;
       if(p&&p.stunT>0)sub='Stunned!';
       else if(rock)sub+=' · '+(isTouch()?'THROW':'CLICK')+' to throw your rock';
     }
@@ -364,10 +367,12 @@ export function updateHUD(){
   if(G.mode==='freeze'&&p&&p.alive&&!p.finished){if(G.ph===2)o=.85;else if(G.ph===1)o=.35;}
   if(G.mode==='lava'&&p&&p.alive)o=clamp(1-(p.y-G.lavaH)/3.5,0,1)*.55;
   if(G.mode==='tag'&&h&&p&&p.alive&&!p.spec)
-    o=h===p?.3+.45*clamp(1-G.fuse/Math.max(1,G.tt),0,1):clamp(1-Math.hypot(h.x-p.x,h.z-p.z)/6,0,1)*(G.fuse<4?.9:.4);
+    o=h===p?.3+.45*clamp(1-G.fuse/Math.max(1,G.tt),0,1):clamp(1-Math.hypot(h.x-p.x,(h.y-p.y)*1.8,h.z-p.z)/6,0,1)*(G.fuse<4?.9:.4);
   if(roy&&!out)o=clamp(roy.vig,0,1);
   if(out)o=Math.max(o,.4);
   setStyle($('vig'),'opacity',o);
+  CAM.red=Math.max(0,CAM.red-IN.dtGlobal*2);   /* bumped: gone in half a second */
+  setStyle($('bumpRed'),'opacity',CAM.red);
 }
 export function leaveToMenu(){
   if(NET.role==='guest'&&NET.hostConn)netSend(NET.hostConn,{t:'bye'});

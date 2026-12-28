@@ -73,7 +73,9 @@ export const TILE_FALL=1.5;   /* seconds from the first step on a TNT Run tile u
    same with three beans or fewer left */
 /* BLAST = metres around the holder that go out with them when the potato bursts */
 /* CHAOS_FUSE = seconds longer that each potato cooks on the big map of a Chaos lobby (Josh, 2026-12-29) */
-export const CHAOS_FUSE=3,BLAST=3.2,PASS_CD=2.8,PASS_CD_FEW=1.4,LAVA_LIMIT=20,LAVA_START=-1.5;
+/* CHAOS_HOLD = how much faster still whoever holds the potato runs in a Chaos lobby, bots too (Josh, 2026-12-28) */
+/* UNDER_MIN = Hot Potato has tunnels under the ground with more players and bots than this (Josh, 2026-12-28) */
+export const UNDER_MIN=5,CHAOS_FUSE=3,CHAOS_HOLD=1.1,BLAST=3.2,PASS_CD=2.8,PASS_CD_FEW=1.4,LAVA_LIMIT=20,LAVA_START=-1.5;
 export const QUICK=['GG!','LOL','RUN!!'];
 export const CAUSE_TEXT={fell:'Fell into the void',moved:'Moved on red light',boom:'Held the potato too long',blast:'Caught in the potato blast',lava:'Sank into the lava',
   zone:'Caught outside the zone',shot:'Shot',punch:'Knocked out'};

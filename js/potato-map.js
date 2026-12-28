@@ -4,12 +4,16 @@
    crates to hide behind. Pure layout, collisions and rays; world.js draws it. Every client
    builds the same one from the same seed: use only the seeded rng, never Math.random.
    Without a seed it is the small open court behind the menu and the lobby.
+   With more than UNDER_MIN in the round there are also tunnels below, see potato-dig.js.
 
    Everything lies on whole metres, because the bots' path grid (potato-nav.js) looks at
    the middle of 1 m cells: a wall must cover those middles or leave them well clear.
      boxes  {x,z,w,d,y0,y1}  solid, walkable on top; y0 above 0 = you can pass below
-     ramps  {x,z,w,d,ax,s}   stairs up to TOP, rising along ax ('x' or 'z') towards s (1, -1) */
+     ramps  {x,z,w,d,ax,s}   stairs from y0 up to y1, rising along ax ('x' or 'z') towards s
+                             (1, -1); l = how long, n = how many steps */
 import {clamp,mulberry32} from './utils.js';
+import {BLAST,UNDER_MIN} from './constants.js';
+import {dig,nearHole,SIDES,DEEP} from './potato-dig.js';
 
 export const TOP=2.6,SLAB=.3;                   /* height of roofs, towers and bridge; how thick they are */
 const M=4,RL=4,RW=2;                            /* side of a tower or a piece of tunnel; stairs, length and width */
@@ -18,14 +22,15 @@ const BODY=1.65,HEAD=1.85;                      /* room a body needs; where the 
 const SMALL=16,BIG=20;                          /* half the width of the arena; big for a Chaos lobby or a crowd */
 export let tagMap=null;
 
-/* the seed says how big the arena is, so that is all that has to be sent. Never 0. */
-export function tagSeed(seed,big){return Math.floor(seed/2)*2+(big?1:0)||2;}
+/* The seed's lowest bit says how big the arena is, the next one if there are tunnels under
+   it, so the seed is all that has to be sent. n = how many play. Never 0. */
+export function tagSeed(seed,big,n){return Math.floor(seed/4)*4+(n>UNDER_MIN?2:0)+(big?1:0)||4;}
 export function loadTag(seed){
   seed=seed>>>0;
   if(!tagMap||tagMap.seed!==seed)tagMap=seed?makeTag(seed):court();
   return tagMap;
 }
-function empty(seed,half){return {seed:seed,half:half,boxes:[],ramps:[],rail:[],rocks:[],tunnels:[],towers:[],bridges:[],walls:[],crates:[]};}
+function empty(seed,half){return {seed:seed,half:half,boxes:[],ramps:[],rail:[],rocks:[],tunnels:[],towers:[],bridges:[],walls:[],crates:[],holes:[],lamps:[],floor:0};}
 function finish(m){
   /* the outer wall, for things that fly; players are simply kept inside */
   var h=m.half,e=h+.3;
@@ -54,25 +59,23 @@ function court(){
     var b={x:o[0],z:o[1],w:o[2],d:o[3],y0:0,y1:o[4],hue:o[5]};m.boxes.push(b);m.crates.push(b);});
   return finish(m);
 }
-const STEPS=8;
 /* the stairs as they look, for drawing and for rays. Feet follow a smooth slope through them. */
 function steps(r){
-  var out=[],l=RL/STEPS;
-  for(var i=0;i<STEPS;i++){
-    var o=(i+.5-STEPS/2)*l*r.s,x=r.ax==='x';
-    out.push({x:r.x+(x?o:0),z:r.z+(x?0:o),w:x?l:r.w,d:x?r.d:l,y0:0,y1:TOP*(i+1)/STEPS});
+  var out=[],l=r.l/r.n;
+  for(var i=0;i<r.n;i++){
+    var o=(i+.5-r.n/2)*l*r.s,x=r.ax==='x';
+    out.push({x:r.x+(x?o:0),z:r.z+(x?0:o),w:x?l:r.w,d:x?r.d:l,y0:r.y0,y1:r.y0+(r.y1-r.y0)*(i+1)/r.n});
   }
   return out;
 }
 function rampTop(r,x,z){
-  var t=(r.ax==='x'?x-r.x:z-r.z)*r.s/RL+.5;
-  return TOP*clamp(t+.5/STEPS,0,1);
+  var t=(r.ax==='x'?x-r.x:z-r.z)*r.s/r.l+.5;
+  return r.y0+(r.y1-r.y0)*clamp(t+.5/r.n,0,1);
 }
 /* ---- layout -------------------------------------------------------------- */
-var SIDES=[[1,0],[0,1],[-1,0],[0,-1]];           /* +x, +z, -x, -z */
 /* the stairs up to the 4 x 4 piece with its corner at (x,z), on side s; off = 0 to 2 m along it */
 function rampAt(x,z,s,off){
-  var u=SIDES[s],r={ax:u[0]?'x':'z',s:-(u[0]+u[1]),w:u[0]?RL:RW,d:u[0]?RW:RL};
+  var u=SIDES[s],r={ax:u[0]?'x':'z',s:-(u[0]+u[1]),w:u[0]?RL:RW,d:u[0]?RW:RL,y0:0,y1:TOP,l:RL,n:8};
   r.x=u[0]?x+(u[0]>0?M+RL/2:-RL/2):x+off+RW/2;
   r.z=u[1]?z+(u[1]>0?M+RL/2:-RL/2):z+off+RW/2;
   return r;
@@ -228,15 +231,21 @@ function layout(seed,rng,easy){
     for(k=0;k<12;k++)if(tunnel(big?(easy?3:4):3))break;
     if(k===12)return null;
   }
+  if(seed&2&&!dig(m,int,function(r){return taken.every(function(q){return !hits(r,q,2);});},function(r){taken.push(r);},
+    big&&!easy?4:easy?2:3,big?9:7))return null;
   for(i=0;i<(big?9:5);i++)low();
   for(i=0;i<(big?6:3);i++)crate();
   /* ---- rocks to throw: on open ground, and one up on each tower pair ---- */
   m.bridges.forEach(function(b){
     var t=b.parts[int(0,1)];m.rocks.push({x:t.x,z:t.z,y:TOP});
   });
-  for(i=0;i<400&&m.rocks.length<(big?10:6);i++){
+  var most=big?10:6;
+  if(m.chamber)[-1,1].slice(big?0:1).forEach(function(s){
+    var o=m.chamber.half-1;most++;m.rocks.push({x:m.chamber.x+s*o,z:m.chamber.z-s*o,y:m.floor});
+  });
+  for(i=0;i<400&&m.rocks.length<most;i++){
     var x=int(-lim-1,lim)+.5,z=int(-lim-1,lim)+.5;
-    if(m.rocks.every(function(r){var d=i<200?9:5;return (r.x-x)*(r.x-x)+(r.z-z)*(r.z-z)>d*d;})&&!solidIn(m,x,0,z,.8))m.rocks.push({x:x,z:z,y:0});
+    if(m.rocks.every(function(r){var d=i<200?9:5;return (r.x-x)*(r.x-x)+(r.z-z)*(r.z-z)>d*d;})&&!solidIn(m,x,0,z,.8)&&!nearHole(m,x,z,.8))m.rocks.push({x:x,z:z,y:0});
   }
   return m;
 }
@@ -266,7 +275,7 @@ export function tagSpawn(k,n){
   var h=tagMap.half,a=k/Math.max(1,n)*Math.PI*2,x=0,z=0;
   for(var r=.72;r<1;r+=.03){
     x=Math.sin(a)*h*r;z=Math.cos(a)*h*r;
-    if(!solidIn(tagMap,x,0,z,.7))return [x,z];
+    if(!solidIn(tagMap,x,0,z,.7)&&!nearHole(tagMap,x,z,.7))return [x,z];
   }
   /* the lane along the outer wall is always free */
   var q=(h-1)/Math.max(Math.abs(Math.sin(a)),Math.abs(Math.cos(a)));
@@ -282,14 +291,14 @@ function solidIn(m,x,y,z,r){
   }
   for(i=0;i<m.ramps.length;i++){
     o=m.ramps[i];
-    if(Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r&&rampTop(o,x,z)>y+STEP)return true;
+    if(Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r&&o.y0<y+BODY&&rampTop(o,x,z)>y+STEP)return true;
   }
   return false;
 }
 export function tagSolid(x,y,z,r){return solidIn(tagMap,x,y,z,r);}
 /* surface under feet at y, or null outside the arena */
 export function tagGround(x,y,z,prevY){
-  var best=Math.abs(x)<=tagMap.half&&Math.abs(z)<=tagMap.half?0:null,from=Math.max(y,prevY==null?y:prevY)+STEP,i,o,t,m=local(tagMap,x,z);
+  var best=Math.abs(x)<=tagMap.half&&Math.abs(z)<=tagMap.half?tagMap.floor:null,from=Math.max(y,prevY==null?y:prevY)+STEP,i,o,t,m=local(tagMap,x,z);
   for(i=0;i<m.boxes.length;i++){
     o=m.boxes[i];
     if(o.y1>best&&o.y1<=from&&Math.abs(x-o.x)<o.w/2+FOOT&&Math.abs(z-o.z)<o.d/2+FOOT)best=o.y1;
@@ -310,7 +319,7 @@ function pushOut(p){
   }
   for(i=0;i<m.ramps.length;i++){
     o=m.ramps[i];dx=p.x-o.x;dz=p.z-o.z;hw=o.w/2+R;hd=o.d/2+R;
-    if(Math.abs(dx)>=hw||Math.abs(dz)>=hd||p.y>=rampTop(o,p.x,p.z)-STEP)continue;
+    if(Math.abs(dx)>=hw||Math.abs(dz)>=hd||p.y+BODY<=o.y0||p.y>=rampTop(o,p.x,p.z)-STEP)continue;
     /* off the side, or the tall end; the low end is where you walk on */
     var along=o.ax==='x'?dx:dz,tall=(o.ax==='x'?hw:hd)-along*o.s,side=(o.ax==='x'?hd-Math.abs(dz):hw-Math.abs(dx));
     if(tall<side){if(o.ax==='x')p.x=o.x+o.s*hw;else p.z=o.z+o.s*hd;}
@@ -326,7 +335,7 @@ export function tagStep(p,dt,grav){
   p.vy-=grav*dt;p.y+=p.vy*dt;
   if(p.vy>0)for(i=0;i<m.boxes.length;i++){
     o=m.boxes[i];
-    if(o.y0>0&&p.y+HEAD>o.y0&&prevY+BODY<=o.y0&&Math.abs(p.x-o.x)<o.w/2+FOOT&&Math.abs(p.z-o.z)<o.d/2+FOOT){
+    if(o.y0>tagMap.floor&&p.y+HEAD>o.y0&&prevY+BODY<=o.y0&&Math.abs(p.x-o.x)<o.w/2+FOOT&&Math.abs(p.z-o.z)<o.d/2+FOOT){
       p.y=Math.max(Math.min(prevY,o.y0-BODY),o.y0-HEAD);p.vy=0;}
   }
   var g=tagGround(p.x,p.y,p.z,prevY);
@@ -338,7 +347,7 @@ export function tagStep(p,dt,grav){
 /* how far a ray gets, at most max, before it meets something solid or the floor */
 export function tagRay(ox,oy,oz,dx,dy,dz,max){
   var best=max,i,o,t0,t1,a,b;
-  if(dy<-1e-7&&oy>0)best=Math.min(best,-oy/dy);
+  if(dy<-1e-7&&oy>tagMap.floor)best=Math.min(best,(tagMap.floor-oy)/dy);
   for(i=0;i<tagMap.solids.length;i++){
     o=tagMap.solids[i];t0=0;t1=best;
     if(Math.abs(dx)>1e-7){a=(o.x-o.w/2-ox)/dx;b=(o.x+o.w/2-ox)/dx;t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));}
@@ -357,4 +366,12 @@ export function tagRay(ox,oy,oz,dx,dy,dz,max){
 export function tagClear(ax,ay,az,bx,by,bz){
   var dx=bx-ax,dy=by-ay,dz=bz-az,l=Math.hypot(dx,dy,dz);
   return l<.01||tagRay(ax,ay,az,dx/l,dy/l,dz/l,l)>=l-.02;
+}
+/* ---- under the ground ---- */
+/* feet at this height are down in the tunnels, or most of the way down the stairs */
+export function tagUnder(y){return y<-DEEP*.45;}
+/* does a potato that bursts at h reach q? Not through the ground */
+export function blastHits(h,q){
+  return Math.hypot(q.x-h.x,q.y-h.y,q.z-h.z)<BLAST&&
+    ((h.y>-.3&&q.y>-.3)||tagClear(h.x,h.y+1.25,h.z,q.x,q.y+1.25,q.z)||tagUnder(h.y)===tagUnder(q.y));
 }

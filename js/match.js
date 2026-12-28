@@ -1,7 +1,7 @@
 /* party2p — match module (split from the original single-file build) */
 import {PAL,MODES,MKEYS,DIFFS,PTS,BOTNAMES,PCOLS,MAXP,NT,GRID,setGrid,gridFor,LAVA_START,CHAOS_FUSE} from './constants.js';
 import {rnd,clamp} from './utils.js';
-import {S,G,CAM,players,me,aliveList,partList,mkPlayer,setPos,realPlayers,isChaos,waitingPlayers,winners,mustFinish} from './state.js';
+import {S,G,CAM,players,me,aliveList,partList,mkPlayer,setPos,realPlayers,isChaos,waitingPlayers,winners,mustFinish,standUp} from './state.js';
 import {buildArena,tileXZ} from './world.js';
 import {SPAWN_Z} from './course.js';
 import {buildAvatar,destroyAvatar,destroyAllAvatars} from './avatars.js';
@@ -72,7 +72,7 @@ export function applyRound(d){
     /* freeze: face +z (yaw 0) — the statue and goal are down the track,
        not behind the start line */
     p.yaw=p.ryaw=d.mode==='freeze'||d.mode==='race'?0:Math.atan2(-p.x,-p.z)*180/Math.PI;
-    p.aiT=0;p.aiFail=0;p.ak=-1;p.ak2=-1;p.cpZ=SPAWN_Z;p.rsec=-2;p.ride=null;p.rb=null;p.pb=null;p.tum=0;p.falls=0;p.time=0;bumpReset(p);buildAvatar(p);
+    p.aiT=0;p.aiFail=0;p.ak=-1;p.ak2=-1;p.cpZ=SPAWN_Z;p.rsec=-2;p.ride=null;p.rb=null;p.pb=null;p.tum=0;p.falls=0;p.time=0;bumpReset(p);standUp(p);buildAvatar(p);
   });
   G.starters=partList().length;
   CAM.yaw=0;CAM.pitch=0;CAM.syaw=CAM.yaw;CAM.spitch=0;
@@ -95,8 +95,9 @@ export function beginRound(){
     G.lavaSeed=islandSeed(((Math.random()*4294967295)>>>0)||1,pl.length,isChaos());
     pl.sort(function(){return Math.random()-.5;});
   }
-  /* so does this arena, which is bigger in a Chaos lobby or a crowd (Josh, 2026-12-28) */
-  if(mode==='tag')G.lavaSeed=tagSeed((Math.random()*4294967295)>>>0,isChaos()||pl.length>8);
+  /* so does this arena, which is bigger in a Chaos lobby or a crowd, and has
+     tunnels below with more than UNDER_MIN players and bots (Josh, 2026-12-28) */
+  if(mode==='tag')G.lavaSeed=tagSeed((Math.random()*4294967295)>>>0,isChaos()||pl.length>8,pl.length);
   /* nobody always starts in the corner, or in the second row */
   if(mode==='race'||(mode==='freeze'&&pl.length>8))pl.sort(function(){return Math.random()-.5;});
   var sp=spawnsFor(mode,pl);
@@ -157,7 +158,7 @@ export function endRound(){
   netEvent('roundend',{rows:rows,nxt:G.ridx+1<G.order.length});
 }
 export function podiumScene(rows){
-  G.mode='podium';buildArena('podium');destroyAllAvatars();
+  G.mode='podium';buildArena('podium');destroyAllAvatars();players.forEach(standUp);
   var hh=[2.3,1.5,1.0],xx=[0,-3.2,3.2];
   /* a shared win puts everyone who won side by side on the top step */
   var top=winners(rows).length;

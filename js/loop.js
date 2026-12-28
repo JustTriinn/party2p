@@ -1,7 +1,7 @@
 /* party2p — loop module (split from the original single-file build) */
 import {PAL} from './constants.js';
 import {now,clamp,lerp,angLerp,rnd,pick,$,setText,setStyle} from './utils.js';
-import {S,G,players,me,aliveList,partList,beans,IN,ME,CID,inRound} from './state.js';
+import {S,G,CAM,players,me,aliveList,partList,beans,IN,ME,CID,inRound} from './state.js';
 import {NET,netSend,netBroadcast,netEvent,netShutdown,joinStatus,removeGuest} from './net.js';
 import {beginRound} from './match.js';
 import {simMe,simBots,hostModes,issuePotato} from './sim.js';
@@ -166,7 +166,7 @@ function tick(dt){
   }else lavaLight.intensity=0;
   cameraUpdate(dt);potatoUpdate(dt);rocksDraw();royaleFx(soloPause?0:gdt);raceFx();updateLighting();
   if(G.screen==='hud')updateHUD();
-  else{setStyle($('vig'),'opacity',0);$('deadBanner').classList.remove('on');}
+  else{setStyle($('vig'),'opacity',0);CAM.red=0;setStyle($('bumpRed'),'opacity',0);$('deadBanner').classList.remove('on');}
   musicUpdate();
 }
 /* The watchdogs in tick() are driven purely by incoming traffic, and ps/snap only

@@ -446,7 +446,6 @@ export function royaleHost(dt){
 }
 /* every client: who is hidden, how long they stay outlined */
 export function royaleTick(dt){
-  if(G.mode!=='royale'){players.forEach(function(p){if(p.cr||p.low)standUp(p);});return;}
   players.forEach(function(p){
     if(p.cr===2&&!p.wasSlide)slideFx(p);
     p.wasSlide=p.cr===2;

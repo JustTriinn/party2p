@@ -1,6 +1,6 @@
 /* party2p — events module (split from the original single-file build) */
 import {PAL,MODES,CAUSE_TEXT,PASS_CD} from './constants.js';
-import {G,S,players,me,winners,mustFinish,CAM,ME} from './state.js';
+import {G,S,players,me,winners,mustFinish,CAM,ME,standUp} from './state.js';
 import {crumble,statuePhase,buildArena} from './world.js';
 import {lobbyAvatars} from './avatars.js';
 import {burst} from './confetti.js';
@@ -46,7 +46,7 @@ export function handleEvent(d){
       CAM.shake=1;A.sfx('boom');break;
     case 'elim':
       p=players.get(d.id);if(!p)break;
-      p.alive=false;p.place=d.place||0;
+      p.alive=false;p.place=d.place||0;standUp(p);
       burst(p.rx,p.ry+1,p.rz,26,d.cause==='lava'?PAL.orange:p.col,5,7);
       if(G.spectateId===d.id)G.spectateId=null;
       if(d.id===ME){

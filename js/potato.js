@@ -7,6 +7,7 @@ import {scene,camera,potatoLight} from './renderer.js';
 import {GEO,mesh} from './assets.js';
 import {G,players,firstPerson} from './state.js';
 import {groundAt} from './world.js';
+import {tagUnder} from './potato-map.js';
 import {AGEO,stdA,soft} from './avatars.js';
 import {burst} from './confetti.js';
 import {A} from './audio.js';
@@ -79,6 +80,7 @@ function arrowTex(){
   g.lineJoin='round';g.lineWidth=9;g.strokeStyle='rgba(8,4,24,.92)';g.stroke();
   g.fillStyle='#fff';g.fill();return new THREE.CanvasTexture(cv);
 }
+var markHere=lin(PAL.orange),markOther=lin(PAL.cyan);
 var mark=new THREE.Sprite(new THREE.SpriteMaterial({map:arrowTex(),color:lin(PAL.orange),transparent:true,depthTest:false,fog:false}));
 mark.scale.set(.55,.55,1);mark.renderOrder=11;mark.visible=false;scene.add(mark);
 
@@ -173,6 +175,8 @@ export function potatoUpdate(dt){
     var hm=stdA(soft(p.col),.42);mitts.forEach(function(m){m[0].material=m[1].material=hm;});
   }
   mark.visible=!mine;
+  /* blue-green when the ground is between you and the holder */
+  mark.material.color.copy(tagUnder(p.ry)===tagUnder(camera.position.y-1.6)?markHere:markOther);
   mark.position.set(p.rx,p.ry+2.95+Math.sin(now()*4)*.09,p.rz);
   potatoLight.position.set(pot.position.x,pot.position.y+.5,pot.position.z);
   potatoLight.intensity=Math.max(flash*9,(mine?.35:.8)+heat*(mine?.8:2));
@@ -186,7 +190,7 @@ export function potatoUpdate(dt){
   tickT-=dt;
   if(tickT<=0){
     tickT=G.fuse<3?.16:lerp(1,.32,heat);
-    var near=mine?1:clamp(1-Math.hypot(p.rx-camera.position.x,p.rz-camera.position.z)/16,.12,.8);
+    var near=mine?1:clamp(1-Math.hypot(p.rx-camera.position.x,(p.ry+1.6-camera.position.y)*2,p.rz-camera.position.z)/16,.12,.8);
     A.tone(560+heat*420,.05,'triangle',-120,0,.34*near);
   }
 }

@@ -13,6 +13,7 @@ import {A} from './audio.js';
 import {G} from './state.js';
 import {surfaceAt,SEA} from './royale-map.js';
 import {loadTag,tagMap,tagGround,TOP} from './potato-map.js';
+import {CRUST,SIDES} from './potato-dig.js';
 import {raceGround,loadRace} from './race.js';
 import {buildRace,clearRace} from './race-look.js';
 import {buildRoyale,clearRoyale} from './royale-look.js';
@@ -565,8 +566,11 @@ var glyphGeo=new THREE.PlaneGeometry(1,1);
 function buildTag(seed){
   var m=loadTag(seed),h=m.seed?m.half+.3:14,b=batcher(),hues=[MAP.gold,MAP.sky,MAP.teal];
   var sand=stone('#d8c7ad',{tile:1.4}),wallM=stone(MAP.wall,{tile:1.3}),wood=stone('#a8703f',{tile:2}),dark=stone('#6d4528',{tile:2});
-  island(0,2*h+1,2*h+1);
-  mesh(GEO.box,stone(MAP.paving,{tile:1.75}),0,-.25,0,2*h,.5,2*h,worldGroup).receiveShadow=true;
+  if(m.open)buildDug(m,h,b);
+  else{
+    island(0,2*h+1,2*h+1);
+    mesh(GEO.box,stone(MAP.paving,{tile:1.75}),0,-.25,0,2*h,.5,2*h,worldGroup).receiveShadow=true;
+  }
   /* centre court */
   var k=m.seed?m.half/14:1;
   if(!m.seed){
@@ -578,7 +582,7 @@ function buildTag(seed){
       decal(chevronGeo,paint(MAP.gold,.9),Math.sin(a)*1.35,Math.cos(a)*1.35,1.1,1.1,a+Math.PI,.022);
     }
   }
-  decal(bandGeo,paint('#2f6f78',.6),0,0,18*k,18*k,0,.016);
+  if(!m.open)decal(bandGeo,paint('#2f6f78',.6),0,0,18*k,18*k,0,.016);   /* it would hang over the stairwells */
   m.crates.forEach(function(o){
     var hue=hues[o.hue];
     b.add(GEO.rbox,stone(BLOCK[hue],{tile:1.2,trim:hue,glow:.45}),o.x,o.y1/2,o.z,o.w,o.y1,o.d,2);
@@ -592,8 +596,8 @@ function buildTag(seed){
   });
   /* ---- stairs ---- */
   m.ramps.forEach(function(r){
-    r.steps.forEach(function(o,i){add(GEO.box,i%2?sand:stone('#c9b596',{tile:1.4}),o,0,0,o.y1);});
-    contact(r.x,r.z,r.w,r.d);
+    r.steps.forEach(function(o,i){add(GEO.box,i%2?sand:stone('#c9b596',{tile:1.4}),o,0,o.y0,o.y1);});
+    if(!r.down)contact(r.x,r.z,r.w,r.d);
   });
   /* ---- towers: solid, or a deck on four legs ---- */
   m.towers.forEach(function(t){
@@ -653,6 +657,42 @@ function buildTag(seed){
   [-h,h].forEach(function(x){[-h,h].forEach(function(z){lantern(x,z,2.7,MAP.gold);});});
   b.flush();
 }
+/* ---- what lies under it: see potato-dig.js. Blue-green light down there, gold above ---- */
+function buildDug(m,h,b){
+  var deep=m.floor,earth=stone('#7d8f93',{tile:1.5}),pave=stone(MAP.paving,{tile:1.75}),skirt=stone('#6f6058',{tile:2.2}),edge=glow(MAP.teal);
+  mesh(cliffGeo,rockMat,0,-12.6+deep,0,2*h+1,12.12,2*h+1,worldGroup);
+  mesh(GEO.box,stone('#8b9a98',{tile:1.75}),0,deep-.25,0,2*h,.5,2*h,worldGroup).receiveShadow=true;
+  m.boxes.forEach(function(o){
+    if(o.kind==='slab'){
+      b.add(GEO.box,pave,o.x,-CRUST/2,o.z,o.w,CRUST,o.d,2);
+      /* never seen: a second sheet inside it, or sunlight leaks in along the top of the walls */
+      b.add(GEO.box,earth,o.x,-CRUST/2,o.z,o.w-.02,.1,o.d-.02,2);
+    }
+    /* a hair longer, or its end would flicker against the wall around the corner */
+    else if(o.kind==='earth')b.add(GEO.box,earth,o.x,deep/2-.1,o.z,o.w+(o.w>1?.02:0),-deep-.2,o.d+(o.d>1?.02:0),2);
+  });
+  /* the ground reaches a little under the outer wall, and its sides go down to the rock */
+  [[0,-1],[0,1],[-1,0],[1,0]].forEach(function(s){
+    var w=s[0]?.6:2*h+.6,d=s[0]?2*h+.6:.6;
+    b.add(GEO.box,skirt,s[0]*h,deep/2-.25,s[1]*h,w,-deep+.5,d,2);
+  });
+  m.holes.forEach(function(o){
+    var u=SIDES[o.s],T=.16;
+    /* a bright kerb around the three sides without stairs, arrows where they start */
+    SIDES.forEach(function(v,k){
+      if((k+2)%4===o.s)return;
+      b.add(GEO.box,edge,o.x+v[0]*(o.w+T)/2,.02,o.z+v[1]*(o.d+T)/2,v[0]?T:o.w+2*T,.07,v[0]?o.d+2*T:T,0);
+    });
+    [.8,1.6].forEach(function(l){
+      decal(chevronGeo,paint(MAP.teal,.9),o.x-u[0]*(o.w/2+l),o.z-u[1]*(o.d/2+l),1.2,1.2,Math.atan2(u[0],u[1])+Math.PI,.022);
+    });
+  });
+  m.lamps.forEach(function(o){
+    b.add(GEO.rbox,edge,o.x,-CRUST-.05,o.z,.7,.08,.7);
+    decal(glyphGeo,deepGlow||(deepGlow=haloMat(MAP.teal,.34)),o.x,o.z,3.4,3.4,0,deep+.03);
+  });
+}
+var deepGlow=null;
 /* the pool of light under a tunnel lamp */
 var floorGlow=null;
 function haloFloor(){return floorGlow||(floorGlow=haloMat(MAP.gold,.32));}
