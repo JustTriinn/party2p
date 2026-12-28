@@ -1,5 +1,5 @@
 /* party2p — ui module (split from the original single-file build) */
-import {PAL,PCOLS,MODES} from './constants.js';
+import {PAL,PCOLS,MODES,GOAL_Z} from './constants.js';
 import {$,el,clamp} from './utils.js';
 import {S,G,players,me,aliveList,partList,ME,isOut,waitingPlayers} from './state.js';
 import {A} from './audio.js';
@@ -53,7 +53,7 @@ export function refreshLobby(){
   $('btnPrivacy').textContent=S.listed?'PUBLIC · anyone can join':'CODE ONLY · invite only';
   $('btnPrivacy').className='btn sm wide '+(S.listed?'v':'ghost');
   $('lobbyHint').innerHTML=isHost
-    ?(NET.code?'Friends open party2p, hit <b>JOIN WITH CODE</b> and type the code above.':'Offline solo session — bots only. Leave and pick <b>HOST A PARTY</b> for a shareable code.')
+    ?(NET.code?'Friends open Party2p, hit <b>JOIN WITH CODE</b> and type the code above.':'Offline solo session — bots only. Leave and pick <b>HOST A PARTY</b> for a shareable code.')
     :'The host starts the match. Ready up so they know you are set.';
   $('hostSettings').style.display=isHost?'':'none';
   $('guestSettings').style.display=isHost?'none':'';
@@ -198,6 +198,7 @@ export function updateHUD(){
   tEl.classList.toggle('low',t<10);
   var sub=m.tag,p=me();
   if(G.mode==='freeze')sub=['GREEN — RUN!','TURNING…','RED — FREEZE!'][G.ph];
+  if(G.mode==='freeze'&&!isOut()&&p)sub+=p.finished?' · SAFE':' · '+Math.max(0,Math.ceil(GOAL_Z-p.z))+'m to go';
   if(G.mode==='lava'){
     var wp=players.get(G.camTarget)||p,height=wp?wp.y:0;
     sub='Lava '+G.lavaH.toFixed(1)+'m · '+(isOut()?'watching':'you')+' '+height.toFixed(1)+'m · '+Math.max(0,height-G.lavaH).toFixed(1)+'m clearance';

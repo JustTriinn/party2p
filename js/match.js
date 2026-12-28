@@ -1,8 +1,9 @@
 /* party2p — match module (split from the original single-file build) */
-import {PAL,MODES,MKEYS,DIFFS,PTS,BOTNAMES,PCOLS,NT,GRID,LAVA_START} from './constants.js';
+import {PAL,MODES,MKEYS,DIFFS,PTS,BOTNAMES,PCOLS,NT,GRID,setGrid,gridFor,LAVA_START} from './constants.js';
 import {rnd,clamp} from './utils.js';
 import {S,G,CAM,players,me,aliveList,partList,mkPlayer,setPos,waitingPlayers} from './state.js';
 import {buildArena,tileXZ} from './world.js';
+import {SPAWN_Z} from './course.js';
 import {buildAvatar,destroyAvatar,destroyAllAvatars} from './avatars.js';
 import {NET,netEvent,rosterRows} from './net.js';
 import {showScreen,announce,toast} from './ui.js';
@@ -10,21 +11,21 @@ import {showScreen,announce,toast} from './ui.js';
 export function resetRound(mode){
   var d=DIFFS[S.diff];
   G.mode=mode;G.timer=MODES[mode].time;G.td=d.td;
-  G.tiles=new Array(NT).fill(true);G.tileT={};G.tileW={};
+  G.tiles=new Array(NT).fill(true);G.tileT={};G.tileW={};G.tileP={};
   G.sudden=false;G.sudT=0;G.ph=0;G.phT=rnd(d.gr[0],d.gr[1]);G.graceT=d.grace;
   G.holder=null;G.prevHolder=null;G.passCd=0;G.backT=0;G.tt=d.tt;G.fuse=d.tt;G.reholder=0;G.finishN=0;G.ending=0;G.countN=99;
   G.lavaH=LAVA_START;G.lavaTarget=LAVA_START;G.lavaRise=d.rise;G.deadCause='';G.spectateId=null;
-  /* fresh random parkour layout every round (seed is shared via the round event) */
-  if(mode==='lava')G.lavaSeed=(Math.random()*4294967295)>>>0;
+  /* fresh random layout every round (seed is shared via the round event) */
+  if(mode==='lava'||mode==='freeze')G.lavaSeed=(Math.random()*4294967295)>>>0;
 }
 export function spawnsFor(mode,pl){
   var out=new Map(),n=pl.length;
   pl.forEach(function(p,k){
     if(mode==='tile'){
       var a=k/Math.max(1,n)*Math.PI*2;
-      var i=clamp(Math.round(GRID/2+Math.sin(a)*4),0,GRID-1),j=clamp(Math.round(GRID/2+Math.cos(a)*4),0,GRID-1);
+      var i=clamp(Math.round(GRID/2+Math.sin(a)*GRID/3),0,GRID-1),j=clamp(Math.round(GRID/2+Math.cos(a)*GRID/3),0,GRID-1);
       var c=tileXZ(i,j);out.set(p.id,[c[0],.1,c[1]]);
-    }else if(mode==='freeze')out.set(p.id,[n>1?-4.5+9*(k/(n-1)):0,.1,2]);
+    }else if(mode==='freeze')out.set(p.id,[n>1?-4.5+9*(k/(n-1)):0,.1,SPAWN_Z]);
     else if(mode==='tag'){var b=k/Math.max(1,n)*Math.PI*2;out.set(p.id,[Math.sin(b)*8,.1,Math.cos(b)*8]);}
     /* radius 2.2 keeps spawns in the clear base courtyard: inner-ring pads
        start at radius 2.8, so nobody spawns clipped inside a slab */
@@ -34,17 +35,18 @@ export function spawnsFor(mode,pl){
   return out;
 }
 export function applyRound(d){
+  if(d.grid)setGrid(d.grid);
   G.ridx=d.idx;G.order=d.order;resetRound(d.mode);
   if(d.seed!==undefined)G.lavaSeed=d.seed; /* host's seed keeps every client on the same course */
   buildArena(d.mode,G.lavaSeed);
   var spec=new Map((d.roster||[]).map(function(r){return [r.id,r.spec];})),sp=new Map(d.spawns);
   players.forEach(function(p){
-    p.spec=spec.get(p.id)||false;p.alive=!p.spec;p.finished=false;p.place=0;p.vx=p.vz=p.vy=p.speed=0;
+    p.spec=spec.get(p.id)||false;p.alive=!p.spec;p.finished=false;p.place=0;p.vx=p.vz=p.vy=p.speed=0;p.gtile=-1;
     var s=sp.get(p.id)||[0,.1,0];setPos(p,s[0],s[1],s[2]);
     /* freeze: face +z (yaw 0) — the statue and goal are down the track,
        not behind the start line */
     p.yaw=p.ryaw=d.mode==='freeze'?0:Math.atan2(-p.x,-p.z)*180/Math.PI;
-    p.aiT=0;p.aiFail=0;buildAvatar(p);
+    p.aiT=0;p.aiFail=0;p.ak=-1;p.ak2=-1;p.tbFrom=-1;p.cpZ=SPAWN_Z;p.rsec=-2;buildAvatar(p);
   });
   CAM.yaw=0;CAM.pitch=0;CAM.syaw=CAM.yaw;CAM.spitch=0;
   var m=me();if(m){CAM.fx=CAM.sfx=m.x;CAM.fy=CAM.sfy=m.y+1.62;CAM.fz=CAM.sfz=m.z;}
@@ -53,14 +55,16 @@ export function applyRound(d){
 }
 export function beginRound(){
   players.forEach(function(p){p.spec=false;});
-  var pl=partList(),mode=G.order[G.ridx],sp=spawnsFor(mode,pl);
+  var pl=partList(),mode=G.order[G.ridx];
+  if(mode==='tile')setGrid(gridFor(pl.length));   /* before the spawns, which depend on it */
+  var sp=spawnsFor(mode,pl);
   /* The host must choose the course seed BEFORE broadcasting it. applyRound()
      runs resetRound() (which rolls a seed) and then overwrites it with the seed
      from this event — so sending the stale value left every client on seed 0,
      which lavaPlatforms() treats as "no seed" and answers with its own
      Math.random(). Result: each player climbed a different tower. Never 0. */
-  if(mode==='lava')G.lavaSeed=((Math.random()*4294967295)>>>0)||1;
-  netEvent('round',{mode:mode,idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries()),seed:G.lavaSeed});
+  if(mode==='lava'||mode==='freeze')G.lavaSeed=((Math.random()*4294967295)>>>0)||1;
+  netEvent('round',{mode:mode,idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries()),seed:G.lavaSeed,grid:GRID});
 }
 export function startMatch(force){
   if(NET.role!=='host')return;

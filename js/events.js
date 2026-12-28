@@ -1,7 +1,7 @@
 /* party2p — events module (split from the original single-file build) */
 import {PAL,CAUSE_TEXT,PASS_CD,BACK_BLOCK} from './constants.js';
 import {G,S,players,me,CAM,ME} from './state.js';
-import {crumble,statuePhase,buildArena} from './world.js';
+import {crumble,statuePhase,buildArena,setTileVisual} from './world.js';
 import {lobbyAvatars} from './avatars.js';
 import {burst} from './confetti.js';
 import {NET,netBroadcast,netSend,mergeRoster} from './net.js';
@@ -16,7 +16,14 @@ export function handleEvent(d){
     case 'start':G.order=d.order;break;
     case 'count':announce(String(d.n),PAL.amber,'count');break;
     case 'go':G.phase='play';announce('GO!',PAL.acid,'go');break;
-    case 'tw':G.tileW[d.i]=d.d;break;
+    case 'tw':
+      /* d > 0: a player is on the tile — run its stay-warning; d <= 0: they
+         stepped off, so cancel the countdown and leave it merely cracked */
+      if(!G.tiles[d.i])break;
+      if(d.d>0){G.tileW[d.i]=d.d;G.tileT[d.i]=d.d;setTileVisual(d.i,true,d.d);}
+      else{delete G.tileW[d.i];delete G.tileT[d.i];setTileVisual(d.i,true);}
+      break;
+    case 'tp':if(!G.tiles[d.i])break;G.tileP[d.i]=d.n;setTileVisual(d.i,true);break;
     case 'tile':crumble(d.i);break;
     case 'phase':
       G.ph=d.v;statuePhase(G.ph);

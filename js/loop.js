@@ -5,19 +5,21 @@ import {S,G,players,me,aliveList,partList,beans,IN,ME,CID} from './state.js';
 import {NET,netSend,netBroadcast,netEvent,netShutdown,joinStatus,removeGuest} from './net.js';
 import {beginRound} from './match.js';
 import {simMe,simBots,hostModes,issueBomb} from './sim.js';
-import {tileFx,updatePadColors,lavaMeshes,lavaPlane,lavaGlow,beacon,beaconRing} from './world.js';
+import {tileFx,trackFx,updatePadColors,lavaPlane,lavaU,beacon,beaconRing} from './world.js';
 import {avatarUpdate} from './avatars.js';
 import {confettiUpdate,burst} from './confetti.js';
 import {DECOR} from './decor.js';
-import {Post,tntLight,lavaLight,canvas} from './renderer.js';
+import {Post,watchQuality,tntLight,lavaLight,canvas} from './renderer.js';
 import {cameraUpdate} from './camera.js';
+import {updateLighting} from './lighting.js';
 import {UI,updateHUD,showScreen,toast,leaveToMenu,exitLock} from './ui.js';
 import {resolveSpectate} from './spectate.js';
 
 var prevT=performance.now();
 export function frame(){
   requestAnimationFrame(frame);
-  var t=performance.now(),dt=Math.min((t-prevT)/1000,.05);prevT=t;IN.dtGlobal=dt;
+  var t=performance.now(),raw=(t-prevT)/1000,dt=Math.min(raw,.05);prevT=t;IN.dtGlobal=dt;
+  watchQuality(raw);
   try{tick(dt);}catch(err){console.error(err);}
   Post.render();
 }
@@ -140,26 +142,25 @@ function tick(dt){
       var a=now()*.35+i*Math.PI*2/nb,r=6+Math.sin(now()*.7+i)*1.5;
       var nx=Math.sin(a)*r,nz=Math.cos(a)*r;
       b.speed=3;b.yaw=Math.atan2(nx-b.x,nz-b.z)*180/Math.PI;
-      b.x=nx;b.y=Math.abs(Math.sin(now()*3+i))*.25;b.z=nz;
+      b.x=nx;b.z=nz;
       avatarUpdate(b,dt);
     });
   }
   if(!aliveList().some(function(p){return G.holder===p.id;}))tntLight.intensity=0;
   players.forEach(function(p){avatarUpdate(p,dt);});
-  tileFx(gdt);confettiUpdate(dt);
-  DECOR.forEach(function(d){d.ang+=d.spin*dt;d.m.rotation.y=d.ang;d.m.position.y=d.y+Math.sin(now()*.5+d.bob)*.3;});
-  lavaMeshes.forEach(function(l){l.material.opacity=.55+Math.sin(now()*1.6)*.16;});
+  tileFx(gdt);trackFx(gdt);confettiUpdate(dt);
+  DECOR.forEach(function(d){d.ang+=d.spin*dt;d.m.rotation.y=d.ang;d.m.position.y=d.y+Math.sin(now()*.5+d.bob)*(d.amp==null?.3:d.amp);});
+  lavaU.uTime.value=now()%3600;
   if(G.mode==='lava'&&lavaPlane){
     G.lavaH=lerp(G.lavaH,G.lavaTarget,clamp(dt*6,0,1));
-    lavaPlane.position.y=G.lavaH;lavaGlow.position.y=G.lavaH+.06;
-    lavaGlow.material.opacity=.34+Math.sin(now()*2.2)*.14;
+    lavaPlane.position.y=lavaU.uLava.value=G.lavaH;
     lavaLight.position.set(0,G.lavaH+3,0);lavaLight.intensity=2.6;
     updatePadColors();
     if(beacon){beacon.material.opacity=.22+Math.sin(now()*2.4)*.12;beacon.rotation.y+=dt*.6;}
     if(beaconRing){beaconRing.material.opacity=.26+Math.sin(now()*2.4+1)*.14;beaconRing.rotation.z+=dt*.5;}
     if(Math.random()<dt*10)burst(rnd(-15,15),G.lavaH+.1,rnd(-15,15),3,PAL.orange,1.6,3.2);
   }else lavaLight.intensity=0;
-  cameraUpdate(dt);
+  cameraUpdate(dt);updateLighting();
   if(G.screen==='hud')updateHUD();
   else{$('vig').style.opacity=0;$('deadBanner').classList.remove('on');}
 }

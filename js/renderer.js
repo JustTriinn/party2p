@@ -1,5 +1,5 @@
 /* party2p — renderer module (split from the original single-file build) */
-import {PAL} from './constants.js';
+import {PAL,MAP} from './constants.js';
 import {$,lin,clamp} from './utils.js';
 
 if(window.__noThree || typeof THREE==='undefined'){
@@ -9,39 +9,39 @@ if(window.__noThree || typeof THREE==='undefined'){
 
 export const canvas=$('gl');
 export const renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
+const PR_STEPS=[1.75,1.75,1.25,1,.75];
+let qLevel=0;
+export function applyPixelRatio(){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,PR_STEPS[qLevel]));}
+applyPixelRatio();
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.setClearColor(lin(PAL.deep),1);
+renderer.setClearColor(lin(MAP.deep),1);
 
 export const scene=new THREE.Scene();
-scene.fog=new THREE.FogExp2(lin(PAL.bg),.0100);
+scene.fog=new THREE.FogExp2(lin(MAP.haze),.0032);
 export const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.08,900);
 
+/* Haze glows warm towards the sun and stays cool away from it. Patched into the
+   shared fog code before any material compiles, so every lit surface gets it. */
 (function(){
-  var g=new THREE.SphereGeometry(420,32,24);
-  var pos=g.attributes.position,arr=[],stops=[[0,'#ff2fa0'],[.14,'#a1277f'],[.34,'#3a1a6e'],[.62,'#160b34'],[1,'#0a0520']];
-  var cA=new THREE.Color(),cB=new THREE.Color(),c=new THREE.Color();
-  for(var i=0;i<pos.count;i++){
-    var t=clamp(pos.getY(i)/420*.5+.5,0,1),k=0;
-    while(k<stops.length-2&&t>stops[k+1][0])k++;
-    var a=stops[k],b=stops[k+1],u=(t-a[0])/Math.max(.0001,b[0]-a[0]);
-    cA.set(a[1]);cB.set(b[1]);c.copy(cA).lerp(cB,clamp(u,0,1)).convertSRGBToLinear();
-    arr.push(c.r,c.g,c.b);
-  }
-  g.setAttribute('color',new THREE.Float32BufferAttribute(arr,3));
-  scene.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false})));
+  var C=THREE.ShaderChunk;
+  C.fog_pars_vertex=C.fog_pars_vertex.replace('varying float vFogDepth;','varying float vFogDepth; varying vec3 vFogRay;');
+  C.fog_vertex=C.fog_vertex.replace('vFogDepth = - mvPosition.z;','vFogDepth = - mvPosition.z; vFogRay = mvPosition.xyz * mat3( viewMatrix );');
+  C.fog_pars_fragment=C.fog_pars_fragment.replace('varying float vFogDepth;','varying float vFogDepth; varying vec3 vFogRay;');
+  C.fog_fragment=C.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
+    'float fogSun = pow( max( dot( normalize( vFogRay ), vec3( .754, .464, .464 ) ), 0.0 ), 5.0 );\n'+
+    'gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor * vec3( .80, .84, 1.02 ), vec3( 1.15, .66, .36 ), fogSun ), fogFactor );');
 })();
 
-scene.add(new THREE.HemisphereLight(lin('#8f79ff'),lin('#20123f'),1.05));
-export const key=new THREE.DirectionalLight(lin('#ffd9f2'),2.0);
-key.position.set(24,42,18);key.castShadow=true;
-key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0012;key.shadow.normalBias=.03;
-var kc=key.shadow.camera;kc.left=-34;kc.right=34;kc.top=40;kc.bottom=-34;kc.near=1;kc.far=180;kc.updateProjectionMatrix();
+/* the sun, and a trace of fill; lighting.js aims and colours them per arena and
+   adds the light of the sky */
+export const hemi=new THREE.HemisphereLight(0xffffff,0x888888,.3);scene.add(hemi);
+export const key=new THREE.DirectionalLight(0xffffff,2.6);
+key.castShadow=true;
+(function(){var n=matchMedia('(pointer:coarse)').matches?1024:2048;key.shadow.mapSize.set(n,n);})();
+key.shadow.bias=-.0005;key.shadow.normalBias=.035;
 scene.add(key);scene.add(key.target);
-var fill=new THREE.DirectionalLight(lin('#7fe8ff'),.8);fill.position.set(-20,16,-18);scene.add(fill);
-var rim=new THREE.DirectionalLight(lin('#ffb020'),.55);rim.position.set(-6,12,28);scene.add(rim);
 export const tntLight=new THREE.PointLight(lin(PAL.red),0,16,2);scene.add(tntLight);
 export const lavaLight=new THREE.PointLight(lin(PAL.orange),0,46,2);scene.add(lavaLight);
 
@@ -54,11 +54,16 @@ export const Post={ok:false,rtS:null,rtA:null,rtB:null,qs:null,qc:null,quad:null
       this.bw=Math.max(2,this.w>>1);this.bh=Math.max(2,this.h>>1);
       var type=(renderer.capabilities.isWebGL2||renderer.extensions.get('OES_texture_half_float'))?THREE.HalfFloatType:THREE.UnsignedByteType;
       var o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type:type,depthBuffer:false,stencilBuffer:false};
-      this.rtS=new THREE.WebGLRenderTarget(this.w,this.h,Object.assign({},o,{depthBuffer:true}));
+      /* The scene draws here, not to the canvas, so the canvas's own antialias
+         never applies: smooth edges need samples on this target. The stencil
+         buffer is unused, but asking for it is what gets 24-bit depth instead of
+         16, without which thin floor markings flicker a few metres away. */
+      this.samples=matchMedia('(pointer:coarse)').matches?2:4;
+      this.rtS=new THREE.WebGLRenderTarget(this.w,this.h,Object.assign({},o,{depthBuffer:true,stencilBuffer:true,samples:this.samples}));
       this.rtA=new THREE.WebGLRenderTarget(this.bw,this.bh,o);
       this.rtB=new THREE.WebGLRenderTarget(this.bw,this.bh,o);
       var VS='varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }';
-      this.bright=new THREE.ShaderMaterial({uniforms:{tD:{value:null},thr:{value:.72}},vertexShader:VS,fragmentShader:
+      this.bright=new THREE.ShaderMaterial({uniforms:{tD:{value:null},thr:{value:.9}},vertexShader:VS,fragmentShader:
         'uniform sampler2D tD; uniform float thr; varying vec2 vUv;'+
         'void main(){ vec3 c=texture2D(tD,vUv).rgb; float l=dot(c,vec3(0.2126,0.7152,0.0722));'+
         ' float w=smoothstep(thr,thr+0.45,l); gl_FragColor=vec4(c*w,1.0); }',depthTest:false,depthWrite:false});
@@ -68,13 +73,16 @@ export const Post={ok:false,rtS:null,rtA:null,rtB:null,qs:null,qc:null,quad:null
         ' s+=texture2D(tD,vUv+dir*1.3846).rgb*0.316216; s+=texture2D(tD,vUv-dir*1.3846).rgb*0.316216;'+
         ' s+=texture2D(tD,vUv+dir*3.2307).rgb*0.070270; s+=texture2D(tD,vUv-dir*3.2307).rgb*0.070270;'+
         ' gl_FragColor=vec4(s,1.0); }',depthTest:false,depthWrite:false});
-      this.comp=new THREE.ShaderMaterial({uniforms:{tS:{value:null},tB:{value:null},amt:{value:.72}},vertexShader:VS,fragmentShader:
+      this.comp=new THREE.ShaderMaterial({uniforms:{tS:{value:null},tB:{value:null},amt:{value:.22}},vertexShader:VS,fragmentShader:
         'uniform sampler2D tS; uniform sampler2D tB; uniform float amt; varying vec2 vUv;'+
         'vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }'+
         'vec3 srgb(vec3 c){ return mix(c*12.92,1.055*pow(max(c,vec3(0.0)),vec3(0.41666))-0.055,step(vec3(0.0031308),c)); }'+
         'void main(){ vec3 c=texture2D(tS,vUv).rgb+texture2D(tB,vUv).rgb*amt;'+
         ' float d=distance(vUv,vec2(0.5)); c*=smoothstep(1.05,0.32,d)*0.22+0.82;'+
-        ' gl_FragColor=vec4(srgb(aces(c*1.06)),1.0); }',depthTest:false,depthWrite:false});
+        ' c=srgb(aces(c));'+
+        /* a hair of noise hides colour banding in the sky */
+        ' c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.0;'+
+        ' gl_FragColor=vec4(c,1.0); }',depthTest:false,depthWrite:false});
       this.qc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
       this.qs=new THREE.Scene();
       this.quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.bright);
@@ -82,7 +90,7 @@ export const Post={ok:false,rtS:null,rtA:null,rtB:null,qs:null,qc:null,quad:null
       this.ok=true;
       renderer.toneMapping=THREE.NoToneMapping;renderer.outputEncoding=THREE.LinearEncoding;
     }catch(e){ this.ok=false; }
-    if(!this.ok){ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;renderer.outputEncoding=THREE.sRGBEncoding; }
+    if(!this.ok){ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;renderer.outputEncoding=THREE.sRGBEncoding; }
   },
   resize:function(){
     if(!this.ok)return;
@@ -108,3 +116,28 @@ export const Post={ok:false,rtS:null,rtA:null,rtB:null,qs:null,qc:null,quad:null
   }
 };
 Post.init();
+/* ---------------- automatic quality ----------------
+   Slow devices trade sharpness for speed: if the last couple of seconds
+   averaged under 40 fps, first drop the edge smoothing, then the resolution.
+   A step that does not help (a phone capped at 30 fps, say) is undone and the
+   search stops, so nobody loses sharpness for nothing. */
+var qSum=0,qN=0,qBefore=0,qDone=false;
+function setQuality(l){
+  qLevel=l;applyPixelRatio();renderer.setSize(innerWidth,innerHeight);
+  if(Post.ok){Post.rtS.samples=l>0?0:Post.samples;Post.rtS.dispose();Post.resize();}
+}
+export function watchQuality(dt){
+  if(qDone||document.hidden)return;
+  if(dt>.25){qSum=qN=0;return;} /* loading hitch or a tab switch, not a slow device */
+  qSum+=dt;qN++;
+  if(qSum<2.5)return;
+  var avg=qSum/qN;qSum=qN=0;
+  if(qBefore){
+    if(avg>qBefore*.92){setQuality(qLevel-1);qDone=true;return;}
+    qBefore=0;
+  }
+  if(avg>1/40){
+    if(qLevel>=PR_STEPS.length-1){qDone=true;return;}
+    qBefore=avg;setQuality(qLevel+1);
+  }
+}

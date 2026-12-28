@@ -9,7 +9,7 @@ import {syncBots,startMatch} from './match.js';
 import {lobbyAvatars,refreshName} from './avatars.js';
 import {UI,showScreen,refreshLobby,refreshPause,toast,leaveToMenu,goMenu,renderRandom} from './ui.js';
 import {watchParties,pickRandom,refreshListing} from './lobby.js';
-import {renderer,camera,Post} from './renderer.js';
+import {renderer,camera,Post,applyPixelRatio} from './renderer.js';
 
 export function applyName(){
   var v=$('myName').value.trim().slice(0,14);if(!v)return;
@@ -38,9 +38,11 @@ export function doJoin(){
   joinParty(code);
 }
 export function bindUI(){
-  var cols=[PAL.magenta,PAL.cyan,PAL.acid,PAL.amber,PAL.violet,PAL.orange,PAL.magenta,PAL.cyan],tl=$('titleLetters');
-  'PARTY2P'.split('').forEach(function(ch,i){
-    var s=el('span',null,ch);s.style.color=cols[i%cols.length];s.style.animationDelay=(i*.13)+'s';tl.appendChild(s);
+  var cols=[PAL.magenta,PAL.cyan,PAL.acid,PAL.amber,PAL.violet,PAL.orange],ci=0,tl=$('titleLetters');
+  'PARTY2P'.split('').forEach(function(ch){
+    var sp=ch===' ',s=el('span',null,sp?'\u00a0':ch);
+    if(!sp){s.style.color=cols[ci%cols.length];s.style.animationDelay=(ci*.13)+'s';ci++;}
+    tl.appendChild(s);
   });
   var sw=$('swatches');
   PCOLS.forEach(function(c,i){
@@ -124,7 +126,7 @@ export function bindUI(){
   });
 }
 export function onResize(){
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
+  applyPixelRatio();
   renderer.setSize(innerWidth,innerHeight);
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   Post.resize();

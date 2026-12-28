@@ -1,0 +1,45 @@
+/* party2p — lighting module
+   One low sun, light from the sky itself, and shadows fitted to the arena.
+   The sky is captured into small environment maps once at start-up, so every
+   surface is lit by the colours really around it (pink-gold towards the sun,
+   blue overhead, orange from below in the lava modes) instead of a flat fill. */
+import {MAP,GRID,TILE} from './constants.js';
+import {lin} from './utils.js';
+import {renderer,scene,camera,key,hemi} from './renderer.js';
+import {TRACK_Z0} from './course.js';
+import {addSky,SUN} from './sky.js';
+
+function capture(floor,strength){
+  var s=new THREE.Scene(),gen=new THREE.PMREMGenerator(renderer);
+  addSky(s);
+  var g=new THREE.Mesh(new THREE.CircleGeometry(400,32),new THREE.MeshBasicMaterial({color:lin(floor).multiplyScalar(strength),fog:false}));
+  g.rotation.x=-Math.PI/2;g.position.y=-3;s.add(g);
+  var tex=gen.fromScene(s,.03,.1,900).texture;
+  gen.dispose();return tex;
+}
+var env={};
+/* follow = the arena is longer than the shadow map, so it slides along with the view */
+var follow=false,tz=0;
+export function setLighting(mode){
+  var lava=mode==='lava'||mode==='tile',k=lava?'lava':'day';
+  if(!env[k])env[k]=lava?capture('#ff7a2e',.75):capture('#c7a88e',.62);
+  scene.environment=env[k];
+  hemi.color.copy(lin('#a9c4f2'));hemi.groundColor.copy(lin(lava?'#c4502a':'#6b5548'));
+  hemi.intensity=lava?.34:.28;
+  key.color.copy(lin(lava?'#ffc18a':'#ffd09a'));key.intensity=lava?2.3:2.75;
+  scene.fog.color.copy(lin(lava?'#d98a6a':MAP.haze));
+  var r=mode==='lava'||mode==='freeze'?34:mode==='tile'?GRID*TILE*.75+3:21,c=key.shadow.camera;
+  c.left=-r;c.right=r;c.top=r;c.bottom=-r;c.near=1;c.far=150;c.updateProjectionMatrix();
+  follow=mode==='freeze';tz=mode==='freeze'?TRACK_Z0+10:0;
+  aim(mode==='lava'?8:0);
+}
+function aim(y){
+  key.target.position.set(0,y,tz);
+  key.position.copy(SUN).multiplyScalar(70).add(key.target.position);
+}
+export function updateLighting(){
+  if(!follow)return;
+  /* whole-metre steps keep shadow edges from crawling as the view moves */
+  var z=Math.max(TRACK_Z0+10,Math.round(camera.position.z/4)*4+10);
+  if(z!==tz){tz=z;aim(0);}
+}

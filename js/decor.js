@@ -1,20 +1,52 @@
-/* party2p — decor module (split from the original single-file build) */
-import {PAL,PCOLS} from './constants.js';
-import {rnd,pick} from './utils.js';
-import {GEO,std,glow,mesh} from './assets.js';
+/* party2p — decor module: distant islands, clouds and the sea */
+import {lin,rnd} from './utils.js';
+import {scene} from './renderer.js';
+import {GEO} from './assets.js';
+import {rockGeo,rockMat} from './surfaces.js';
+import {addSky,addSea} from './sky.js';
 
+/* moving pieces only: loop.js spins and bobs these */
 export const DECOR=[];
+export let sea=null;
 (function(){
-  for(var i=0;i<18;i++){
-    var a=i/18*Math.PI*2,r=rnd(38,60);
-    var m=mesh(GEO.box,std(pick([PAL.violet,PAL.panel,PAL.surface])),Math.sin(a)*r,rnd(-5,18),Math.cos(a)*r,rnd(2,6),rnd(1,3),rnd(2,6));
-    m.rotation.y=rnd(0,Math.PI);
-    DECOR.push({m:m,x:m.position.x,y:m.position.y,z:m.position.z,ang:m.rotation.y,spin:rnd(-.1,.1),bob:rnd(0,6)});
+  addSky(scene);sea=addSea(scene);
+  var m4=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),v=new THREE.Vector3(),s=new THREE.Vector3();
+  /* Snow-capped islands ringing the arenas: three shapes, one draw call each. */
+  var foot=lin('#27514f'),low=lin('#2f6468'),mid=lin('#4b6a8c'),snow=lin('#d9d3e6');
+  [21,34,58].forEach(function(seed,k){
+    var line=.62+k*.05;
+    var geo=rockGeo(seed,9,6,function(t){return Math.pow(1-t,.82+k*.12)+.02;},.34,function(t,sh){
+      var c=t<.12?foot.clone():low.clone().lerp(mid,Math.min(1,t*1.5));
+      return (t+sh*.12>line+.05?snow.clone():c).multiplyScalar(.84+sh*.3);
+    });
+    var n=14,inst=new THREE.InstancedMesh(geo,rockMat,n);
+    for(var i=0;i<n;i++){
+      var near=i%14>=9,a=rnd(0,Math.PI*2),d=near?rnd(108,135):rnd(145,200);
+      var w=near?rnd(10,18):rnd(18,36),h=near?rnd(12,26):rnd(34,70);
+      q.setFromAxisAngle(up,rnd(0,Math.PI*2));
+      inst.setMatrixAt(i,m4.compose(v.set(Math.sin(a)*d,-13,Math.cos(a)*d),q,s.set(w,h,w)));
+    }
+    inst.frustumCulled=false;scene.add(inst);
+  });
+  /* Puffy clouds: every puff in one draw call, the whole layer drifting round. */
+  var puffs=[];
+  for(var c=0;c<11;c++){
+    var a=rnd(0,Math.PI*2),d=rnd(85,170),y=rnd(34,62),z=rnd(6,11),n=5+((Math.random()*3)|0),dir=a+Math.PI/2;
+    for(var k=0;k<n;k++){
+      var f=(k/(n-1)-.5)*2,big=1-.55*f*f;
+      puffs.push([Math.sin(a)*d+Math.sin(dir)*f*z*1.7,y+big*z*.22,Math.cos(a)*d+Math.cos(dir)*f*z*1.7,
+        z*rnd(1.2,1.6)*big,z*rnd(.62,.85)*big,z*rnd(1,1.3)*big]);
+    }
   }
-  for(var j=0;j<14;j++){
-    var b=j/14*Math.PI*2,x=Math.sin(b)*32,z=Math.cos(b)*32;
-    mesh(GEO.box,std(PAL.line),x,-2,z,.6,10,.6);
-    var cap=mesh(GEO.box,glow(PCOLS[j%PCOLS.length]),x,3.2,z,1.7,.16,1.7);
-    DECOR.push({m:cap,x:x,y:3.2,z:z,ang:0,spin:0,bob:j*.5});
-  }
+  var cm=new THREE.ShaderMaterial({fog:false,
+    uniforms:{lit:{value:lin('#ffe0cf')},shade:{value:lin('#9d86b4')},sun:{value:new THREE.Vector3(26,22,16).normalize()}},
+    vertexShader:'varying vec3 vN; varying float vY; void main(){ mat4 m=modelMatrix*instanceMatrix; vN=normalize(mat3(m)*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2])))); vY=position.y; gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.0); }',
+    fragmentShader:['uniform vec3 lit,shade,sun; varying vec3 vN; varying float vY;',
+      'void main(){ float k=smoothstep(-.35,.85,dot(normalize(vN),sun))*.75+smoothstep(-.4,.4,vY)*.25;',
+      ' gl_FragColor=vec4(mix(shade,lit,k)*.86,1.0);',
+      ' #include <tonemapping_fragment>',' #include <encodings_fragment>','}'].join('\n')});
+  var cl=new THREE.InstancedMesh(GEO.sphere,cm,puffs.length);q.identity();
+  puffs.forEach(function(p,i){cl.setMatrixAt(i,m4.compose(v.set(p[0],p[1],p[2]),q,s.set(p[3],p[4],p[5])));});
+  cl.frustumCulled=false;scene.add(cl);
+  DECOR.push({m:cl,y:0,ang:0,spin:.0035,bob:0,amp:.6});
 })();

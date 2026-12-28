@@ -1,4 +1,4 @@
-# Diagnostic: Tile Tremor bugs
+# Diagnostic: TNT Run bugs
 
 ## Fix 1 — Mid-round joiners miss tile crumble warnings (commit 315cd7a)
 `currentRoundState()` in `js/net.js` did not include `G.tileT`, so a guest joining
@@ -9,7 +9,7 @@ mid-round saw no red "about to crumble" tint on warned tiles. Added a `tw` field
 ## Fix 2 — Clip-back bug (commit 4b84a2f)
 
 ### Symptom
-During a Tile Tremor round, a player who falls through a crumbled tile and ends up
+During a TNT Run round, a player who falls through a crumbled tile and ends up
 *underneath* the platform level gets snapped back onto the platform ("clips back")
 instead of continuing to fall to elimination.
 
