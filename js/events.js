@@ -1,5 +1,5 @@
 /* party2p — events module (split from the original single-file build) */
-import {PAL,CAUSE_TEXT,PASS_CD,BACK_BLOCK} from './constants.js';
+import {PAL,MODES,CAUSE_TEXT,PASS_CD} from './constants.js';
 import {G,S,players,me,winners,mustFinish,CAM,ME} from './state.js';
 import {crumble,statuePhase,buildArena} from './world.js';
 import {lobbyAvatars} from './avatars.js';
@@ -9,8 +9,9 @@ import {NET,netBroadcast,netSend,mergeRoster,takeSettings} from './net.js';
 import {applyRound,podiumScene} from './match.js';
 import {isTouch,UI,announce,toast,chatLine,showScreen,refreshLobby,leaveToMenu,exitLock} from './ui.js';
 import {A} from './audio.js';
-import {LAST_CALL,timeText} from './race.js';
+import {timeText} from './race.js';
 import {newMatch,payRound,payMatch} from './coins.js';
+import {takeBump} from './bump.js';
 import {royaleEvent} from './royale.js';
 
 export function handleEvent(d){
@@ -30,8 +31,8 @@ export function handleEvent(d){
     case 'tag':
       G.holder=d.id;
       potatoTo(d.id,d.fresh);
-      if(d.fresh){G.tt=d.tt||G.tt;G.fuse=G.tt;G.prevHolder=null;G.backT=0;G.passCd=1.0;announce('FRESH POTATO!',PAL.orange,'tag');}
-      else{G.prevHolder=d.from||G.prevHolder;G.backT=BACK_BLOCK;G.passCd=PASS_CD;A.sfx('tag');}
+      if(d.fresh){G.tt=d.tt||G.tt;G.fuse=G.tt;G.passCd=1.0;announce('FRESH POTATO!',PAL.orange,'tag');}
+      else{G.passCd=d.cd||PASS_CD;A.sfx('tag');}
       p=players.get(d.id);
       if(d.id===ME)announce('YOU HAVE THE POTATO!',PAL.orange);
       else if(p&&d.from===ME)announce('PASSED TO '+p.name.toUpperCase()+'!',PAL.acid);
@@ -69,8 +70,8 @@ export function handleEvent(d){
         else{toast(p.name+(top?' reached the top #':' finished #')+d.place+' · '+timeText(d.time),PAL.cyan);A.sfx('finish');}
         /* the clock drops when the first one is home */
         if(d.place===1){
-          G.timer=Math.min(G.timer,LAST_CALL);
-          if(d.id!==ME)announce(p.name.toUpperCase()+(top?' IS AT THE TOP · ':' IS HOME · ')+LAST_CALL+' SECONDS LEFT!',PAL.red,'warn');
+          G.timer=Math.min(G.timer,MODES[G.mode].last);
+          if(d.id!==ME)announce(p.name.toUpperCase()+(top?' IS AT THE TOP · ':' IS HOME · ')+MODES[G.mode].last+' SECONDS LEFT!',PAL.red,'warn');
         }
         break;
       }
@@ -102,6 +103,7 @@ export function handleEvent(d){
     case 'roster':mergeRoster(d.roster);refreshLobby();if(G.phase==='lobby')lobbyAvatars();break;
     case 'set':takeSettings(d.settings);refreshLobby();break;
     case 'shot':case 'hurt':case 'drop':case 'take':case 'inv':if(G.mode==='royale')royaleEvent(d);break;
+    case 'bump':takeBump(d);break;
     case 'chat':chatLine(d.n,d.m);A.sfx('click');break;
     case 'sys':toast(d.msg,d.col||PAL.ink);if(d.ann)announce(d.msg,d.col||PAL.red,'warn');break;
     case 'kicked':
@@ -110,6 +112,7 @@ export function handleEvent(d){
          "host closed the party" text cannot overwrite it. */
       toast('The host removed you from the party',PAL.red);
       leaveToMenu();break;
+    case 'full':toast('That party is full',PAL.red);leaveToMenu();break;
     case 'closed':toast('Host closed the party',PAL.red);leaveToMenu();break;
   }
 }

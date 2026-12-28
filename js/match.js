@@ -1,43 +1,51 @@
 /* party2p — match module (split from the original single-file build) */
-import {PAL,MODES,MKEYS,DIFFS,PTS,BOTNAMES,PCOLS,NT,GRID,setGrid,gridFor,LAVA_START} from './constants.js';
+import {PAL,MODES,MKEYS,DIFFS,PTS,BOTNAMES,PCOLS,MAXP,NT,GRID,setGrid,gridFor,LAVA_START} from './constants.js';
 import {rnd,clamp} from './utils.js';
-import {S,G,CAM,players,me,aliveList,partList,mkPlayer,setPos,waitingPlayers,winners,mustFinish} from './state.js';
+import {S,G,CAM,players,me,aliveList,partList,mkPlayer,setPos,realPlayers,waitingPlayers,winners,mustFinish} from './state.js';
 import {buildArena,tileXZ} from './world.js';
 import {SPAWN_Z} from './course.js';
 import {buildAvatar,destroyAvatar,destroyAllAvatars} from './avatars.js';
-import {NET,netEvent,rosterRows} from './net.js';
+import {NET,netEvent,rosterRows,broadcastRoster} from './net.js';
 import {lavaNav} from './sim.js';
-import {loadMap,heightAt} from './royale-map.js';
+import {loadMap,heightAt,islandSeed} from './royale-map.js';
 import {START,raceOrder} from './race.js';
 import {startRoyale} from './royale.js';
 import {prepareBots} from './royale-bots.js';
+import {bumpReset} from './bump.js';
 import {showScreen,announce,toast} from './ui.js';
 
 export function resetRound(mode){
   var d=DIFFS[S.diff];
   G.mode=mode;G.timer=MODES[mode].time;
+  if(mode==='tag')G.timer+=1.5*Math.max(0,partList().length-8);   /* more potatoes to get through */
   G.tiles=new Array(NT).fill(true);G.tileW={};
   G.sudden=false;G.sudT=0;G.ph=0;G.phT=rnd(d.gr[0],d.gr[1]);G.graceT=d.grace;
-  G.holder=null;G.prevHolder=null;G.passCd=0;G.backT=0;G.tt=d.tt;G.fuse=d.tt;G.reholder=0;G.finishN=0;G.raceT=-3.4;G.raceErr=0;G.ending=0;G.countN=99;
+  G.holder=null;G.passCd=0;G.tt=d.tt;G.fuse=d.tt;G.reholder=0;G.finishN=0;G.raceT=-3.4;G.raceErr=0;G.ending=0;G.countN=99;
   G.lavaH=LAVA_START;G.lavaTarget=LAVA_START;G.lavaRise=d.rise;G.deadCause='';G.spectateId=null;
   /* fresh random layout every round (seed is shared via the round event) */
   if(mode==='lava'||mode==='freeze'||mode==='race'||mode==='royale')G.lavaSeed=(Math.random()*4294967295)>>>0;
 }
 export function spawnsFor(mode,pl){
   var out=new Map(),n=pl.length;
+  /* place k on a start line of this width; more than eight stand in two rows,
+     shifted so that people can see past each other */
+  function line(k,width){
+    var rows=n>8?2:1,per=Math.ceil(n/rows),row=(k/per)|0,c=Math.min(per,n-row*per);
+    return [c>1?width*((k-row*per)/(c-1)-.5)+(rows>1?width/per*(row-.5)*.5:0):0,((rows-1)/2-row)*1.5];
+  }
   pl.forEach(function(p,k){
     if(mode==='tile'){
       var a=k/Math.max(1,n)*Math.PI*2;
       var i=clamp(Math.round(GRID/2+Math.sin(a)*GRID/3),0,GRID-1),j=clamp(Math.round(GRID/2+Math.cos(a)*GRID/3),0,GRID-1);
       var c=tileXZ(i,j);out.set(p.id,[c[0],.1,c[1]]);
-    }else if(mode==='freeze')out.set(p.id,[n>1?-4.5+9*(k/(n-1)):0,.1,SPAWN_Z]);
-    else if(mode==='tag'){var b=k/Math.max(1,n)*Math.PI*2;out.set(p.id,[Math.sin(b)*8,.1,Math.cos(b)*8]);}
-    /* radius 2.2 keeps spawns in the clear base courtyard: inner-ring pads
-       start at radius 2.8, so nobody spawns clipped inside a slab */
-    else if(mode==='lava'){var c2=k/Math.max(1,n)*Math.PI*2;out.set(p.id,[Math.sin(c2)*2.2,.6,Math.cos(c2)*2.2]);}
-    else if(mode==='race')out.set(p.id,[START.x+(n>1?4-8*(k/(n-1)):0),.1,START.z]);
+    }else if(mode==='freeze'){var f=line(k,9);out.set(p.id,[f[0],.1,SPAWN_Z+f[1]]);}
+    /* a big group starts outside the blocks, where there is room between them */
+    else if(mode==='tag'){var b=k/Math.max(1,n)*Math.PI*2,br=n>8?11.6:8;out.set(p.id,[Math.sin(b)*br,.1,Math.cos(b)*br]);}
+    /* on the island at the foot of the tower, which is 11 m wide */
+    else if(mode==='lava'){var c2=k/Math.max(1,n)*Math.PI*2,lr=n>8?4.4:2.2;out.set(p.id,[Math.sin(c2)*lr,.6,Math.cos(c2)*lr]);}
+    else if(mode==='race'){var g=line(k,8);out.set(p.id,[START.x-g[0],.1,START.z+g[1]]);}
     else if(mode==='royale'){
-      /* spread over the starting places; a ninth player shares one */
+      /* spread over the starting places */
       var ps=loadMap(G.lavaSeed).spawns,s=ps[Math.round(k*Math.max(1,ps.length/n))%ps.length],o=Math.floor(k/ps.length)*1.4;
       out.set(p.id,[s[0]+o,heightAt(s[0]+o,s[1]),s[1]]);
     }
@@ -57,7 +65,7 @@ export function applyRound(d){
     /* freeze: face +z (yaw 0) — the statue and goal are down the track,
        not behind the start line */
     p.yaw=p.ryaw=d.mode==='freeze'||d.mode==='race'?0:Math.atan2(-p.x,-p.z)*180/Math.PI;
-    p.aiT=0;p.aiFail=0;p.ak=-1;p.ak2=-1;p.cpZ=SPAWN_Z;p.rsec=-2;p.ride=null;p.rb=null;p.tum=0;p.falls=0;p.time=0;buildAvatar(p);
+    p.aiT=0;p.aiFail=0;p.ak=-1;p.ak2=-1;p.cpZ=SPAWN_Z;p.rsec=-2;p.ride=null;p.rb=null;p.tum=0;p.falls=0;p.time=0;bumpReset(p);buildAvatar(p);
   });
   G.starters=partList().length;
   CAM.yaw=0;CAM.pitch=0;CAM.syaw=CAM.yaw;CAM.spitch=0;
@@ -69,12 +77,18 @@ export function applyRound(d){
   announce('ROUND '+(d.idx+1)+'/'+d.order.length+' · '+MODES[d.mode].name,MODES[d.mode].col);
 }
 export function beginRound(){
+  /* someone who joined during the last round takes a bot's place now */
+  if(syncBots(true))broadcastRoster();
   players.forEach(function(p){p.spec=false;});
   var pl=partList(),mode=G.order[G.ridx];
   if(mode==='tile')setGrid(gridFor(pl.length));   /* before the spawns, which depend on it */
   /* this island decides where people start, so its seed is needed first */
-  if(mode==='royale'){G.lavaSeed=((Math.random()*4294967295)>>>0)||1;pl.sort(function(){return Math.random()-.5;});}
-  if(mode==='race')pl.sort(function(){return Math.random()-.5;});   /* nobody always starts in the corner */
+  if(mode==='royale'){
+    G.lavaSeed=islandSeed(((Math.random()*4294967295)>>>0)||1,pl.length);
+    pl.sort(function(){return Math.random()-.5;});
+  }
+  /* nobody always starts in the corner, or in the second row */
+  if(mode==='race'||(mode==='freeze'&&pl.length>8))pl.sort(function(){return Math.random()-.5;});
   var sp=spawnsFor(mode,pl);
   /* The host must choose the course seed BEFORE broadcasting it. applyRound()
      runs resetRound() (which rolls a seed) and then overwrites it with the seed
@@ -93,6 +107,7 @@ export function startMatch(force){
     toast('Waiting for '+waiting.map(function(p){return p.name;}).join(', ')+' to ready up',PAL.amber);
     return;
   }
+  if(syncBots())broadcastRoster();
   players.forEach(function(p){p.score=0;});
   var base=S.order.length?S.order.slice():MKEYS.slice();
   G.order=[];for(var i=0;i<S.rounds;i++)G.order.push(base[i%base.length]);
@@ -142,22 +157,40 @@ export function podiumScene(rows){
     else setPos(p,xx[k],hh[k],0);p.alive=true;p.spec=false;p.yaw=p.ryaw=180;p.speed=0;buildAvatar(p);
   });
   /* the rest stand on either side, where they can be seen past the winners */
-  var side=[[5.4,1],[-5.4,1],[6.9,2.4],[-6.9,2.4],[5.3,3.6]];
+  var side=[];
+  [[5.4,1],[6.9,2.4],[5.3,3.6],[8.2,1.2],[7.6,4.2],[6,5.4],[3.9,5],[4.3,6.7]].forEach(function(q){side.push(q,[-q[0],q[1]]);});
   rows.slice(Math.max(3,top)).forEach(function(r,k){
     var p=players.get(r[0]);if(!p)return;
     var q=side[k%side.length];
     setPos(p,q[0],0,q[1]);p.alive=true;p.spec=false;p.yaw=p.ryaw=180;p.speed=0;buildAvatar(p);
   });
 }
-export function syncBots(){
-  Array.from(players.entries()).forEach(function(e){if(e[1].bot){destroyAvatar(e[1]);players.delete(e[0]);}});
-  var used=new Set(Array.from(players.values()).map(function(p){return p.name;}));
-  var names=BOTNAMES.filter(function(n){return !used.has(n);});
-  if(!names.length)names=BOTNAMES.slice();
-  names.sort(function(){return Math.random()-.5;});
-  for(var i=0;i<S.bots;i++){
-    var nm=names[i%names.length]+(i>=names.length?String(((i/names.length)|0)+1):'');
-    var b=mkPlayer('B'+(i+1),nm,PCOLS[(i+2)%PCOLS.length],true);
-    b.ready=true;players.set(b.id,b);
+/* How many bots play: as many as the host asked for (S.bots), as long as everyone fits. */
+export function botRoom(){
+  return Math.max(0,MAXP-realPlayers());
+}
+/* Add or remove bots until the number is right; the lowest scores leave first. With
+   trim, only remove: nobody new comes in halfway through a match. A bot in the colour
+   of a real player, or of another bot, gets a free one. True if anything changed. */
+export function syncBots(trim){
+  var want=Math.min(S.bots,botRoom()),changed=false;
+  var bots=Array.from(players.values()).filter(function(p){return p.bot;}).sort(function(a,b){return b.score-a.score;});
+  bots.splice(want).forEach(function(b){destroyAvatar(b);players.delete(b.id);changed=true;});
+  if(trim)return changed;
+  /* cols: every colour in use. seen: those of real players, and of the bots gone through */
+  var used=new Set(),cols=new Set(),seen=new Set();
+  players.forEach(function(p){used.add(p.name);cols.add(p.col);if(!p.bot)seen.add(p.col);});
+  /* there are as many colours as places, so one is always free */
+  function freeCol(){return PCOLS.slice(2).concat(PCOLS).find(function(c){return !cols.has(c);})||PCOLS[0];}
+  bots.forEach(function(b){
+    if(seen.has(b.col)){b.col=freeCol();cols.add(b.col);changed=true;}
+    seen.add(b.col);
+  });
+  var names=BOTNAMES.filter(function(n){return !used.has(n);}).sort(function(){return Math.random()-.5;});
+  for(var i=bots.length,k=1;i<want;i++){
+    while(players.has('B'+k))k++;
+    var b=mkPlayer('B'+k,names.pop()||'Bot '+k,freeCol(),true);
+    cols.add(b.col);players.set(b.id,b);changed=true;
   }
+  return changed;
 }

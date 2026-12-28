@@ -267,6 +267,8 @@ export function tracer(p,shot){
   });
   if(p&&p.id===ME){kickT=1;flashT=.05;}
 }
+/* how hard each gun jumps in the hands */
+var JUMP={pistol:1.4,shotgun:2.4,rifle:1,sniper:2.6};
 var MUZZLE={pistol:.3,shotgun:.88,rifle:.8,sniper:1.2},kickT=0,flashT=0,punchT=0,punchSide=0,drawn=null,drawT=0,aimT=0;
 export function punchSwing(p){if(p&&p.id===ME){punchT=1;punchSide=1-punchSide;}}
 
@@ -339,8 +341,8 @@ function viewGun(dt){
   K.vgun.visible=!!g;
   if(g){
     K.vgun.geometry=K.guns[g];
-    K.vgun.position.set(lerp(.2,0,aimT)+bx,lerp(-.21,-.115,aimT)+by-drawT*.3-low*.16,lerp(-.3,-.28,aimT)+kickT*.05);
-    K.vgun.rotation.set(-(kickT*.09)+drawT*.7+low*.55,Math.PI,low*.4);K.vgun.scale.setScalar(.6);
+    K.vgun.position.set(lerp(.2,0,aimT)+bx,lerp(-.21,-.115,aimT)+by-drawT*.3-low*.16,lerp(-.3,-.28,aimT)+kickT*.05*JUMP[g]);
+    K.vgun.rotation.set(-(kickT*.09*JUMP[g])+drawT*.7+low*.55,Math.PI,low*.4);K.vgun.scale.setScalar(.6);
     var len=g==='pistol'?.05:.3;
     K.vhands[0].position.set(K.vgun.position.x+.01,K.vgun.position.y-.075,K.vgun.position.z+.03);
     K.vhands[1].position.set(K.vgun.position.x-.02,K.vgun.position.y-.045,K.vgun.position.z-len);

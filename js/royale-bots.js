@@ -215,7 +215,8 @@ export function royaleBot(p,dt){
         var go=clamp((tl-like)/6,-1,1)*(r.relT>0?-.6:1),dx=ux*go-uz*b.side*.8,dz=uz*go+ux*b.side*.8,l=Math.hypot(dx,dz)||1;
         dx/=l;dz/=l;b.path=null;
         if(!open(p.x+dx*1.1,p.z+dz*1.1)){b.side*=-1;b.sideT=.8;dx=-ux*.3;dz=-uz*.3;if(!open(p.x+dx,p.z+dz))dx=dz=0;}
-        dir=[dx,dz];pace=b.stand?0:.72;
+        /* a sniper stops for the shot: on the move it would miss */
+        dir=[dx,dz];pace=b.stand||(s.g==='sniper'&&r.shotT<.45&&r.relT<=0)?0:.72;
       }
     }
     if(b.sees&&b.seen>d.react&&b.turnT<=.5){

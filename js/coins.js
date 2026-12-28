@@ -1,23 +1,26 @@
 /* party2p — coins: what a player earns, and where it is kept.
    Every mode ends in the same roundend and podium events, so a new mode pays out by itself.
    Each browser counts only its own player's coins; nothing about them is sent to others. */
+import {MANY_BOTS} from './constants.js';
 import {S,G,players,winners} from './state.js';
-import {$,clamp} from './utils.js';
+import {$} from './utils.js';
 
 export const COIN_PLACE={1:25,2:15,3:10},COIN_REST=5,COIN_WIN=50,COIN_TIE=25;
 /* Those amounts are for the baseline (Josh, 2026-12-28): Classic with four real players, here at
    normal tempo with all six modes. Harder and faster pays more: Chill and Calm together take
    off half, Chaos and Frantic together add half (both Josh's). One mode over and over pays .5
-   of it. Of the seven places beside you, a real player in one adds .15, a bot .08, an empty
-   one nothing: 1.6 with seven friends, .63 with one bot. */
-var DIFF_PAY={chill:-.25,classic:0,chaos:.25},CALM_PAY=-.25,FRANTIC_PAY=.25,SEATS=7;
+   of it. Each other real player adds .15. The first seven bots add .08
+   each and every bot after them takes off BOT_CUT (Josh, 2026-12-28: lower after 7 bots, and
+   steeply): 1.6 with seven friends, .63 with one bot, 1.11 with seven, .41 with fourteen. */
+var DIFF_PAY={chill:-.25,classic:0,chaos:.25},CALM_PAY=-.25,FRANTIC_PAY=.25,BOT_CUT=.1,LEAST=.1;
 /* order: the modes of the match. ids: everyone who plays, you included. */
 export function coinRate(order,ids){
   if(ids.length<2)return 0;
   var modes=new Set(order).size||1;
   var bots=ids.filter(function(id){var p=players.get(id);return p&&p.bot;}).length;
-  var real=clamp(ids.length-bots-1,0,SEATS);bots=Math.min(bots,SEATS-real);
-  return (1+(DIFF_PAY[S.diff]||0)+(S.tempo>1?FRANTIC_PAY:S.tempo<1?CALM_PAY:0))*(.5+.1*(modes-1))*(.55+.15*real+.08*bots);
+  var real=ids.length-bots-1;
+  var extra=.08*Math.min(bots,MANY_BOTS)-BOT_CUT*Math.max(0,bots-MANY_BOTS);
+  return (1+(DIFF_PAY[S.diff]||0)+(S.tempo>1?FRANTIC_PAY:S.tempo<1?CALM_PAY:0))*(.5+.1*(modes-1))*Math.max(LEAST,.55+.15*real+extra);
 }
 /* the same as words for the lobby */
 export function rateText(order,ids){

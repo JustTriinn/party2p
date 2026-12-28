@@ -5,6 +5,14 @@
    seed. Use only the seeded rng, never Math.random. */
 import {clamp,mulberry32} from './utils.js';
 
+/* An island has this many starting places, each with a pistol, and more loot with more of
+   them. Everyone builds the island from its seed alone, so the seed says which size it is. */
+const STARTS=[8,15];
+export function islandSeed(seed,n){
+  var k=STARTS.findIndex(function(s){return s>=n;});if(k<0)k=STARTS.length-1;
+  return Math.floor(seed/8)*STARTS.length+k||STARTS.length+k;
+}
+
 export const SEA=-1.2;                          /* water level in this mode */
 export const HALF=96,CELL=1.5,VN=129;           /* height grid: VN x VN points, CELL metres apart */
 export const WADE=-1.75;                        /* ground lower than this is too deep to walk */
@@ -70,11 +78,12 @@ function makeMap(seed){
   }
   M.houses.forEach(function(h){buildHouse(M,h);});
   function onLand(x,z){return heightOf(M,x,z)>-.2;}
-  /* eight starting places round the island, each with a pistol a short run inland */
+  var starts=STARTS[seed%STARTS.length];
+  /* a starting place for everyone round the island, each with a pistol a short run inland */
   var a0=rng()*Math.PI*2;
-  for(k=0;k<8;k++){
+  for(k=0;k<starts;k++){
     for(var t=0;t<40;t++){
-      var a=a0+k*Math.PI/4+between(-.12,.12)*(1+t/12),r=between(50,58)-t*.4,sx=Math.sin(a)*r,sz=Math.cos(a)*r;
+      var a=a0+k*Math.PI*2/starts+between(-.12,.12)*(1+t/12),r=between(50,58)-t*.4,sx=Math.sin(a)*r,sz=Math.cos(a)*r;
       if(t<39&&!(free(sx,sz,1.5)&&onLand(sx,sz)))continue;
       M.spawns.push([sx,sz]);taken.push({x:sx,z:sz,r:1.8});break;
     }
@@ -116,7 +125,7 @@ function makeMap(seed){
     loot(n%3===2?'ammo':'med',h.x-u,h.z-v);
   });
   var EXTRA=['med','ammo','shotgun','med','ammo','rifle','med','pistol','ammo','med'];
-  for(i=0;i<24;i++){
+  for(i=0;i<24+10*(seed%STARTS.length);i++){
     var o=spot(4,66,.9,onLand);if(!o)continue;
     loot(EXTRA[i%EXTRA.length],o.x,o.z);taken.push({x:o.x,z:o.z,r:1.5});
   }

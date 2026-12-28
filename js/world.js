@@ -59,6 +59,15 @@ function lavaMaterial(){
       '  #include <encodings_fragment>',
       '}'].join('\n')});
 }
+/* Pad colours, taken from the dusk sky so they stand clear of the orange lava. The climb
+   runs from dusky blue through mauve and rose to peach, so a colour also tells how
+   high a pad is. Pale cream means a safe wide pad (rest pads and the summit). */
+var PADS={base:'#57527c',ramp:['#6c70ae','#a07cc0','#dc8fb0','#f7bd98'],rest:'#fff0d2',sunk:'#5a0f18'};
+/* t: 0 at the island, 1 at the summit */
+function rampColor(t){
+  var r=PADS.ramp,x=clamp(t,0,1)*(r.length-1),i=Math.min(r.length-2,Math.floor(x));
+  return '#'+new THREE.Color(r[i]).lerp(new THREE.Color(r[i+1]),x-i).getHexString();
+}
 /* Carved stone pad drawn on the plain slab: tinted paving with grooves and a
    glowing trim on top, layered rock on the sides, and an orange underglow that
    grows as the lava closes in. */
@@ -214,7 +223,6 @@ function lavaLayout(rng){
   var SAFE=.55,HARD=.25,HARD_CHANCE=.35;
   /* jump apex + 1.6m body + .6m slab, and a little air */
   var HEAD=JUMP*JUMP/(2*GRAV)+1.6+.6+.1,BODY=.5;
-  var cols=[MAP.teal,MAP.gold,MAP.sky,MAP.slate];
   function between(a,b){return a+rng()*(b-a);}
   /* Horizontal distance coverable while rising dh, at walking speed, including
      the .28 landing tolerance groundAt() grants. */
@@ -228,8 +236,8 @@ function lavaLayout(rng){
   var maxRise=0;
   for(var dk in DIFFS)if(DIFFS[dk].rise>maxRise)maxRise=DIFFS[dk].rise;
   var top=LAVA_START+maxRise*MODES.lava.time+1.2+rng()*.6;
-  var island={x:0,z:0,w:ISLAND,d:ISLAND,h:.5,c:MAP.panel,kind:'base'};
-  var summit={x:0,z:0,w:SUMMIT,d:SUMMIT,h:top,c:MAP.mint,kind:'summit'};
+  var island={x:0,z:0,w:ISLAND,d:ISLAND,h:.5,c:PADS.base,kind:'base'};
+  var summit={x:0,z:0,w:SUMMIT,d:SUMMIT,h:top,c:PADS.rest,kind:'summit'};
   var P=[island],jumps=[];
   /* does pad o hang in the way of a jump from a to b? */
   function blocks(o,a,b){
@@ -285,7 +293,7 @@ function lavaLayout(rng){
         if(Math.abs(cos)>=1)continue;
         aa=a+dir*Math.acos(cos);
       }
-      var c={x:Math.sin(aa)*rr,z:Math.cos(aa)*rr,w:w,d:w,h:prev.h+rise,c:rest?MAP.mint:cols[k%4],kind:rest?'rest':'ramp'};
+      var c={x:Math.sin(aa)*rr,z:Math.cos(aa)*rr,w:w,d:w,h:prev.h+rise,c:rest?PADS.rest:rampColor((prev.h+rise)/top),kind:rest?'rest':'ramp'};
       if(fits(c,prev)){placed=c;a=aa;r=rr;}
     }
     if(!placed)break;
@@ -318,7 +326,7 @@ export function updatePadColors(){
     var sub=o.h<G.lavaH+.15; /* matches the lava kill plane in hostModes */
     if(sub===o.sub)return;
     o.sub=sub;dirty=true;
-    lavaSlabs.setColorAt(o.idx,_c.copy(lin(sub?'#8a1420':o.c)));
+    lavaSlabs.setColorAt(o.idx,_c.copy(lin(sub?PADS.sunk:o.c)));
   });
   if(dirty)lavaSlabs.instanceColor.needsUpdate=true;
 }
@@ -641,11 +649,11 @@ export function buildArena(mode,seed){
     buildLavaPads(plats);
     /* beacon the actual summit — not whatever happens to be last in the array */
     var summit=plats.filter(function(o){return o.kind==='summit';})[0]||plats[plats.length-1];
-    beacon=mesh(shaftGeo,new THREE.MeshBasicMaterial({color:lin(MAP.mint),vertexColors:true,transparent:true,opacity:.3,
+    beacon=mesh(shaftGeo,new THREE.MeshBasicMaterial({color:lin(PADS.rest),vertexColors:true,transparent:true,opacity:.3,
       blending:THREE.AdditiveBlending,depthWrite:false,fog:false,side:THREE.DoubleSide}),
       summit.x,summit.h+8,summit.z,summit.w*.3,16,summit.w*.3,worldGroup);
     beacon.userData.own=true;
-    beaconRing=mesh(ringGeo,new THREE.MeshBasicMaterial({color:lin(MAP.mint),transparent:true,opacity:.35,
+    beaconRing=mesh(ringGeo,new THREE.MeshBasicMaterial({color:lin(PADS.rest),transparent:true,opacity:.35,
       blending:THREE.AdditiveBlending,depthWrite:false,fog:false}),
       summit.x,summit.h+.03,summit.z,summit.w*.55,summit.w*.55,1,worldGroup);
     beaconRing.rotation.x=-Math.PI/2;beaconRing.userData.own=true;

@@ -16,11 +16,11 @@
    Code-only parties publish nothing at all.
 */
 import {session,dropSession} from './relay.js';
+import {MAXP} from './constants.js';
 
 var DIR='party2p/dir/v1';
 var BEAT=5000;      /* re-announce cadence */
 var TTL=20000;      /* a listing older than this is ignored */
-var MAXP=8;         /* matches the advertised player cap */
 
 var sess=null,beat=0,tick=0,listed=false;
 var hostCode='',hostGet=null;
@@ -47,7 +47,7 @@ function ensure(){
     var d;try{d=JSON.parse(payload);}catch(e){return;}
     if(!d||!d.code)return;
     entries.set(code,{code:String(d.code).toUpperCase().slice(0,5),n:d.n|0,
-      name:String(d.name||'Host').slice(0,14),mode:String(d.mode||''),t:d.t||0});
+      name:String(d.name||'Host').slice(0,14),mode:String(d.mode||''),chaos:!!d.chaos,t:d.t||0});
     emit();
   });
   return sess;
@@ -71,7 +71,7 @@ function publish(){
   }
   /* only mark as listed if the publish actually went out, so a socket that is
      mid-reconnect gets retried on the next beat instead of silently skipping */
-  listed=sess.pub(DIR+'/'+hostCode,{code:hostCode,n:info.n,name:info.name,mode:info.mode,t:Date.now()},true)!==false;
+  listed=sess.pub(DIR+'/'+hostCode,{code:hostCode,n:info.n,name:info.name,mode:info.mode,chaos:info.chaos?1:0,t:Date.now()},true)!==false;
 }
 /* Host side. get() returns {n,name,mode} while the party should be listed, or
    null while it should not (code-only, mid-match, full, solo). The beat keeps

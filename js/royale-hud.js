@@ -3,18 +3,23 @@ import {PAL} from './constants.js';
 import {$,clamp,now,setText,setStyle} from './utils.js';
 import {G,CAM,ME,players,me,aliveList,isOut} from './state.js';
 import {map,zoneAt,heightAt,HALF,CELL,VN} from './royale-map.js';
-import {GUNS,heldGun,swapFor,aimZoom} from './royale.js';
+import {GUNS,heldGun,swapFor,aimZoom,spreadOf} from './royale.js';
 import {isTouch} from './ui.js';
+import {camera} from './renderer.js';
 
 var hitT=0,hurtT=0,hurtFrom=null,mapFor=null,back=null,mapT=0,shown=false;
 export function flashHit(head){hitT=.18;$('hitMark').classList.toggle('head',!!head);}
 /* someone hit me: redden the edges and point at them */
 export function flashHurt(by,dmg){hurtT=clamp(.35+dmg/80,.4,1);hurtFrom=by?[by.x,by.z]:null;}
 
+function sizeCross(size,ring){
+  var c=$('crosshair'),i=c.firstElementChild;
+  setStyle(c,'width',size);setStyle(c,'height',size);setStyle(i,'width',ring);setStyle(i,'height',ring);
+}
 /* called every frame by updateHUD; returns what the shared parts of the HUD show */
 export function royaleHud(dt){
   var on=G.mode==='royale';
-  if(on!==shown){shown=on;$('ui').classList.toggle('royale',on);}
+  if(on!==shown){shown=on;$('ui').classList.toggle('royale',on);if(!on)sizeCross('','');}
   if(!on)return null;
   var p=me(),out=isOut(),w=out?players.get(G.camTarget):p,r=w&&w.r,z=zoneAt(G.zt),left=aliveList().length;
   $('roy').classList.toggle('on',!!r);
@@ -57,6 +62,9 @@ export function royaleHud(dt){
   $('scope').classList.toggle('on',scoped);
   $('crosshair').classList.toggle('scoped',scoped);
   $('ui').classList.toggle('scoping',scoped);
+  /* the crosshair (in the scope, its ring) is as wide as the shots can go */
+  var px=mine?Math.tan(spreadOf(p,aimZoom()>0)*Math.PI/180)/Math.tan(camera.fov*Math.PI/360)*innerHeight:0;
+  if(scoped)sizeCross('',Math.round(Math.max(6,px))+'px');else sizeCross(Math.round(px+18)+'px','');
   /* where the shot came from, or the way back into the zone */
   var to=hurtT>0&&hurtFrom?hurtFrom:bad&&!out?[z.x,z.z]:null,ar=$('royArrow');
   setStyle(ar,'opacity',to&&w?(hurtT>0&&hurtFrom?hurtT:1):0);

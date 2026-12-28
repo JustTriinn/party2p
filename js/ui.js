@@ -1,7 +1,7 @@
 /* party2p — ui module (split from the original single-file build) */
-import {PAL,PCOLS,MODES,GOAL_Z,BLAST} from './constants.js';
+import {PAL,PCOLS,MAXP,MODES,GOAL_Z,BLAST} from './constants.js';
 import {$,el,clamp,setText,setStyle} from './utils.js';
-import {CAM,S,G,players,me,aliveList,partList,ME,isOut,waitingPlayers,winners,IN} from './state.js';
+import {CAM,S,G,players,me,aliveList,partList,ME,isOut,waitingPlayers,winners,IN,isChaos} from './state.js';
 import {A} from './audio.js';
 import {canvas} from './renderer.js';
 import {buildArena} from './world.js';
@@ -100,7 +100,10 @@ export function refreshLobby(){
   $('startHint').textContent=waiting.length
     ?'Waiting for '+waiting.map(function(q){return q.name;}).join(', ')+' to ready up.'
     :'';
-  $('pcount').textContent='· '+players.size;
+  $('pcount').textContent='· '+players.size+'/'+MAXP;
+  $('chaosTag').hidden=!isChaos();
+  $('fpsNote').hidden=players.size<8;   /* every Chaos lobby, and a big one of real players */
+  Array.prototype.forEach.call($('lobbySeg').children,function(b){b.classList.toggle('on',(b.dataset.l==='chaos')===isChaos());});
   var r=$('roster');r.innerHTML='';
   Array.from(players.values()).sort(function(a,b){return (b.host-a.host)||(a.bot-b.bot)||a.name.localeCompare(b.name);}).forEach(function(p){
     var row=el('div','row'+(p.id===ME?' me':''));
@@ -118,7 +121,8 @@ export function refreshLobby(){
     }
     r.appendChild(row);
   });
-  $('botsVal').textContent=S.bots;$('roundsVal').textContent=S.rounds;
+  var bots=Array.from(players.values()).filter(function(q){return q.bot;}).length;
+  $('botsVal').textContent=bots;$('roundsVal').textContent=S.rounds;
   Array.prototype.forEach.call($('diffSeg').children,function(b){b.classList.toggle('on',b.dataset.d===S.diff);});
   Array.prototype.forEach.call($('tempoSeg').children,function(b){b.classList.toggle('on',+b.dataset.t===S.tempo);});
   var rot=$('rotation'),order=[];rot.innerHTML='';
@@ -136,7 +140,7 @@ export function refreshLobby(){
   Array.prototype.forEach.call($('swatches').children,function(b,i){b.classList.toggle('on',PCOLS[i]===S.col);});
   var names=[];for(var j=0;j<S.rounds;j++)names.push(MODES[S.order[j%S.order.length]].name);
   $('guestSummary').innerHTML='Difficulty <b style="color:var(--magenta)">'+S.diff+'</b> · Rounds <b style="color:var(--cyan)">'+S.rounds+
-    '</b> · Bots <b style="color:var(--violet)">'+S.bots+'</b> · Tempo <b style="color:var(--amber)">'+S.tempo+'×</b> · <b style="color:var(--amber)">'+rate+'</b><br>Rotation: '+names.join(' → ');
+    '</b> · Bots <b style="color:var(--violet)">'+bots+'</b> · Lobby <b style="color:var(--red)">'+(isChaos()?'chaos':'normal')+'</b> · Tempo <b style="color:var(--amber)">'+S.tempo+'×</b> · <b style="color:var(--amber)">'+rate+'</b><br>Rotation: '+names.join(' → ');
   updateNetChip();
   if(G.screen==='lobby')fitScreen();
 }
@@ -153,7 +157,8 @@ export function renderRandom(list,onJoin){
     var row=el('div','row');
     row.appendChild(el('span','nm',p.name+"'s party"));
     row.appendChild(el('span','tag bot',p.code));
-    row.appendChild(el('span','tag rdy',p.n+'/8'));
+    row.appendChild(el('span','tag rdy',p.n+'/'+MAXP));
+    if(p.chaos)row.appendChild(el('span','tag chaos','CHAOS LOBBY'));
     if(p.mode&&MODES[p.mode])row.appendChild(el('span','tag host',MODES[p.mode].name));
     var b=el('button','btn sm c','JOIN');
     b.onclick=function(){onJoin(p.code);};
@@ -168,6 +173,7 @@ export function buildResults(){
   $('resTitle').textContent='Round '+(G.ridx+1)+' results · '+MODES[G.mode].name;
   $('resSub').textContent=MODES[G.mode].tag;
   var box=$('resRows');box.innerHTML='';
+  box.classList.toggle('many',UI.resRows.length>10);
   UI.resRows.forEach(function(r,i){
     var p=players.get(r[0]),row=el('div','resrow'+(r[0]===ME?' me':''));
     row.style.animationDelay=(i*.06)+'s';
@@ -192,7 +198,7 @@ export function buildPodium(){
   if(champs.length)line.append((champs.length>1?' share the win with ':' wins the party with ')+rows[0][1]+' points.');
   if(winBonus(rows,ME)===COIN_TIE)line.append(champs.length>1?' Half the win bonus each.':' You tied with a bot, so half the win bonus.');
   if(matchCoins()){line.append(' You earned ',coinTag(matchCoins()));}
-  var g=$('podGrid');g.innerHTML='';
+  var g=$('podGrid');g.innerHTML='';g.classList.toggle('many',rows.length>10);
   rows.forEach(function(r,i){
     var p=players.get(r[0]),c=el('div','podcell');
     c.appendChild(el('b',null,'#'+(won.indexOf(r[0])>=0?1:i+1)));
@@ -310,9 +316,8 @@ export function updateHUD(){
     var mine=h.id===ME;
     setText($('hHolder'),(mine?'You have':h.name+' has')+' the potato · '+Math.max(0,Math.ceil(G.fuse))+'s');
     if(!out){
-      var prev=G.backT>0&&players.get(G.prevHolder);
       sub=!mine?(p&&Math.hypot(h.x-p.x,h.y-p.y,h.z-p.z)<BLAST?'IN THE BLAST RING — get away from ':'Keep away from ')+h.name:G.passCd>0?'You can pass in '+G.passCd.toFixed(1)+'s':
-        'Touch someone to pass it'+(prev&&prev.alive?' (not back to '+prev.name+' yet)':'');
+        'Touch someone to pass it';
     }
     setStyle($('hFuse').firstChild,'transform','scaleX('+clamp(G.fuse/Math.max(1,G.tt),0,1).toFixed(3)+')');
   }else setText($('hHolder'),'');
@@ -321,11 +326,17 @@ export function updateHUD(){
   setText($('hAlive'),alive+' · '+players.size+' players');
   setText($('hRole'),NET.role==='host'?(NET.code?'HOST · '+NET.code:'SOLO HOST'):'GUEST · '+NET.code);
   var ranked=partList().sort(function(a,b){return b.score-a.score||a.bot-b.bot;}),box=$('sbRows');
-  if(box.childElementCount!==ranked.length){
-    box.innerHTML='';
-    ranked.forEach(function(){var r=el('div','sbrow');r.appendChild(el('span','d'));r.appendChild(el('span','n'));r.appendChild(el('span','s'));box.appendChild(r);});
+  /* the corner list has room for the best ones, you, and whoever you watch; TAB shows all */
+  var room=isTouch()?8:15,list=ranked;
+  if(list.length>room){
+    var keep=list.filter(function(q){return q.id===ME||(out&&q.id===G.camTarget);}),n=room-keep.length;
+    list=list.filter(function(q){return keep.indexOf(q)>=0||n-->0;});
   }
-  ranked.forEach(function(q,i){
+  if(box.childElementCount!==list.length){
+    box.innerHTML='';
+    list.forEach(function(){var r=el('div','sbrow');r.appendChild(el('span','d'));r.appendChild(el('span','n'));r.appendChild(el('span','s'));box.appendChild(r);});
+  }
+  list.forEach(function(q,i){
     var r=box.children[i];if(!r)return;
     r.classList.toggle('dead',!q.alive);
     r.classList.toggle('watched',out&&q.id===G.camTarget);
@@ -334,7 +345,7 @@ export function updateHUD(){
     setText(r.children[2],q.score);
   });
   if($('scoreboard').classList.contains('on')){
-    var fs=$('fsRows');fs.innerHTML='';
+    var fs=$('fsRows');fs.innerHTML='';fs.classList.toggle('many',ranked.length>10);
     ranked.forEach(function(q,i){
       var row=el('div','resrow'+(q.id===ME?' me':'')),md=el('div','medal','#'+(i+1));
       md.style.background=q.col;row.appendChild(md);

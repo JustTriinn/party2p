@@ -2,7 +2,15 @@
 
 export const PAL={deep:'#0b0620',bg:'#140b2e',surface:'#1d1240',panel:'#261a52',line:'#3b2a78',ink:'#f4efff',dim:'#9a8fc4',
   magenta:'#ff2fa0',cyan:'#22e0ff',acid:'#a8ff3e',amber:'#ffb020',violet:'#7b4dff',red:'#ff3b4d',blue:'#3d7bff',orange:'#ff8a3d'};
-export const PCOLS=[PAL.magenta,PAL.cyan,PAL.acid,PAL.amber,PAL.violet,PAL.blue,PAL.orange,'#f4efff'];
+/* the most that can play at once, real players and bots together (Josh, 2026-12-28).
+   Real players go first: each one who joins takes a bot's place. See syncBots in match.js. */
+export const MAXP=15;
+/* A lobby with this many bots is a Chaos lobby (not the Chaos difficulty), and every bot after
+   them costs coins. Picking Chaos in the lobby asks for CHAOS_BOTS of them. */
+export const MANY_BOTS=7,CHAOS_BOTS=10;
+/* one for each player */
+export const PCOLS=[PAL.magenta,PAL.cyan,PAL.acid,PAL.amber,PAL.violet,PAL.blue,PAL.orange,'#f4efff',
+  '#e02b3c','#1c9a55','#ffa9d6','#8f5a38','#27408f','#8b93a7','#7d1f4c'];
 /* 3D arena palette — separate from the UI/player palette so only the map changes */
 export const MAP={
   deep:'#05161a',bg:'#0a262a',surface:'#123a3c',panel:'#1b4b4a',line:'#2c6b63',
@@ -10,12 +18,14 @@ export const MAP={
   slate:'#3a6b8a',ember:'#b8422e',basalt:'#4a3f4c',ash:'#a08a7a',
   haze:'#f3b193',cliff:'#5b4c55',cliffLit:'#a98a78',cliffWet:'#2b3b45',paving:'#b39a80',wall:'#3f7f8c'
 };
+/* time = seconds on the round clock. last = what the others still get once somebody has
+   finished, in the modes you have to finish */
 export const MODES={
   tile:{name:'TNT RUN',col:PAL.amber,time:75,tag:'Every tile you touch falls a moment later — keep moving'},
   freeze:{name:'RED LIGHT',col:PAL.red,time:100,tag:'Run on green — freeze on red'},
   tag:{name:'HOT POTATO',col:PAL.magenta,time:95,tag:'Pass the potato before it bursts — and stay out of its blast ring'},
-  lava:{name:'FLOOR IS LAVA',col:PAL.orange,time:85,tag:'A new parkour tower each round — reach the summit, first one up wins'},
-  race:{name:'MAD DASH',col:PAL.cyan,time:90,tag:'Race to the finish — fall in and you start over'},
+  lava:{name:'FLOOR IS LAVA',col:PAL.orange,time:85,last:15,tag:'A new parkour tower each round — reach the summit, first one up wins'},
+  race:{name:'MAD DASH',col:PAL.cyan,time:150,last:30,tag:'Race to the finish — fall in and you start over'},
   /* no clock: the zone closes completely after about two and a half minutes. time is only a backstop */
   royale:{name:'LAST MAN STANDING',col:PAL.acid,time:900,tag:'Find a gun, stay inside the zone — last one alive wins'}
 };
@@ -28,22 +38,40 @@ export const MKEYS=['tile','freeze','tag','lava','race','royale'];
 /* roy = LAST MAN STANDING bots, see royale-bots.js */
 /* dash = MAD DASH bots, see race-bots.js */
 export const DIFFS={
-  chill:{bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rise:.125,slip:.14,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
-  classic:{bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rise:.175,slip:.10,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
-  chaos:{bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rise:.24,slip:.06,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
+  chill:{bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rise:.125,slip:.13,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
+  classic:{bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rise:.175,slip:.085,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
+  chaos:{bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rise:.24,slip:.045,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
 };
-export const BOTNAMES=['Ziggy','Nova','Momo','Pixel','Biscuit','Turbo','Waffle','Kiwi','Boop','Sunny','Trix','Gizmo'];
+/* What happens when two players run into each other, see bump.js. They are solid in
+   every mode; hit 0 means nothing more than that.
+     hit  = m/s both are knocked apart with; they slide hit/fade metres
+     run  = added to hit for each m/s they met at
+     min  = m/s they must close at for a knock (running up behind someone is 0.3 to 2)
+     fade = how fast the knock dies out, per second
+     up   = m/s they are thrown up as well (a jump is 8.8) */
+export const BUMP={
+  tile:{hit:5,run:0,min:2,fade:6,up:0},
+  freeze:{hit:0,run:0,min:2,fade:6,up:0},
+  tag:{hit:0,run:0,min:2,fade:6,up:0},
+  lava:{hit:0,run:0,min:2,fade:6,up:0},
+  race:{hit:9,run:.5,min:.5,fade:4.5,up:3.6},
+  royale:{hit:0,run:0,min:2,fade:6,up:0}
+};
+export const BOTNAMES=['Ziggy','Nova','Momo','Pixel','Biscuit','Turbo','Waffle','Kiwi','Boop','Sunny','Trix','Gizmo',
+  'Pepper','Noodle','Bubbles','Taco','Rocket','Mango','Pickle','Zippy'];
 export const PTS={1:5,2:3,3:2};
 /* TNT Run floor: GRID x GRID tiles. It changes per round, so import it live and
    don't keep a copy. The host sends the size with the round. */
 export let GRID=12,NT=GRID*GRID;
 export function setGrid(n){GRID=n;NT=n*n;}
 /* big enough that the floor lasts about as long as the round clock (75s) */
-export function gridFor(players){return Math.min(30,Math.round(22.3+players*.85));}
+export function gridFor(players){return Math.min(35,Math.round(22.3+players*.85));}
 export const TILE=2,GOAL_Z=66,GRAV=24,JUMP=8.8,SPD=6.2,HOLDSPD=7.7;
 export const TILE_FALL=1.5;   /* seconds from the first step on a TNT Run tile until it falls */
+/* PASS_CD = seconds before the new holder can pass the potato on, PASS_CD_FEW the
+   same with three beans or fewer left */
 /* BLAST = metres around the holder that go out with them when the potato bursts */
-export const BLAST=3.2,PASS_CD=2.8,BACK_BLOCK=4.0,LAVA_LIMIT=20,LAVA_START=-1.5;
+export const BLAST=3.2,PASS_CD=2.8,PASS_CD_FEW=1.4,LAVA_LIMIT=20,LAVA_START=-1.5;
 export const QUICK=['GG!','LOL','RUN!!'];
 export const CAUSE_TEXT={fell:'Fell into the void',moved:'Moved on red light',boom:'Held the potato too long',blast:'Caught in the potato blast',lava:'Sank into the lava',
   zone:'Caught outside the zone',shot:'Shot',punch:'Knocked out'};

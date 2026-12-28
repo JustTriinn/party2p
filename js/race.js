@@ -8,17 +8,16 @@
    works out where they are from the clock alone; the host only sends the time.
    Fall in the water and you start again from the beginning.
    race-look.js draws all this, race-bots.js runs the bots. */
-import {GRAV,JUMP,PAL} from './constants.js';
+import {GRAV,JUMP,PAL,MODES} from './constants.js';
 import {clamp,mulberry32} from './utils.js';
 import {G,CAM,ME,players,setPos,partList} from './state.js';
+import {bumpMove,bumpReset,onBump} from './bump.js';
 import {burst} from './confetti.js';
 import {A} from './audio.js';
 
 export const HALF=5,LEG_X=[22,0,-22],LEG_Y=[0,2.7,5.4],SEC=20,REST=4,RUN=SEC-REST;
 export const START={x:22,z:-35.5},FINISH_Z=32.5,END=30,WATER=-9;
 const BODY=.32,FOOT=.28,TALL=1.6,PATH=[[22,-35],[22,35],[0,35],[0,-35],[-22,-35],[-22,FINISH_Z]];
-/* seconds the others still get once somebody has finished */
-export const LAST_CALL=15;
 
 /* The section builders. u runs across the track (-5 to 5), v along it (0 to RUN);
    the s object turns them into world coordinates and adds pieces:
@@ -285,7 +284,7 @@ function step(p,h,wx,wz,speed,t){
   p.tum=Math.max(0,(p.tum||0)-h);
   var k=clamp(h*(p.tum>0?1.6:12),0,1);
   p.vx+=(wx*speed-p.vx)*k;p.vz+=(wz*speed-p.vz)*k;
-  p.x+=p.vx*h;p.z+=p.vz*h;
+  p.x+=p.vx*h;p.z+=p.vz*h;bumpMove(p,h);
   for(i=0;i<course.solid.length;i++){o=course.solid[i];pushOut(p,o,o.x,o.z,o.h);}
   for(i=0;i<course.rides.length;i++){
     o=course.rides[i];
@@ -308,11 +307,22 @@ function step(p,h,wx,wz,speed,t){
     toStart(p);
   }
 }
+/* Bumped into somebody (BUMP.race). The one who ran into the other keeps most of their
+   footing, the one who was hit flies furthest; head-on, both go about as far. Bots
+   only nudge each other, or they would shove half the field into the sea. */
+onBump.race=function(p,nx,nz,speed,q){
+  var mine=clamp(-(p.vx*nx+p.vz*nz)/Math.max(speed,.1),0,1),k=1.2-.75*mine;
+  if(p.bot&&q.bot){k*=speed<1.5?0:.3;p.vy*=speed<1.5?0:.3;}
+  p.kx*=k;p.kz*=k;
+  if(!k)return;
+  burst(p.x-nx*.4,p.y+.9,p.z-nz*.4,8,PAL.amber,3,4);
+  if(p.id===ME){CAM.shake=Math.max(CAM.shake,.5);A.sfx('bonk');}
+};
 /* fell in: all the way back */
 function toStart(p){
   p.falls=(p.falls||0)+1;
   setPos(p,START.x+(Math.random()-.5)*7,.1,START.z);
-  p.vx=p.vz=p.vy=p.tum=0;p.ri=0;p.yaw=p.ryaw=0;p.bot&&(p.rb=null);
+  p.vx=p.vz=p.vy=p.tum=0;p.ri=0;bumpReset(p);p.yaw=p.ryaw=0;p.bot&&(p.rb=null);
   if(p.id===ME){CAM.yaw=0;CAM.pitch=0;A.sfx('splash');splashed=true;}
 }
 var splashed=false;
@@ -342,7 +352,7 @@ export function raceHost(finish){
     if(p.finished||p.y<LEG_Y[2]-1||p.x>LEG_X[2]+HALF+1||p.z<FINISH_Z)return;
     p.finished=true;p.place=++G.finishN;p.time=Math.max(0,G.raceT);
     finish(p);
-    if(G.finishN===1&&G.timer>LAST_CALL)G.timer=LAST_CALL;
+    if(G.finishN===1)G.timer=Math.min(G.timer,MODES.race.last);
   });
 }
 /* guests: keep the race clock level with the host's without visible jumps */

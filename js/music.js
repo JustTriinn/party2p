@@ -5,7 +5,7 @@ import {G,S,aliveList,mustFinish} from './state.js';
 import {clamp} from './utils.js';
 import {A} from './audio.js';
 import {potatoHeat} from './potato.js';
-import {LAST_CALL} from './race.js';
+import {MODES} from './constants.js';
 
 /* secs = length of the loop, exactly (beats*60/bpm); vol = loudness in the game */
 const TRACKS={
@@ -78,7 +78,7 @@ function start(key,list){
 function rate(){
   if(G.phase!=='play')return 1;
   if(G.mode==='tag')return G.holder?1+Math.round(potatoHeat()*8)/8*.14:1;
-  if(mustFinish())return G.finishN>0||G.timer<LAST_CALL?1.1:1;
+  if(mustFinish())return G.finishN>0||G.timer<MODES[G.mode].last?1.1:1;
   if(G.mode==='tile')return G.sudden?1.08:1;
   return 1;
 }

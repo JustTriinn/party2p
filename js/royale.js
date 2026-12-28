@@ -19,14 +19,17 @@ import {tracer,showItems,punchSwing} from './royale-look.js';
 import {flashHurt,flashHit} from './royale-hud.js';
 import {botHurt,botsHear} from './royale-bots.js';
 
-/* dmg per bullet (pel bullets a shot), rate = seconds between shots, near/far =
-   metres where damage starts and stops dropping, down to `fall` of it;
-   spr/aim = spread in degrees from the hip and aimed; zoom = field of view */
+/* dmg per bullet (pel bullets a shot), rate = seconds between shots.
+   Damage by distance, see power(): `close` times dmg within pb metres, back to plain
+   dmg at pe, then from near to far it drops to `fall` of it.
+   Spread in degrees, see spreadOf(): spr/aim = from the hip and aimed, standing still;
+   mv/mva = added to those at walking pace; heat = added per shot, wears off.
+   kick = how many degrees a shot throws the view up; zoom = field of view */
 export const GUNS={
-  pistol: {name:'PISTOL', dmg:19,head:1.6,rate:.24,mag:12,res:24,rel:1.2,spr:1.0,aim:.35,pel:1,near:22,far:50,fall:.5,zoom:58,kick:.7,auto:false},
-  shotgun:{name:'SHOTGUN',dmg:11,head:1.3,rate:.85,mag:5, res:10,rel:2.0,spr:4.2,aim:3.0,pel:8,near:8, far:24,fall:.2,zoom:60,kick:2.6,auto:false},
-  rifle:  {name:'RIFLE',  dmg:14,head:1.5,rate:.12,mag:30,res:60,rel:1.8,spr:1.7,aim:.6, pel:1,near:35,far:75,fall:.6,zoom:50,kick:.45,auto:true},
-  sniper: {name:'SNIPER', dmg:40,head:1.875,rate:1.25,mag:4,res:8, rel:2.4,spr:3.0,aim:.03,pel:1,near:200,far:201,fall:1,zoom:20,kick:3.2,auto:false}
+  pistol: {name:'PISTOL', dmg:19,head:1.6,rate:.24,mag:12,res:24,rel:1.2,spr:1.0,aim:.35,mv:1.5,mva:.9,heat:.35,pel:1,close:1.15,pb:4,pe:9,near:14,far:42,fall:.4,zoom:58,kick:1.5,auto:false},
+  shotgun:{name:'SHOTGUN',dmg:11,head:1.3,rate:.85,mag:5, res:10,rel:2.0,spr:4.2,aim:3.0,mv:1.4,mva:1.0,heat:0,  pel:8,close:1.1, pb:3,pe:7,near:7, far:20,fall:.15,zoom:60,kick:4.6,auto:false},
+  rifle:  {name:'RIFLE',  dmg:14,head:1.5,rate:.12,mag:30,res:60,rel:1.8,spr:1.7,aim:.5, mv:2.4,mva:1.4,heat:.22,pel:1,close:1.15,pb:5,pe:11,near:22,far:65,fall:.5,zoom:50,kick:.8,auto:true},
+  sniper: {name:'SNIPER', dmg:40,head:1.875,rate:1.25,mag:4,res:8, rel:2.4,spr:3.0,aim:.03,mv:4.0,mva:2.6,heat:0, pel:1,close:2.55,pb:4,pe:8,near:45,far:110,fall:.75,zoom:20,kick:6,auto:false}
 };
 export const GKEYS=Object.keys(GUNS),FIST={dmg:22,rate:.5,reach:2.3};
 export const KITS_MAX=3,HEAL=50,HEAL_T=2,REVEAL_T=3,RANGE=150;
@@ -35,7 +38,7 @@ export var items=[];                       /* loot on the ground: {i,t,x,y,z,m,s
 var nextItem=1,nextNet=0;
 
 export function newKit(){
-  return {hp:100,slots:[null,null],cur:0,kits:0,shotT:0,relT:0,healT:0,reveal:0,kills:0,g:null,shots:0,hurtT:9,zoneT:0};
+  return {hp:100,slots:[null,null],cur:0,kits:0,shotT:0,relT:0,healT:0,reveal:0,kills:0,g:null,shots:0,hurtT:9,zoneT:0,mv:0,heat:0};
 }
 export function heldGun(p){return p&&p.r?p.r.slots[p.r.cur]:null;}
 /* on every client, at the start of a round. n = players in it */
@@ -73,9 +76,9 @@ export function takeSnap(s){
 }
 
 /* ---- movement: hills, walls, crates ---- */
-export function royaleStep(p,dt,jump){
+/* stepPlayer has already moved it, from (ox,oz) */
+export function royaleStep(p,dt,jump,ox,oz){
   if(!map)return;
-  var ox=p.x-p.vx*dt,oz=p.z-p.vz*dt;       /* stepPlayer has already moved it */
   pushOut(p);
   if(heightAt(p.x,p.z)<WADE){              /* too deep: slide along the shore */
     if(heightAt(p.x,oz)>=WADE)p.z=oz;
@@ -120,6 +123,17 @@ function spreadDir(yaw,pitch,deg){
   var d=[sy*cp-cy*u-sy*sp*v,sp+cp*v,cy*cp+sy*u-cy*sp*v],l=Math.hypot(d[0],d[1],d[2]);
   return [d[0]/l,d[1]/l,d[2]/l];
 }
+/* damage at a distance, as a share of the gun's plain damage */
+export function power(g,dist){
+  if(dist<g.near)return lerp(g.close,1,clamp((dist-g.pb)/(g.pe-g.pb),0,1));
+  return lerp(1,g.fall,clamp((dist-g.near)/(g.far-g.near),0,1));
+}
+/* how far off, in degrees, p's next shot can go: worse on the move and in the air,
+   worse with every quick shot, steadier crouched */
+export function spreadOf(p,aimed){
+  var s=heldGun(p),g=s&&GUNS[s.g],r=p.r;if(!g)return 0;
+  return (aimed?g.aim+g.mva*r.mv+r.heat*.6:g.spr+g.mv*r.mv+r.heat)*(p.cr===1?.6:1);
+}
 /* Fire what p holds. yaw/pitch = aim; aimed = looking down the sights; for bots,
    miss = extra spread in degrees. False when it could not. */
 export function shoot(p,yaw,pitch,aimed,miss){
@@ -128,7 +142,7 @@ export function shoot(p,yaw,pitch,aimed,miss){
   if(g&&s.m<=0){startReload(p);return false;}
   r.shotT=g?g.rate:FIST.rate;r.healT=0;
   var ox=p.x,oy=eyeY(p),oz=p.z,hits={},ends=[],i;
-  var spr=g?(aimed?g.aim:g.spr*(1+.5*clamp(p.speed/SPD,0,1.2)+(p.grounded?0:1.2))*(p.cr===1?.6:1)):0;      /* steadier crouched */
+  var spr=spreadOf(p,aimed);
   for(i=0;i<(g?g.pel:1);i++){
     var d=spreadDir(yaw,pitch,spr+(miss||0)),max=g?RANGE:FIST.reach;
     var t=rayWorld(ox,oy,oz,d[0],d[1],d[2],max),who=null,head=false;
@@ -144,7 +158,7 @@ export function shoot(p,yaw,pitch,aimed,miss){
     ends.push([+(ox+d[0]*t).toFixed(2),+(oy+d[1]*t).toFixed(2),+(oz+d[2]*t).toFixed(2),who?1:0]);
     if(who){var k=hits[who.id]||(hits[who.id]=[0,0]);k[head&&g?1:0]++;}
   }
-  if(g){s.m--;r.shots++;}
+  if(g){s.m--;r.shots++;r.heat+=g.heat;}
   var shot={id:p.id,g:s?s.g:null,o:[+ox.toFixed(2),+oy.toFixed(2),+oz.toFixed(2)],e:ends};
   shotFx(shot);
   if(NET.role==='host')landShot(p,shot,hits);
@@ -164,8 +178,7 @@ function landShot(p,shot,hits){
     var body=clamp(h[0]|0,0,g?g.pel:1),head=clamp(h[1]|0,0,(g?g.pel:1)-body);
     var dist=Math.hypot(q.x-p.x,q.z-p.z),dmg=FIST.dmg;
     if(g){
-      var k=1-(1-g.fall)*clamp((dist-g.near)/(g.far-g.near),0,1);
-      dmg=(body+head*g.head)*g.dmg*k;
+      dmg=(body+head*g.head)*g.dmg*power(g,dist);
     }else if(dist>FIST.reach+2)return;
     /* bots go easier on each other, so that there is someone left to meet */
     if(p.bot)dmg*=DIFFS[S.diff].roy.dmg*(q.bot?.25:1);
@@ -315,6 +328,10 @@ function finishReload(r){
 function kitTime(p,dt){
   var r=p.r;
   r.shotT-=dt;r.hurtT+=dt;
+  /* unsteady at once when moving, steady again about a third of a second after stopping */
+  var mv=p.grounded?clamp((p.speed-.6)/SPD,0,1.2):1.9;
+  r.mv=lerp(r.mv,mv,clamp(dt*(mv>r.mv?18:9),0,1));if(r.mv<.01)r.mv=0;
+  r.heat*=Math.exp(-3*dt);
   if(r.relT>0){r.relT-=dt;if(r.relT<=0)finishReload(r);}
   if(r.healT>0){
     r.healT-=dt;
@@ -332,10 +349,29 @@ export function aimZoom(){
   var p=me();if(!aiming||G.mode!=='royale'||!p||!p.alive||p.spec||!p.r||p.r.relT>0||G.camTarget!==ME)return 0;
   var s=heldGun(p);return s?GUNS[s.g].zoom:0;
 }
+/* ---- recoil: a shot throws the view up over a few frames, and most of that comes back
+   down by itself. Pulling the mouse down against it counts towards that. ---- */
+var rec={up:0,side:0,owe:0,wait:0,last:null};
+function recoil(p,g,aim){
+  var k=g.kick*(aim?.7:1)*(p.cr===1?.75:1)*(1+.5*p.r.heat)*(isTouch()?.6:1);
+  rec.up+=k;rec.wait=Math.min(g.rate,.16)+.05;
+  /* the rifle wanders from side to side, the others jump either way */
+  rec.side+=k*(g.auto?.35*Math.sin(p.r.shots*.55)+rnd(-.2,.2):rnd(-.35,.35));
+  if(g.kick>4)CAM.shake=Math.max(CAM.shake,.3);
+}
+function recoilStep(dt){
+  if(rec.last!==null&&CAM.pitch<rec.last)rec.owe=Math.max(0,rec.owe+CAM.pitch-rec.last);
+  var k=clamp(dt*28,0,1),was=CAM.pitch;
+  CAM.pitch=clamp(was+rec.up*k,-85,85);CAM.yaw+=rec.side*k;
+  rec.owe+=(CAM.pitch-was)*.65;rec.up*=1-k;rec.side*=1-k;rec.wait-=dt;
+  if(rec.wait<=0&&rec.owe>0){var b=Math.min(rec.owe,(rec.owe*7+.5)*dt);CAM.pitch-=b;rec.owe-=b;}
+  rec.last=CAM.pitch;
+}
 var trigger=false;
 /* my own gun, on any client */
 export function royaleMe(dt){
-  var p=me();if(!p||!p.r||!p.alive||p.spec)return;
+  var p=me();if(!p||!p.r||!p.alive||p.spec){rec.up=rec.side=rec.owe=0;rec.last=null;return;}
+  recoilStep(dt);
   if(NET.role!=='host')kitTime(p,dt);
   p.r.g=heldGun(p)?heldGun(p).g:null;
   var down=(IN.fire||touch.fire)&&!typing()&&!G.paused&&G.phase==='play',s=heldGun(p);
@@ -345,7 +381,7 @@ export function royaleMe(dt){
     if(isTouch()){var h=thumbHelp(p,yaw,pitch);yaw=h[0];pitch=h[1];}
     if(shoot(p,yaw,pitch,aim)){
       trigger=true;
-      if(s){CAM.pitch=clamp(CAM.pitch+GUNS[s.g].kick*(aim?.6:1),-85,85);CAM.yaw+=rnd(-.3,.3)*GUNS[s.g].kick;}
+      if(s)recoil(p,GUNS[s.g],aim);
     }else if(s&&s.m<=0&&s.s<=0&&!trigger){A.sfx('empty');trigger=true;}
   }
   if(!down)trigger=false;

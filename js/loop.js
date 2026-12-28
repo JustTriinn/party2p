@@ -92,7 +92,7 @@ function tick(dt){
         });
         var st={};
         if(G.mode==='freeze')st.ph=G.ph;
-        if(G.mode==='tag'){st.h=G.holder;st.et=+G.fuse.toFixed(1);st.pc=+G.passCd.toFixed(2);st.bt=+G.backT.toFixed(2);st.ph2=G.prevHolder;}
+        if(G.mode==='tag'){st.h=G.holder;st.et=+G.fuse.toFixed(1);st.pc=+G.passCd.toFixed(2);}
         if(G.mode==='tile')st.sd=G.sudden;
         if(G.mode==='race')st.rt=+G.raceT.toFixed(3);
         if(G.mode==='royale')st.ry=royaleSnap();
@@ -113,7 +113,7 @@ function tick(dt){
         q.x=lerp(q.x,q.tx,k);q.y=lerp(q.y,q.ty,k);q.z=lerp(q.z,q.tz,k);
         q.yaw=angLerp(q.yaw,q.tyaw,k);
       });
-      if(G.mode==='tag'){G.passCd-=gdt;G.backT-=gdt;}
+      if(G.mode==='tag')G.passCd-=gdt;
     }
   }else if(G.phase==='results'){
     G.reT-=dt;

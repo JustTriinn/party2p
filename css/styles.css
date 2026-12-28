@@ -148,7 +148,7 @@ h3{font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)
 .howcard p{color:var(--ink);font-size:13px;line-height:1.6;opacity:.9}
 .kbd{font-family:var(--mono);font-size:11.5px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:2px 7px;color:var(--cyan);white-space:nowrap}
 .keys{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--dim);font-size:13px;line-height:2.1}
-.roster{display:flex;flex-direction:column;gap:6px;max-height:290px;overflow:auto;padding-right:6px}
+.roster{display:flex;flex-direction:column;gap:6px;max-height:clamp(290px,50vh,520px);overflow:auto;padding-right:6px}
 .row{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:6px;background:var(--surface);border:1px solid transparent}
 .row.me{border-color:var(--cyan);background:var(--me)}
 .row .dot{width:13px;height:13px;border-radius:3px;flex:0 0 auto}
@@ -157,6 +157,10 @@ h3{font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)
 .tag.host{background:rgba(255,176,32,.16);color:var(--amber);border:1px solid rgba(255,176,32,.4)}
 .tag.bot{background:rgba(123,77,255,.18);color:#c3b0ff;border:1px solid rgba(123,77,255,.45)}
 .tag.rdy{background:rgba(168,255,62,.14);color:var(--acid);border:1px solid rgba(168,255,62,.4)}
+.tag.chaos{background:rgba(255,59,77,.16);color:var(--red);border:1px solid rgba(255,59,77,.5)}
+.tag[hidden]{display:none}
+#chaosNote{margin:-7px 0 14px;font-size:12px;line-height:1.4}
+#fpsNote{margin:-4px 0 8px;font-size:12px;line-height:1.4}
 .tag.wait{background:rgba(154,143,196,.12);color:var(--dim);border:1px solid var(--line)}
 .field{margin-bottom:14px}
 .lbl{font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--dim);font-weight:700;margin-bottom:7px;display:block}
@@ -246,6 +250,11 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .scoping .hudtop{visibility:hidden}
 #crosshair.scoped{width:min(84vh,84vw);height:min(84vh,84vw);margin:calc(min(84vh,84vw)/-2) 0 0 calc(min(84vh,84vw)/-2)}
 #crosshair.scoped:before,#crosshair.scoped:after{background:rgba(0,0,0,.75)}
+#crosshair.scoped i{box-sizing:border-box;margin:0;transform:translate(-50%,-50%);background:none;border:2px solid var(--cyan)}
+/* four ticks that move apart as the aim gets worse; royale-hud.js sets the size */
+.royale #crosshair:not(.scoped){margin:0;transform:translate(-50%,-50%)}
+.royale #crosshair:not(.scoped):before{background:linear-gradient(var(--ink) 7px,transparent 7px calc(100% - 7px),var(--ink) calc(100% - 7px))}
+.royale #crosshair:not(.scoped):after{background:linear-gradient(90deg,var(--ink) 7px,transparent 7px calc(100% - 7px),var(--ink) calc(100% - 7px))}
 /* along the bottom, clear of the player you are watching */
 .out .hint{display:none}
 #deadBanner{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none;text-align:center;
@@ -665,4 +674,28 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .podgrid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin-top:6px}
   .podcell{padding:3px 6px;font-size:10.5px}
   .podcell b,.podcell .pts{font-size:10px}
+}
+/* more than ten players: results and standings close up so that everyone fits */
+#resRows.many,#fsRows.many{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
+.many .resrow{padding:4px 9px;margin:0;gap:8px;font-size:13px}
+.many .medal{width:24px;height:24px;font-size:11px}
+.many .resrow .tot{min-width:0;font-size:12px}
+.podgrid.many .podcell{padding:3px 6px;font-size:11.5px}
+@media(max-width:560px){
+  #resRows.many,#fsRows.many{grid-template-columns:minmax(0,1fr);gap:3px}
+  .many .resrow{padding:0 9px;font-size:12px}
+  .many .medal{height:18px;font-size:10px}
+  .podgrid.many{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+  .podgrid.many .podcell{padding:1px 5px;font-size:10px}
+}
+@media(pointer:coarse) and (max-height:500px) and (orientation:landscape){
+  #scr-results .card:has(.many){width:min(820px,100%)!important}
+  #resRows.many,#fsRows.many{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 6px}
+  .many .resrow{padding:1px 8px;font-size:12px}
+  .many .medal{height:19px}
+  .podgrid.many{grid-auto-flow:row;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+  .podgrid.many .podcell{padding:1px 4px;font-size:9.5px}
+}
+@media(max-width:560px),(pointer:coarse) and (max-height:500px) and (orientation:landscape){
+  #chaosNote{margin:-3px 0 7px;font-size:10.5px}
 }

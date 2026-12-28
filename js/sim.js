@@ -1,12 +1,13 @@
 /* party2p — sim module (split from the original single-file build) */
-import {PAL,DIFFS,GRID,NT,GOAL_Z,BLAST,PASS_CD,BACK_BLOCK,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,LAVA_START,TILE_FALL} from './constants.js';
+import {PAL,MODES,DIFFS,GRID,NT,GOAL_Z,BLAST,PASS_CD,PASS_CD_FEW,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,LAVA_START,TILE_FALL} from './constants.js';
 import {clamp,rnd,pick,$} from './utils.js';
 import {G,S,CAM,players,me,aliveList,setPos,keys,touch,sprinting,ME,inRound,canCrouch} from './state.js';
 import {tileIJ,tileXZ,tileStay,groundAt,obstacles,course} from './world.js';
 import {netEvent} from './net.js';
 import {TRACK_Z0,TRACK_Z1,SEC_N,sectionAt,checkpointZ} from './course.js';
-import {raceStep,raceHost,LAST_CALL} from './race.js';
+import {raceStep,raceHost} from './race.js';
 import {dashBot} from './race-bots.js';
+import {bumpMove,bumpReset} from './bump.js';
 import {burst} from './confetti.js';
 import {eliminate,checkEnd,endRound} from './match.js';
 import {A} from './audio.js';
@@ -17,7 +18,7 @@ export function issuePotato(id){
   /* share the clock between the potatoes still to come, so that a round ends
      with one bean left instead of running out of time */
   G.tt=clamp((G.timer-2)/Math.max(1,aliveList().length-1)-1,8,DIFFS[S.diff].tt);
-  G.holder=id;G.fuse=G.tt;G.prevHolder=null;G.backT=0;G.passCd=1.0;
+  G.holder=id;G.giver=null;G.fuse=G.tt;G.passCd=1.0;
   netEvent('tag',{id:id,fresh:true,tt:+G.tt.toFixed(1)});
 }
 /* The burst takes the holder and everyone within BLAST. The holder places last of
@@ -69,7 +70,7 @@ export function hostModes(dt){
       if(!p.finished&&p.z>=GOAL_Z){G.finishN++;p.finished=true;p.place=G.finishN;netEvent('finish',{id:p.id,place:p.place});}
     });
   }else if(G.mode==='tag'){
-    G.passCd-=dt;G.backT-=dt;
+    G.passCd-=dt;
     if(!G.holder){
       G.reholder-=dt;
       if(G.reholder<=0){var a=aliveList();if(a.length>1)issuePotato(pick(a).id);}
@@ -80,11 +81,10 @@ export function hostModes(dt){
           var all=aliveList();
           for(i=0;i<all.length;i++){var p=all[i];
             if(p.id===h.id)continue;
-            if(G.backT>0&&p.id===G.prevHolder)continue;
             if(Math.hypot(p.x-h.x,p.y-h.y,p.z-h.z)<1.35){
               var old=h.id;
-              G.holder=p.id;G.prevHolder=old;G.passCd=PASS_CD;G.backT=BACK_BLOCK;
-              netEvent('tag',{id:p.id,from:old,fresh:false});
+              G.holder=p.id;G.giver=old;G.passCd=all.length>3?PASS_CD:PASS_CD_FEW;
+              netEvent('tag',{id:p.id,from:old,fresh:false,cd:G.passCd});
               h=p; /* passed on the very last tick: it goes off with the new holder */
               break;
             }}
@@ -104,7 +104,7 @@ export function hostModes(dt){
       p.finished=true;p.place=++G.finishN;
       p.time=(G.lavaH-LAVA_START)/G.lavaRise; /* the lava is the clock: G.timer gets cut short */
       netEvent('finish',{id:p.id,place:p.place,time:+p.time.toFixed(1)});
-      if(G.finishN===1)G.timer=Math.min(G.timer,LAST_CALL);
+      if(G.finishN===1)G.timer=Math.min(G.timer,MODES.lava.last);
     });
     aliveList().forEach(function(p){
       if(p.finished)return;
@@ -497,8 +497,10 @@ function lavaBotWish(p,d){
   if(cur<0)return [0,0,false];
   var o=obstacles[cur];
   if(cur!==p.ak2){
-    /* just landed: catch a breath, unless the lava is close */
-    p.ak2=cur;p.ak=-1;p.aiFail=0;p.ax=p.x;p.az=p.z;
+    /* just landed: catch a breath, unless the lava is close. Step in from the edge
+       to make room for the next one */
+    var room=lavaNear(o,p.x,p.z,1);
+    p.ak2=cur;p.ak=-1;p.aiFail=0;p.ax=room[0];p.az=room[1];
     p.aiT=o.h-G.lavaH<1.5?0:rnd(.3,1)*d.rest;
   }
   if(p.ak<0){
@@ -558,10 +560,12 @@ function potatoBlocked(x,z,y){
   return obstacles.some(function(o){return y<o.h-.25&&Math.abs(x-o.x)<o.w/2+.4&&Math.abs(z-o.z)<o.d/2+.4;});
 }
 function potatoBotWish(p,d){
-  var h=G.holder?players.get(G.holder):null,mine=h===p,prey=null,bd=1e9;
+  var h=G.holder?players.get(G.holder):null,mine=h===p,prey=null,bd=1e9,bw=1e9;
+  /* until the potato can be passed on, leave the giver for last: two bots glued
+     together would both go out in the blast. After that anyone is fair game. */
   if(mine)aliveList().forEach(function(q){
-    if(q===p||(G.backT>0&&q.id===G.prevHolder))return;
-    var dd=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z);if(dd<bd){bd=dd;prey=q;}
+    if(q===p)return;
+    var dd=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z),w=dd+(q.id===G.giver&&G.passCd>0?99:0);if(w<bw){bw=w;bd=dd;prey=q;}
   });
   /* arm's length: go straight in, and hop at anyone standing on a block */
   if(prey&&bd<2.6&&prey.y>p.y+.5)return [(prey.x-p.x)/bd,(prey.z-p.z)/bd,p.grounded];
@@ -617,9 +621,10 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
   if(G.mode==='race'){raceStep(p,dt,wx,wz,jump,speed);return;}
   var k=clamp(dt*12,0,1),i,o,px,pz;
   p.vx+=(wx*speed-p.vx)*k;p.vz+=(wz*speed-p.vz)*k;
-  p.x+=p.vx*dt;p.z+=p.vz*dt;
+  var ox=p.x,oz=p.z;
+  p.x+=p.vx*dt;p.z+=p.vz*dt;bumpMove(p,dt);
   if(G.mode==='royale'){
-    royaleStep(p,dt,jump);p.speed=Math.hypot(p.vx,p.vz);return;
+    royaleStep(p,dt,jump,ox,oz);p.speed=Math.hypot(p.vx,p.vz);return;
   }
   if(G.mode==='tag'){
     for(i=0;i<obstacles.length;i++){
@@ -677,7 +682,7 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
     else if(p.y<-9){ /* in the water: back to the last checkpoint */
       burst(p.x,-9,p.z,22,PAL.cyan,4,7);
       if(p.id===ME)A.sfx('splash');
-      setPos(p,clamp(p.x,-4,4),.1,p.cpZ);p.vx=p.vz=p.vy=0;p.rsec=-2;
+      setPos(p,clamp(p.x,-4,4),.1,p.cpZ);p.vx=p.vz=p.vy=0;p.rsec=-2;bumpReset(p);
     }
   }
   if(jump&&p.grounded){p.vy=JUMP;p.grounded=false;if(p.id===ME)A.sfx('jump');}

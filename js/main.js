@@ -7,6 +7,7 @@ import {PAL} from './constants.js';
 import {NET} from './net.js';
 import {groundAt,obstacles,lavaPlatforms} from './world.js';
 import {stepPlayer} from './sim.js';
+import './tile-bump.js';
 import {map} from './royale-map.js';
 import {startMatch} from './match.js';
 import {$} from './utils.js';

@@ -1,11 +1,11 @@
 /* party2p — wiring module (split from the original single-file build) */
-import {PAL,PCOLS,MKEYS} from './constants.js';
+import {PAL,PCOLS,MKEYS,CHAOS_BOTS,MANY_BOTS} from './constants.js';
 import {$,clamp,el} from './utils.js';
-import {S,G,me,inRound} from './state.js';
+import {S,G,me,inRound,isChaos} from './state.js';
 import {A} from './audio.js';
 import {NET,netSend,netShutdown,netEvent,broadcastRoster,broadcastSettings,hostParty,joinParty,joinStatus} from './net.js';
 import {cycleSpectate} from './spectate.js';
-import {syncBots,startMatch} from './match.js';
+import {syncBots,botRoom,startMatch} from './match.js';
 import {lobbyAvatars,refreshName} from './avatars.js';
 import {UI,showScreen,fitScreen,isTouch,refreshLobby,refreshSound,refreshSettings,refreshGraphics,toast,leaveToMenu,goMenu,renderRandom} from './ui.js';
 import {watchParties,pickRandom,refreshListing} from './lobby.js';
@@ -24,7 +24,7 @@ export function applyName(){
 export function setColor(i){
   S.col=PCOLS[i];var p=me();if(!p)return;
   p.col=PCOLS[i];refreshName(p);
-  if(NET.role==='host'){broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
+  if(NET.role==='host'){if(G.phase==='lobby')syncBots();broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
   else if(NET.role==='guest')netSend(NET.hostConn,{t:'ev',k:'setcolor',c:PCOLS[i]});
   refreshLobby();
 }
@@ -89,8 +89,20 @@ export function bindUI(){
       navigator.clipboard.writeText(NET.code).then(function(){toast('Code copied: '+NET.code,PAL.acid);},function(){toast('Select the code and copy it manually',PAL.amber);});
     }else toast('Select the code and copy it manually',PAL.amber);
   });
-  click('botsMinus',function(){S.bots=clamp(S.bots-1,0,7);syncBots();broadcastRoster();lobbyAvatars();broadcastSettings();});
-  click('botsPlus',function(){S.bots=clamp(S.bots+1,0,7);syncBots();broadcastRoster();lobbyAvatars();broadcastSettings();});
+  /* counted from the number there is now, so that a press always shows */
+  function moreBots(by){
+    S.bots=clamp(Math.min(S.bots,botRoom())+by,0,botRoom());
+    syncBots();broadcastRoster();lobbyAvatars();broadcastSettings();
+  }
+  click('botsMinus',function(){moreBots(-1);});
+  click('botsPlus',function(){moreBots(1);});
+  /* what makes a Chaos lobby is its number of bots, so the switch only sets that */
+  var before=5;
+  Array.prototype.forEach.call($('lobbySeg').children,function(b){b.onclick=function(){
+    var on=b.dataset.l==='chaos';A.sfx('click');if(on===isChaos())return;
+    if(on)before=S.bots;
+    S.bots=on?CHAOS_BOTS:Math.min(before,MANY_BOTS-1);moreBots(0);refreshListing();
+  };});
   click('roundsMinus',function(){S.rounds=clamp(S.rounds-1,1,6);broadcastSettings();});
   click('roundsPlus',function(){S.rounds=clamp(S.rounds+1,1,6);broadcastSettings();});
   click('btnShuffle',function(){S.order=MKEYS.slice().sort(function(){return Math.random()-.5;});broadcastSettings();});
@@ -100,7 +112,7 @@ export function bindUI(){
   $('myName').addEventListener('change',applyName);
   $('myName').addEventListener('blur',applyName);
   click('btnAgain',function(){startMatch(true);});
-  click('btnToLobby',function(){if(NET.role==='host')netEvent('lobby');});
+  click('btnToLobby',function(){if(NET.role==='host'){syncBots();netEvent('lobby');broadcastRoster();}});
   click('btnPodLeave',leaveToMenu);
   click('btnResume',resume);
   click('btnRestart',function(){if(NET.role==='host'){G.paused=false;startMatch(true);}});
