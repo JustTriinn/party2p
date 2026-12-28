@@ -316,8 +316,9 @@ export function updateHUD(){
     var mine=h.id===ME;
     setText($('hHolder'),(mine?'You have':h.name+' has')+' the potato · '+Math.max(0,Math.ceil(G.fuse))+'s');
     if(!out){
+      var prev=G.backT>0&&players.get(G.prevHolder);
       sub=!mine?(p&&Math.hypot(h.x-p.x,h.y-p.y,h.z-p.z)<BLAST?'IN THE BLAST RING — get away from ':'Keep away from ')+h.name:G.passCd>0?'You can pass in '+G.passCd.toFixed(1)+'s':
-        'Touch someone to pass it';
+        'Touch someone to pass it'+(prev&&prev.alive?' (not back to '+prev.name+' yet)':'');
     }
     setStyle($('hFuse').firstChild,'transform','scaleX('+clamp(G.fuse/Math.max(1,G.tt),0,1).toFixed(3)+')');
   }else setText($('hHolder'),'');

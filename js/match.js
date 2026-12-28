@@ -1,7 +1,7 @@
 /* party2p — match module (split from the original single-file build) */
 import {PAL,MODES,MKEYS,DIFFS,PTS,BOTNAMES,PCOLS,MAXP,NT,GRID,setGrid,gridFor,LAVA_START} from './constants.js';
 import {rnd,clamp} from './utils.js';
-import {S,G,CAM,players,me,aliveList,partList,mkPlayer,setPos,realPlayers,waitingPlayers,winners,mustFinish} from './state.js';
+import {S,G,CAM,players,me,aliveList,partList,mkPlayer,setPos,realPlayers,isChaos,waitingPlayers,winners,mustFinish} from './state.js';
 import {buildArena,tileXZ} from './world.js';
 import {SPAWN_Z} from './course.js';
 import {buildAvatar,destroyAvatar,destroyAllAvatars} from './avatars.js';
@@ -84,7 +84,7 @@ export function beginRound(){
   if(mode==='tile')setGrid(gridFor(pl.length));   /* before the spawns, which depend on it */
   /* this island decides where people start, so its seed is needed first */
   if(mode==='royale'){
-    G.lavaSeed=islandSeed(((Math.random()*4294967295)>>>0)||1,pl.length);
+    G.lavaSeed=islandSeed(((Math.random()*4294967295)>>>0)||1,pl.length,isChaos());
     pl.sort(function(){return Math.random()-.5;});
   }
   /* nobody always starts in the corner, or in the second row */

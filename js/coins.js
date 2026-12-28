@@ -11,21 +11,30 @@ export const COIN_PLACE={1:25,2:15,3:10},COIN_REST=5,COIN_WIN=50,COIN_TIE=25;
    off half, Chaos and Frantic together add half (both Josh's). One mode over and over pays .5
    of it. Each other real player adds .15. The first seven bots add .08
    each and every bot after them takes off BOT_CUT (Josh, 2026-12-28: lower after 7 bots, and
-   steeply): 1.6 with seven friends, .63 with one bot, 1.11 with seven, .41 with fourteen. */
-var DIFF_PAY={chill:-.25,classic:0,chaos:.25},CALM_PAY=-.25,FRANTIC_PAY=.25,BOT_CUT=.1,LEAST=.1;
-/* order: the modes of the match. ids: everyone who plays, you included. */
-export function coinRate(order,ids){
-  if(ids.length<2)return 0;
+   steeply): 1.6 with seven friends.
+   With bots and no other real player a match has a lower base, SOLO.base of those amounts, and
+   the bots add a bonus to that: SOLO.up each for the first seven, then SOLO.down less for each
+   one after. It must stay a bonus with fourteen, because a minus looked like losing coins (Josh). */
+var DIFF_PAY={chill:-.25,classic:0,chaos:.25},CALM_PAY=-.25,FRANTIC_PAY=.25,BOT_CUT=.1,LEAST=.1,
+  SOLO={base:.4,up:.18,down:.175};
+/* order: the modes of the match. ids: everyone who plays, you included.
+   all: times the amounts above. bonus: the same counted from the base for this kind of match */
+function rates(order,ids){
+  if(ids.length<2)return {all:0,bonus:0,solo:true};
   var modes=new Set(order).size||1;
   var bots=ids.filter(function(id){var p=players.get(id);return p&&p.bot;}).length;
   var real=ids.length-bots-1;
-  var extra=.08*Math.min(bots,MANY_BOTS)-BOT_CUT*Math.max(0,bots-MANY_BOTS);
-  return (1+(DIFF_PAY[S.diff]||0)+(S.tempo>1?FRANTIC_PAY:S.tempo<1?CALM_PAY:0))*(.5+.1*(modes-1))*Math.max(LEAST,.55+.15*real+extra);
+  var few=Math.min(bots,MANY_BOTS),more=bots-few;
+  var match=(1+(DIFF_PAY[S.diff]||0)+(S.tempo>1?FRANTIC_PAY:S.tempo<1?CALM_PAY:0))*(.5+.1*(modes-1));
+  if(!real){match*=1+SOLO.up*few-SOLO.down*more;return {all:match*SOLO.base,bonus:match,solo:true};}
+  match*=Math.max(LEAST,.55+.15*real+.08*few-BOT_CUT*more);
+  return {all:match,bonus:match,solo:false};
 }
+export function coinRate(order,ids){return rates(order,ids).all;}
 /* the same as words for the lobby */
 export function rateText(order,ids){
-  var n=Math.round(coinRate(order,ids)*100)-100;
-  return n===-100?'No rewards alone':n?(n>0?'+':'−')+Math.abs(n)+'% rewards':'No extra rewards';
+  var r=rates(order,ids),n=Math.round(r.bonus*100)-100,what=r.solo?'bot rewards':'rewards';
+  return n===-100?'No rewards alone':n?(n>0?'+':'−')+Math.abs(n)+'% '+what:'No extra rewards';
 }
 function pay(n,rows){
   var ids=rows.map(function(q){return q[0];});

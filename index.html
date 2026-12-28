@@ -127,7 +127,7 @@
           <div id="codeWrap" class="codebox" style="display:none"><span class="code" id="roomCode">-----</span><button class="btn sm c" id="btnCopy">COPY</button></div>
           <p class="notice" id="lobbyHint" style="margin:0 0 14px"></p>
           <div id="privacyWrap" style="display:none;margin:0 0 14px"><button class="btn sm v wide" id="btnPrivacy">PUBLIC</button></div>
-          <h3>Players <span id="pcount" style="color:var(--cyan)"></span> <span class="tag chaos" id="chaosTag" title="7 bots or more. Every bot after the seventh lowers the coin rewards." hidden>CHAOS LOBBY</span></h3>
+          <h3>Players <span id="pcount" style="color:var(--cyan)"></span> <span class="tag chaos" id="chaosTag" title="7 bots or more. After the seventh, each bot shrinks the coin bonus." hidden>CHAOS LOBBY</span></h3>
           <p class="notice" id="fpsNote" hidden>Lots of players and bots: FPS may drop depending on your hardware.</p>
           <div class="roster" id="roster"></div>
           <div class="btnrow"><button class="btn a" id="btnStart">START PARTY</button><button class="btn ghost" id="btnLeave">LEAVE</button></div>
@@ -142,13 +142,13 @@
           <div class="field"><span class="lbl">Colour</span><div class="swatches" id="swatches"></div></div>
           <div id="hostSettings">
             <h3 style="margin-top:18px">Match settings</h3>
-            <div class="field"><span class="lbl">Lobby</span><div class="seg" id="lobbySeg"><button data-l="normal">NORMAL</button><button data-l="chaos" title="A lobby with 7 bots or more. Every bot after the seventh lowers the coin rewards.">CHAOS · 7+ BOTS</button></div></div>
-            <p class="notice" id="chaosNote">Chaos = 7 or more bots. Each bot after the 7th lowers coin rewards. Many players and bots may lower FPS, depending on your hardware.</p>
+            <div class="field"><span class="lbl">Lobby</span><div class="seg" id="lobbySeg"><button data-l="normal">NORMAL</button><button data-l="chaos" title="A lobby with 7 bots or more. After the seventh, each bot shrinks the coin bonus.">CHAOS · 7+ BOTS</button></div></div>
+            <p class="notice" id="chaosNote">Chaos = 7 or more bots. After the 7th, each bot shrinks the coin bonus. Many players and bots may lower FPS, depending on your hardware.</p>
             <div class="field"><span class="lbl">Bots</span><div class="stepper"><button id="botsMinus">−</button><div class="val" id="botsVal">5</div><button id="botsPlus">+</button></div></div>
             <div class="field"><span class="lbl">Rounds</span><div class="stepper"><button id="roundsMinus">−</button><div class="val" id="roundsVal">4</div><button id="roundsPlus">+</button></div></div>
             <div class="field"><span class="lbl">Difficulty</span><div class="seg" id="diffSeg"><button data-d="chill">CHILL</button><button data-d="classic">CLASSIC</button><button data-d="chaos">CHAOS</button></div></div>
             <div class="field"><span class="lbl">Tempo</span><div class="seg" id="tempoSeg"><button data-t="0.85">CALM</button><button data-t="1">NORMAL</button><button data-t="1.18">FRANTIC</button></div></div>
-            <div class="field"><span class="lbl">Rotation<span class="coins" id="coinRateTag" title="Compared with Classic, normal tempo, all six modes and four real players. Real players, more different modes, a harder difficulty and a faster tempo pay more. Bots pay less than real players, and every bot after the seventh lowers the rewards."><i class="coin"></i><span id="coinRate"></span></span></span><div class="rotline" id="rotation"></div><button class="btn sm v" id="btnShuffle" style="margin-top:9px">SHUFFLE MODES</button></div>
+            <div class="field"><span class="lbl">Rotation<span class="coins" id="coinRateTag" title="Compared with Classic, normal tempo, all six modes and four real players. Real players, more different modes, a harder difficulty and a faster tempo pay more. Bots pay less than real players, and after the seventh each bot shrinks the bonus. Matches with only bots have their own, lower base."><i class="coin"></i><span id="coinRate"></span></span></span><div class="rotline" id="rotation"></div><button class="btn sm v" id="btnShuffle" style="margin-top:9px">SHUFFLE MODES</button></div>
           </div>
           <div id="guestSettings" style="display:none">
             <h3 style="margin-top:18px">Match settings</h3>

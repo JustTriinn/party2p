@@ -5,12 +5,15 @@
    seed. Use only the seeded rng, never Math.random. */
 import {clamp,mulberry32} from './utils.js';
 
-/* An island has this many starting places, each with a pistol, and more loot with more of
-   them. Everyone builds the island from its seed alone, so the seed says which size it is. */
-const STARTS=[8,15];
-export function islandSeed(seed,n){
-  var k=STARTS.findIndex(function(s){return s>=n;});if(k<0)k=STARTS.length-1;
-  return Math.floor(seed/8)*STARTS.length+k||STARTS.length+k;
+/* The kinds of island. starts = starting places, pistols = one lies close to each of those,
+   extra = loot lying outside, guns = more guns further in, on top of a second one in every
+   house. The last two are for a Chaos lobby or a crowd: more weapons in all but none waiting
+   at the start, so it is a scramble and some die without one (Josh, 2026-12-28).
+   Everyone builds the island from its seed alone, so the seed says which kind it is. */
+const KINDS=[{starts:8,pistols:true,extra:24,guns:0},{starts:8,pistols:false,extra:24,guns:1},{starts:15,pistols:false,extra:34,guns:14}];
+export function islandSeed(seed,n,chaos){
+  var k=n>8?2:chaos?1:0;
+  return Math.floor(seed/8)*KINDS.length+k||KINDS.length+k;
 }
 
 export const SEA=-1.2;                          /* water level in this mode */
@@ -78,8 +81,8 @@ function makeMap(seed){
   }
   M.houses.forEach(function(h){buildHouse(M,h);});
   function onLand(x,z){return heightOf(M,x,z)>-.2;}
-  var starts=STARTS[seed%STARTS.length];
-  /* a starting place for everyone round the island, each with a pistol a short run inland */
+  var kind=KINDS[seed%KINDS.length],starts=kind.starts;
+  /* a starting place for everyone round the island */
   var a0=rng()*Math.PI*2;
   for(k=0;k<starts;k++){
     for(var t=0;t<40;t++){
@@ -112,7 +115,7 @@ function makeMap(seed){
   }
   /* ---- loot ---- */
   function loot(t,x,z){M.loot.push({t:t,x:x,z:z,y:heightOf(M,x,z)});}
-  M.spawns.forEach(function(s){
+  if(kind.pistols)M.spawns.forEach(function(s){ /* a short run inland */
     var a=Math.atan2(-s[0],-s[1])+between(-.7,.7),l=between(6,11),x=s[0]+Math.sin(a)*l,z=s[1]+Math.cos(a)*l;
     for(var t=0;t<30&&insideSolid(M,x,z,.6);t++){x+=between(-1.2,1.2);z+=between(-1.2,1.2);}
     loot('pistol',x,z);
@@ -125,9 +128,20 @@ function makeMap(seed){
     loot(n%3===2?'ammo':'med',h.x-u,h.z-v);
   });
   var EXTRA=['med','ammo','shotgun','med','ammo','rifle','med','pistol','ammo','med'];
-  for(i=0;i<24+10*(seed%STARTS.length);i++){
+  for(i=0;i<kind.extra;i++){
     var o=spot(4,66,.9,onLand);if(!o)continue;
     loot(EXTRA[i%EXTRA.length],o.x,o.z);taken.push({x:o.x,z:o.z,r:1.5});
+  }
+  if(kind.guns){
+    M.houses.forEach(function(h,n){
+      var u=h.turned?1.6:h.w/2-1.5,v=h.turned?h.d/2-1.5:1.6;
+      loot(GOOD[n+1]||'sniper',h.x+u,h.z+v);
+    });
+    var MORE=['rifle','shotgun','sniper','shotgun','rifle','pistol'];
+    for(i=0;i<kind.guns;i++){
+      var e=spot(4,36,.9,onLand);if(!e)continue;
+      loot(MORE[i%MORE.length],e.x,e.z);taken.push({x:e.x,z:e.z,r:1.5});
+    }
   }
   /* where the zone ends: open ground, not too far out */
   M.final=spot(0,34,2.5,onLand)||{x:0,z:0};
