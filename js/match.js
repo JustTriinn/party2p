@@ -6,6 +6,7 @@ import {buildArena,tileXZ} from './world.js';
 import {SPAWN_Z} from './course.js';
 import {buildAvatar,destroyAvatar,destroyAllAvatars} from './avatars.js';
 import {NET,netEvent,rosterRows} from './net.js';
+import {lavaNav} from './sim.js';
 import {showScreen,announce,toast} from './ui.js';
 
 export function resetRound(mode){
@@ -46,10 +47,13 @@ export function applyRound(d){
     /* freeze: face +z (yaw 0) — the statue and goal are down the track,
        not behind the start line */
     p.yaw=p.ryaw=d.mode==='freeze'?0:Math.atan2(-p.x,-p.z)*180/Math.PI;
-    p.aiT=0;p.aiFail=0;p.ak=-1;p.ak2=-1;p.tbFrom=-1;p.cpZ=SPAWN_Z;p.rsec=-2;buildAvatar(p);
+    p.aiT=0;p.aiFail=0;p.ak=-1;p.ak2=-1;p.cpZ=SPAWN_Z;p.rsec=-2;buildAvatar(p);
   });
+  G.starters=partList().length;
   CAM.yaw=0;CAM.pitch=0;CAM.syaw=CAM.yaw;CAM.spitch=0;
   var m=me();if(m){CAM.fx=CAM.sfx=m.x;CAM.fy=CAM.sfy=m.y+1.62;CAM.fz=CAM.sfz=m.z;}
+  /* plan the bots' routes now, not in the first frame of play: it takes a few ms */
+  if(d.mode==='lava'&&NET.role==='host')lavaNav();
   G.phase='countdown';G.cd=3.4;G.paused=false;showScreen('hud');
   announce('ROUND '+(d.idx+1)+'/'+d.order.length+' · '+MODES[d.mode].name,MODES[d.mode].col);
 }
@@ -91,7 +95,8 @@ export function checkEnd(){
   if(G.ending>0||G.phase!=='play')return;
   var a=aliveList();
   if(G.mode==='freeze'){if(a.every(function(p){return p.finished;})||G.timer<=0)G.ending=1.1;}
-  else if(a.length<=1||G.timer<=0)G.ending=1.1;
+  /* last bean standing, unless there was only ever one: solo with 0 bots */
+  else if(a.length<=(G.starters>1?1:0)||G.timer<=0)G.ending=1.1;
 }
 export function endRound(){
   var pl=partList(),ranked;
@@ -100,7 +105,7 @@ export function endRound(){
       .concat(pl.filter(function(p){return !p.finished&&p.alive;}).sort(function(a,b){return b.z-a.z;}))
       .concat(pl.filter(function(p){return !p.alive;}).sort(function(a,b){return a.place-b.place;}));
   }else{
-    ranked=aliveList().sort(function(a,b){return b.y-a.y;})
+    ranked=aliveList().sort(function(a,b){return b.finished-a.finished||b.y-a.y;})
       .concat(pl.filter(function(p){return !p.alive;}).sort(function(a,b){return a.place-b.place;}));
   }
   var rows=ranked.map(function(p,i){

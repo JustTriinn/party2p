@@ -1,7 +1,7 @@
 /* party2p — wiring module (split from the original single-file build) */
 import {PAL,PCOLS,MKEYS} from './constants.js';
 import {$,clamp,el} from './utils.js';
-import {S,G,me} from './state.js';
+import {S,G,me,inRound} from './state.js';
 import {A} from './audio.js';
 import {NET,netSend,netShutdown,netEvent,broadcastRoster,broadcastSettings,hostParty,joinParty,joinStatus} from './net.js';
 import {cycleSpectate} from './spectate.js';
@@ -133,7 +133,7 @@ export function bindUI(){
   addEventListener('resize',onResize);
   addEventListener('orientationchange',function(){setTimeout(onResize,250);});
   document.addEventListener('visibilitychange',function(){
-    if(document.hidden&&G.screen==='hud'&&['countdown','play'].indexOf(G.phase)>=0&&NET.role==='host'&&NET.conns.size===0){G.paused=true;showScreen('pause');}
+    if(document.hidden&&G.screen==='hud'&&inRound()&&NET.role==='host'&&NET.conns.size===0){G.paused=true;showScreen('pause');}
   });
 }
 export function onResize(){

@@ -1,8 +1,7 @@
 /* party2p — sim module (split from the original single-file build) */
-import {DIFFS,GRID,NT,GOAL_Z,PASS_CD,BACK_BLOCK,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,TILE_FALL} from './constants.js';
-import {PAL} from './constants.js';
+import {PAL,DIFFS,GRID,NT,GOAL_Z,PASS_CD,BACK_BLOCK,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,TILE_FALL} from './constants.js';
 import {clamp,rnd,pick,$} from './utils.js';
-import {G,S,CAM,players,me,aliveList,setPos,keys,touch,ME} from './state.js';
+import {G,S,CAM,players,me,aliveList,setPos,keys,touch,ME,inRound} from './state.js';
 import {tileIJ,tileXZ,tileStay,groundAt,obstacles,course} from './world.js';
 import {netEvent} from './net.js';
 import {TRACK_Z0,TRACK_Z1,SEC_N,sectionAt,checkpointZ} from './course.js';
@@ -80,7 +79,15 @@ export function hostModes(dt){
     aliveList().forEach(function(p){if(p.y<-11)eliminate(p,'fell');});
   }else if(G.mode==='lava'){
     G.lavaH+=G.lavaRise*dt;G.lavaTarget=G.lavaH;
+    /* first to stand on the summit wins, and the round ends */
+    if(!G.finishN&&!(G.ending>0)){
+      var su=obstacles.find(function(o){return o.kind==='summit';});
+      var w=su&&aliveList().find(function(p){
+        return p.grounded&&Math.abs(p.y-su.h)<.1&&Math.abs(p.x-su.x)<su.w/2+.3&&Math.abs(p.z-su.z)<su.d/2+.3;});
+      if(w){G.finishN=1;w.finished=true;w.place=1;G.ending=1.6;netEvent('finish',{id:w.id,place:1});}
+    }
     aliveList().forEach(function(p){
+      if(p.finished)return;
       if(p.y<G.lavaH+.15)eliminate(p,'lava');
       else if(p.y<-14)eliminate(p,'fell');
     });
@@ -129,32 +136,47 @@ function tileGap(k,s){
 }
 /* floor worth having for each tile: untouched, less where others stand */
 function tileWorth(p){
-  var w=new Array(NT),others=aliveList().filter(function(q){return q!==p;});
+  if(worth.length!==NT)tileTables();
+  var w=worth,others=aliveList().filter(function(q){return q!==p;});
   for(var k=0;k<NT;k++){
     w[k]=tileFresh(k);
     if(!w[k])continue;
     var c=tileXZ((k/GRID)|0,k%GRID),crowd=0;
-    others.forEach(function(q){crowd+=Math.max(0,1-Math.hypot(q.x-c[0],q.z-c[1])/6);});
+    for(var n=0;n<others.length;n++)crowd+=Math.max(0,1-Math.hypot(others[n].x-c[0],others[n].z-c[1])/6);
     w[k]/=1+crowd;
   }
   return w;
 }
+/* A bot weighs up to 28 moves on every landing and each one looks at the whole
+   floor, so these are kept between calls and only remade for a new floor size.
+   fade[n] is what floor n tiles away counts for; fadeFar has it by row and column. */
+var worth=[],dist=null,queue=null,fade=[],fadeFar=null;
+function tileTables(){
+  var i,j;
+  worth=new Float64Array(NT);dist=new Int8Array(NT);queue=new Int16Array(NT);fadeFar=new Float64Array(NT);
+  for(i=0;i<=8;i++)fade[i]=Math.pow(.72,i);
+  for(i=0;i<GRID;i++)for(j=0;j<GRID;j++)fadeFar[i*GRID+j]=Math.pow(.72,Math.hypot(i,j));
+}
 /* how good is it to be on tile k, leaving `from`? Floor within walking reach
    counts most, fading with distance; floor across a gap counts a little. */
 function tileValue(k,from,w){
-  var dist={},queue=[k],v=0,i,s;
-  dist[k]=0;dist[from]=-1;
-  while(queue.length){
-    var a=queue.shift(),da=dist[a];
+  var head=0,tail=1,v=0,i,j,s;
+  dist.fill(-2);           /* -2 = not reached */
+  queue[0]=k;dist[k]=0;dist[from]=-1;
+  while(head<tail){
+    var a=queue[head++],da=dist[a];
     for(i=0;i<8;i++){
       s=TILE_STEPS[i];var b=tileOff(a,s[0],s[1]);
-      if(b<0||b in dist||!w[b]||!tileStepOk(a,s))continue;
-      dist[b]=da+1;v+=w[b]*Math.pow(.72,da+1);
-      if(da<6)queue.push(b);
+      if(b<0||dist[b]>-2||!w[b]||!tileStepOk(a,s))continue;
+      dist[b]=da+1;v+=w[b]*fade[da+1];
+      if(da<6)queue[tail++]=b;
     }
   }
   var ki=(k/GRID)|0,kj=k%GRID;
-  for(i=0;i<NT;i++)if(w[i]&&!(i in dist))v+=w[i]*.3*Math.pow(.72,Math.hypot(((i/GRID)|0)-ki,i%GRID-kj));
+  for(i=0;i<GRID;i++)for(j=0;j<GRID;j++){
+    var t=i*GRID+j;
+    if(w[t]&&dist[t]===-2)v+=w[t]*.3*fadeFar[Math.abs(i-ki)*GRID+Math.abs(j-kj)];
+  }
   return v;
 }
 function tileClaimed(p,k){
@@ -318,7 +340,7 @@ function lavaHopCost(a,b){
 }
 /* {links,cost}: links[i] lists [j,hop cost]; cost[i] is the total from i to the goal.
    Rebuilt whenever a new arena replaces the obstacles array. */
-function lavaNav(){
+export function lavaNav(){
   if(lavaNavFor===obstacles)return lavaNavMap;
   var n=obstacles.length,links=[],cost=[],seen=[],i,j;
   for(i=0;i<n;i++){
@@ -569,17 +591,18 @@ export function botWish(p,dt){
   return [0,0,false];
 }
 export function stepPlayer(p,dt,wx,wz,jump,speed){
-  var k=clamp(dt*12,0,1);
+  var k=clamp(dt*12,0,1),i,o,px,pz;
   p.vx+=(wx*speed-p.vx)*k;p.vz+=(wz*speed-p.vz)*k;
   p.x+=p.vx*dt;p.z+=p.vz*dt;
   if(G.mode==='tag'){
-    obstacles.forEach(function(o){
+    for(i=0;i<obstacles.length;i++){
+      o=obstacles[i];
       if(p.y<o.h-.25&&Math.abs(p.x-o.x)<o.w/2+.32&&Math.abs(p.z-o.z)<o.d/2+.32){
-        var px=o.w/2+.32-Math.abs(p.x-o.x),pz=o.d/2+.32-Math.abs(p.z-o.z);
+        px=o.w/2+.32-Math.abs(p.x-o.x);pz=o.d/2+.32-Math.abs(p.z-o.z);
         if(px<pz)p.x=o.x+(p.x-o.x>=0?1:-1)*(o.w/2+.32);
         else p.z=o.z+(p.z-o.z>=0?1:-1)*(o.d/2+.32);
       }
-    });
+    }
     p.x=clamp(p.x,-13.2,13.2);p.z=clamp(p.z,-13.2,13.2);
   }else if(G.mode==='lava'){
     p.x=clamp(p.x,-LAVA_LIMIT,LAVA_LIMIT);p.z=clamp(p.z,-LAVA_LIMIT,LAVA_LIMIT);
@@ -587,23 +610,25 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
        but solid at the sides: push out when the body overlaps a slab while
        standing or falling, so you can't walk/clip through pad edges */
     if(p.vy<=0){
-      obstacles.forEach(function(o){
+      for(i=0;i<obstacles.length;i++){
+        o=obstacles[i];
         var hw=o.w/2+.3,hd=o.d/2+.3,dx=p.x-o.x,dz=p.z-o.z;
         if(Math.abs(dx)<hw&&Math.abs(dz)<hd&&p.y<o.h-.25&&p.y+1.6>o.h-.6){
-          var px=hw-Math.abs(dx),pz=hd-Math.abs(dz);
+          px=hw-Math.abs(dx);pz=hd-Math.abs(dz);
           if(px<pz)p.x=o.x+(dx>=0?1:-1)*hw;
           else p.z=o.z+(dz>=0?1:-1)*hd;
         }
-      });
+      }
     }
   }else if(G.mode==='freeze'){
-    obstacles.forEach(function(o){
-      if(p.y>=o.h-.25||Math.abs(p.x-o.x)>=o.w/2+.32||Math.abs(p.z-o.z)>=o.d/2+.32)return;
-      var px=o.w/2+.32-Math.abs(p.x-o.x),pz=o.d/2+.32-Math.abs(p.z-o.z);
+    for(i=0;i<obstacles.length;i++){
+      o=obstacles[i];
+      if(p.y>=o.h-.25||Math.abs(p.x-o.x)>=o.w/2+.32||Math.abs(p.z-o.z)>=o.d/2+.32)continue;
+      px=o.w/2+.32-Math.abs(p.x-o.x);pz=o.d/2+.32-Math.abs(p.z-o.z);
       /* nothing gets past the side of a full-width piece, so never push that way */
       if(px<pz&&o.w<12)p.x=o.x+(p.x-o.x>=0?1:-1)*(o.w/2+.32);
       else p.z=o.z+(p.z-o.z>=0?1:-1)*(o.d/2+.32);
-    });
+    }
     p.x=clamp(p.x,-5.6,5.6);p.z=clamp(p.z,TRACK_Z0+.6,TRACK_Z1-.6);
   }
   var prevY=p.y;
@@ -633,7 +658,7 @@ export function typing(){
 }
 export function simMe(dt){
   var p=me();
-  if(!p||['countdown','play'].indexOf(G.phase)<0||!p.alive||p.spec)return;
+  if(!p||!inRound()||!p.alive||p.spec)return;
   var wx=0,wz=0,jump=false;
   if(G.phase==='play'&&!typing()&&!G.paused){
     var yr=CAM.yaw*Math.PI/180,fx=Math.sin(yr),fz=Math.cos(yr),rx=-fz,rz=fx;

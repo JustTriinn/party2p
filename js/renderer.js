@@ -9,7 +9,7 @@ if(window.__noThree || typeof THREE==='undefined'){
 }
 
 export const canvas=$('gl');
-export const renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true,powerPreference:'high-performance'});
+export const renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:false,powerPreference:'high-performance'});
 let resScale=1;
 export function applyPixelRatio(){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75)*resScale);}
 applyPixelRatio();
@@ -57,14 +57,16 @@ export const Post={ok:false,fx:{ao:false,rays:false,bloom:true},gain:1,before:nu
       var type=(renderer.capabilities.isWebGL2||renderer.extensions.get('OES_texture_half_float'))?THREE.HalfFloatType:THREE.UnsignedByteType;
       var o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type:type,depthBuffer:false,stencilBuffer:false};
       /* The scene draws here, not to the canvas, so the canvas's own antialias
-         never applies: smooth edges need samples on this target. The stencil
-         buffer is unused, but asking for it is what gets 24-bit depth instead of
-         16, without which thin floor markings flicker a few metres away. */
+         never applies: smooth edges need samples on this target. 24-bit depth
+         comes from the depth texture; with 16, thin floor markings flicker a few
+         metres away. Never give this target a stencil buffer when it has samples:
+         three.js then copies the stencil every frame, which on Windows (Direct3D)
+         goes through the CPU. At 5120x1440 on an RTX 5080 that cost 78 ms a frame. */
       /* reading depth back needs WebGL2; without it ao and rays stay off */
       this.depth=renderer.capabilities.isWebGL2&&type===THREE.HalfFloatType;
       var dt=null;
-      if(this.depth){dt=new THREE.DepthTexture(this.w,this.h,THREE.UnsignedInt248Type);dt.format=THREE.DepthStencilFormat;}
-      this.rtS=new THREE.WebGLRenderTarget(this.w,this.h,Object.assign({},o,{depthBuffer:true,stencilBuffer:true,depthTexture:dt}));
+      if(this.depth){dt=new THREE.DepthTexture(this.w,this.h,THREE.UnsignedIntType);}
+      this.rtS=new THREE.WebGLRenderTarget(this.w,this.h,Object.assign({},o,{depthBuffer:true,stencilBuffer:!this.depth,depthTexture:dt}));
       if(this.depth){
         this.rtO=new THREE.WebGLRenderTarget(this.bw,this.bh,o);this.rtO2=new THREE.WebGLRenderTarget(this.bw,this.bh,o);
         this.rtR=new THREE.WebGLRenderTarget(this.bw>>1,this.bh>>1,o);

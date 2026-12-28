@@ -75,7 +75,7 @@ export function setOption(k,v){
 }
 
 /* ---------------- AUTO ----------------
-   If the last couple of seconds averaged under 40 fps, go one step down. A step
+   If the last couple of seconds averaged under 50 fps, go one step down. A step
    that does not help (a phone capped at 30 fps, say) is undone and the search
    stops, so nobody loses looks for nothing. */
 var sum=0,n=0,before=0,done=false;
@@ -91,7 +91,7 @@ export function watchQuality(dt){
     if(avg>before*.92){step(level-1);done=true;return;}
     before=0;
   }
-  if(avg>1/40){
+  if(avg>1/50){
     if(level>=AUTO.length-1){done=true;return;}
     before=avg;step(level+1);
   }

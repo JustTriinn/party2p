@@ -34,7 +34,8 @@ export function addSky(scene){
       '  #include <encodings_fragment>',
       '}'].join('\n')});
   var dome=new THREE.Mesh(new THREE.SphereGeometry(420,32,20),mat);
-  dome.renderOrder=-2;scene.add(dome);
+  dome.renderOrder=2; /* last, so only the sky still showing is shaded */
+  scene.add(dome);
 }
 var refU=null;
 export function addSea(scene){
@@ -70,7 +71,7 @@ export function addSea(scene){
       '}'].join('\n')});
   refU=mat.uniforms;
   var sea=new THREE.Mesh(new THREE.CircleGeometry(415,48),mat);
-  sea.rotation.x=-Math.PI/2;sea.position.y=-12;scene.add(sea);return sea;
+  sea.rotation.x=-Math.PI/2;sea.position.y=-12;sea.renderOrder=1;scene.add(sea);return sea;
 }
 /* ---- mirror image in the sea ------------------------------------------------
    The scene seen from a camera flipped below the water line, at half size. */

@@ -38,6 +38,7 @@ export function confettiUpdate(dt){
     _e.set(c.rx,c.ry,c.rz);_q.setFromEuler(_e);_v.set(c.x,c.y,c.z);_s.set(c.s,c.s,c.s);
     _m4.compose(_v,_q,_s);confMesh.setMatrixAt(i,_m4);
   }
+  confMesh.visible=dirty;
   if(dirty)confMesh.instanceMatrix.needsUpdate=true;
 }
 export function drizzle(dt){

@@ -1,7 +1,7 @@
 /* party2p — camera module (split from the original single-file build) */
 import {SPD} from './constants.js';
 import {clamp,lerp,angLerp,rnd,now} from './utils.js';
-import {CAM,G,S,players,keys,IN,isOut} from './state.js';
+import {CAM,G,S,players,keys,IN,isOut,inRound} from './state.js';
 import {camera} from './renderer.js';
 import {burst,drizzle} from './confetti.js';
 import {typing} from './sim.js';
@@ -14,7 +14,7 @@ function orbitCam(){
   camera.lookAt(CAM.sfx,CAM.sfy,CAM.sfz);
 }
 export function cameraUpdate(dt){
-  var playing=G.screen==='hud'&&['countdown','play'].indexOf(G.phase)>=0;
+  var playing=G.screen==='hud'&&inRound();
   if(playing){
     if(!typing()&&!G.paused){
       var dx=0,dy=0;

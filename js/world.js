@@ -3,7 +3,7 @@ import {GOAL_Z,PAL,MAP,GRID,TILE,NT,DIFFS,MODES,LAVA_START,LAVA_LIMIT,JUMP,GRAV,
 import {lin,clamp,lerp,rnd,mulberry32,now} from './utils.js';
 import {scene} from './renderer.js';
 import {setLighting} from './lighting.js';
-import {GEO,std,glow,mesh} from './assets.js';
+import {GEO,glow,mesh} from './assets.js';
 import {noiseTex,stone,crackMaterial,cliffGeo,columnGeo,rockMat} from './surfaces.js';
 import {uTime} from './sky.js';
 import {redCourse,sectionAt,START_Z,TRACK_Z0,TRACK_Z1} from './course.js';
@@ -107,8 +107,12 @@ var ringGeo=new THREE.RingGeometry(.42,.5,56),lavaDiscGeo=new THREE.CircleGeomet
 export function destroyWorld(){
   scene.remove(worldGroup);
   worldGroup.traverse(function(o){
-    if(o.userData.shared){o.dispose();return;}
-    if(o.isInstancedMesh){if(o.geometry!==GEO.box&&o.geometry!==GEO.rbox)o.geometry.dispose();if(o.material!==rockMat)o.material.dispose();}
+    if(o.isInstancedMesh){
+      o.dispose(); /* its own matrices and colours */
+      if(o.userData.shared)return;
+      if(o.geometry!==GEO.box&&o.geometry!==GEO.rbox&&o.geometry!==columnGeo)o.geometry.dispose();
+      if(o.material!==rockMat)o.material.dispose();
+    }
     else if(o.isMesh&&o.userData.own){if(o.material&&o.material.dispose)o.material.dispose();}
   });
   worldGroup=new THREE.Group();scene.add(worldGroup);
@@ -124,16 +128,8 @@ export function tileIJ(x,z){
    overlaps both tiles; the centre tile alone dropped them when the other one
    broke even though they were visibly still on solid ground. Sized to cover the
    bean's whole base (body + arm reach) so edge-standing feels solid too. */
-export const TILE_FOOT=.55;
-export function tileFoot(x,z){
-  var out=[],h=GRID*TILE/2;
-  var i0=Math.floor((x-TILE_FOOT+h)/TILE),i1=Math.floor((x+TILE_FOOT+h)/TILE);
-  var j0=Math.floor((z-TILE_FOOT+h)/TILE),j1=Math.floor((z+TILE_FOOT+h)/TILE);
-  for(var i=i0;i<=i1;i++)for(var j=j0;j<=j1;j++)
-    if(i>=0&&i<GRID&&j>=0&&j<GRID)out.push(i*GRID+j);
-  return out;
-}
-/* The one alive tile that carries a player this tick.
+const TILE_FOOT=.55;
+/* The one alive tile that carries a player this tick, or -1 when there is none.
    Straddling a seam overlaps several tiles, but lighting all of them at once
    would drop them on the same frame. Prefer the tile under the player's
    centre; if that tile is gone (centre hanging over a hole), fall back to the
@@ -142,13 +138,13 @@ export function tileFoot(x,z){
 export function tileStay(x,z){
   var ij=tileIJ(x,z),k=ij?ij[0]*GRID+ij[1]:-1;
   if(k>=0&&G.tiles[k])return k;
-  var ts=tileFoot(x,z),best=-1,bd=Infinity,i,t,ti,tj,c,d;
-  for(i=0;i<ts.length;i++){
-    t=ts[i];
-    if(!G.tiles[t])continue;
-    ti=(t/GRID)|0;tj=t%GRID;c=tileXZ(ti,tj);
-    d=(c[0]-x)*(c[0]-x)+(c[1]-z)*(c[1]-z);
-    if(d<bd){bd=d;best=t;}
+  var h=GRID*TILE/2,best=-1,bd=Infinity;
+  var i0=Math.max(0,Math.floor((x-TILE_FOOT+h)/TILE)),i1=Math.min(GRID-1,Math.floor((x+TILE_FOOT+h)/TILE));
+  var j0=Math.max(0,Math.floor((z-TILE_FOOT+h)/TILE)),j1=Math.min(GRID-1,Math.floor((z+TILE_FOOT+h)/TILE));
+  for(var i=i0;i<=i1;i++)for(var j=j0;j<=j1;j++){
+    if(!G.tiles[i*GRID+j])continue;
+    var c=tileXZ(i,j),d=(c[0]-x)*(c[0]-x)+(c[1]-z)*(c[1]-z);
+    if(d<bd){bd=d;best=i*GRID+j;}
   }
   return best;
 }
@@ -161,9 +157,7 @@ export function groundAt(mode,x,y,z,prevY){
        hole gets snapped back up to y=0 the moment the stale 'alive' flag lands. */
     if(prevY!=null&&prevY<-.001)return null;
     /* footprint support: straddling two tiles keeps you up if EITHER is alive */
-    var ts=tileFoot(x,z);
-    for(i=0;i<ts.length;i++)if(G.tiles[ts[i]])return 0;
-    return null;
+    return tileStay(x,z)<0?null:0;
   }
   if(mode==='tag'||mode==='lava'||mode==='freeze'){
     best=null;
@@ -190,14 +184,13 @@ export function groundAt(mode,x,y,z,prevY){
        staircases;
      * reach: the gap to it is capped by reachFor(rise) - the distance the real
        JUMP/GRAV arc covers at walking speed - minus a margin. Most hops leave
-       .7m of slack. About one in four is a "hard" hop with only .3m, which wants
+       .55m of slack. About one in three is a "hard" hop with only .25m, which wants
        a run-up and a jump from the edge (sprinting restores the slack).
    Every REST_EVERY hops the pad is a wide one to catch your breath on.
    A layout that gets stuck is thrown away and the next one is rolled from the
    same seeded stream, so every client still builds the same tower. The summit is
-   above the highest lava line of ANY difficulty, so it stays dry all round. */
-var LAVA_MAX_H=0;
-export function lavaSummitH(){return LAVA_MAX_H;}
+   above the highest lava line of ANY difficulty, so it stays dry all round. The
+   first player to stand on it wins (hostModes). */
 export function lavaPlatforms(seed){
   var rng=mulberry32((seed>>>0)||((Math.random()*4294967295)>>>0)),best=null;
   for(var n=0;n<80;n++){
@@ -205,14 +198,12 @@ export function lavaPlatforms(seed){
     if(!best||c.done||c.pads.length>best.pads.length)best=c;
     if(c.done)break;
   }
-  LAVA_MAX_H=0;
-  best.pads.forEach(function(o){LAVA_MAX_H=Math.max(LAVA_MAX_H,o.h);});
   return best.pads;
 }
 /* one attempt: {pads, done: the staircases reached the summit} */
 function lavaLayout(rng){
   var ISLAND=11,SUMMIT=7,REST_EVERY=7,RMIN=8.6,RMAX=12.6,MAX_HOPS=60;
-  var SAFE=.7,HARD=.3,HARD_CHANCE=.25;
+  var SAFE=.55,HARD=.25,HARD_CHANCE=.35;
   /* jump apex + 1.6m body + .6m slab, and a little air */
   var HEAD=JUMP*JUMP/(2*GRAV)+1.6+.6+.1,BODY=.5;
   var cols=[MAP.teal,MAP.gold,MAP.sky,MAP.slate];
@@ -268,12 +259,12 @@ function lavaLayout(rng){
     var closing=left<4,rest=k%REST_EVERY===0;
     placed=null;
     for(t=0;t<30&&!placed;t++){
-      var w=rest?between(4.2,4.8):between(2.5,3.7);
+      var w=rest?between(4.2,4.8):between(2.3,3.4);
       /* the last pads share out what is left, so the climb ends a step below */
       var rise=between(.6,.88);
       if(left-rise<.55)rise=Math.max(.05,left-between(.6,.9));
       var hard=t<12&&rng()<HARD_CHANCE;
-      var gap=Math.min(hard?4:between(1.5,3.1),reachFor(rise)-(hard?HARD:SAFE));
+      var gap=Math.min(hard?4.1:between(2,3.5),reachFor(rise)-(hard?HARD:SAFE));
       var aa,rr;
       if(prev===island){
         /* step off the island's square edge, whatever the heading */
@@ -663,6 +654,7 @@ export function buildArena(mode,seed){
   sea.visible=mode!=='lava'&&mode!=='tile';
   setLighting(mode);
 }
+var HOT=lin(PAL.red);
 export function setTileVisual(k,alive,warnT){
   if(!tileMesh)return;
   var i=(k/GRID)|0,j=k%GRID,p=tileXZ(i,j);
@@ -672,7 +664,7 @@ export function setTileVisual(k,alive,warnT){
     var prog=warnT!=null?clamp(1-warnT/TILE_FALL,0,1):0,t=warnT!=null?.35+.65*prog:0;
     _v.set(p[0]+rnd(-.05,.05)*prog,-.25,p[1]+rnd(-.05,.05)*prog);_q.identity();_s.set(TILE*.96,.5,TILE*.96);
     tileWear.array[k]=t;tileWear.needsUpdate=true;
-    _c.copy(tileBase[k]).lerp(lin(PAL.red),t*.85);tileMesh.setColorAt(k,_c);
+    _c.copy(tileBase[k]).lerp(HOT,t*.85);tileMesh.setColorAt(k,_c);
     if(tileMesh.instanceColor)tileMesh.instanceColor.needsUpdate=true;
   }
   _m4.compose(_v,_q,_s);tileMesh.setMatrixAt(k,_m4);tileMesh.instanceMatrix.needsUpdate=true;
@@ -691,11 +683,11 @@ function dropTile(k){
 }
 export function tileFx(dt){
   if(!tileMesh)return;
-  Object.keys(G.tileW).forEach(function(key){
+  for(var key in G.tileW){
     var k=+key;
     G.tileW[k]-=dt;
     if(G.tileW[k]<=0)dropTile(k);else setTileVisual(k,true,G.tileW[k]);
-  });
+  }
 }
 export function statuePhase(ph){
   phaseMat.color.copy(lin(SIGNAL[ph]));

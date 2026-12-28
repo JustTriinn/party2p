@@ -3,7 +3,7 @@ import {PAL,PCOLS,BOTNAMES,SPD} from './constants.js';
 import {clamp,lerp,angLerp,now,pick,lin} from './utils.js';
 import {scene} from './renderer.js';
 import {GEO,mesh} from './assets.js';
-import {G,players,beans,mkPlayer,setPos} from './state.js';
+import {G,players,beans,mkPlayer,setPos,inRound} from './state.js';
 import {groundAt} from './world.js';
 
 export const AGEO={
@@ -14,8 +14,9 @@ export const AGEO={
 };
 var CREAM='#d9cfc4';
 /* Pull player colours toward a softer, less saturated tone for avatar bodies. */
-export function soft(hex,s){
-  s=s==null?.82:s;
+var softened={};
+export function soft(hex){return softened[hex]||(softened[hex]=soften(hex,.82));}
+function soften(hex,s){
   var n=parseInt(hex.slice(1),16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255;
   var mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,h=0,sa=0;
   if(mx!==mn){var d=mx-mn;sa=l>.5?d/(2-mx-mn):d/(mx+mn);
@@ -145,12 +146,12 @@ export function refreshName(p){
    by the ground the bean really covers on screen, so the feet keep pace at any
    speed, online players included, and stop when it stops. */
 function pose(p,dt,vx,vy,vz,turn,airborne,carry){
-  var a=p.parts,e=function(rate){return 1-Math.exp(-dt*rate);};
-  a.v+=(Math.min(Math.hypot(vx,vz),10)-a.v)*e(14);
-  a.vy+=(clamp(vy,-14,14)-a.vy)*e(20);
+  var a=p.parts,i;
+  a.v+=(Math.min(Math.hypot(vx,vz),10)-a.v)*(1-Math.exp(-dt*14));
+  a.vy+=(clamp(vy,-14,14)-a.vy)*(1-Math.exp(-dt*20));
   if(airborne)a.fall=Math.min(a.fall,a.vy);
   else if(a.fall<0){a.sqV+=Math.max(a.fall,-10)*.42;a.fall=0;} /* landing thump */
-  a.air+=((airborne?1:0)-a.air)*e(16);
+  a.air+=((airborne?1:0)-a.air)*(1-Math.exp(-dt*16));
   /* squash and stretch on a spring, so a landing wobbles out */
   a.sqV+=(-190*a.sq-15*a.sqV)*dt;a.sq=clamp(a.sq+a.sqV*dt,-.28,.2);
 
@@ -160,12 +161,13 @@ function pose(p,dt,vx,vy,vz,turn,airborne,carry){
   var breath=Math.sin(now()*2.3+a.seed)*rest*(1-air);
 
   /* feet: push off the toe, swing through high, land on the heel */
-  [[a.f1,ph,1],[a.f2,ph+Math.PI,-1]].forEach(function(f){
-    var fs=Math.sin(f[1]),fc=Math.cos(f[1]),roll=fc*Math.abs(fc)*.75*gait;
-    f[0].position.y=.12+Math.max(0,fs)*(.17+.08*run)*gait+Math.abs(roll)*.07+air*.12;
-    f[0].position.z=.05-fc*(.23+.09*run)*gait+air*f[2]*.13;
-    f[0].rotation.x=roll+air*(.35+f[2]*.25);
-  });
+  for(i=0;i<2;i++){
+    var foot=i?a.f2:a.f1,fp=i?ph+Math.PI:ph,side=i?-1:1;
+    var fs=Math.sin(fp),fc=Math.cos(fp),roll=fc*Math.abs(fc)*.75*gait;
+    foot.position.y=.12+Math.max(0,fs)*(.17+.08*run)*gait+Math.abs(roll)*.07+air*.12;
+    foot.position.z=.05-fc*(.23+.09*run)*gait+air*side*.13;
+    foot.rotation.x=roll+air*(.35+side*.25);
+  }
 
   /* torso: bounce off each step, waddle over the standing foot, twist against
      the legs, lean into speed and turns */
@@ -185,26 +187,26 @@ function pose(p,dt,vx,vy,vz,turn,airborne,carry){
   a.ant.rotation.set(a.ax,0,a.az);
 
   /* arms pump against the legs, fly up in a jump, and hug the potato when carrying */
-  a.arms.forEach(function(arm,i){
-    var sx=i?1:-1,swing=sx*c*(.75+.45*run)*gait-.12*w;
+  for(i=0;i<2;i++){
+    var arm=a.arms[i],sx=i?1:-1,swing=sx*c*(.75+.45*run)*gait-.12*w;
     var flap=Math.sin(now()*17+i)*.14*air;
     arm.rotation.x=carry?-1.3+hop*.12*gait:swing;
     arm.rotation.z=sx*(carry?-.22:.42+.16*gait+air*1.75+flap+breath*.05);
-  });
+  }
 }
 export function avatarUpdate(p,dt){
   if(!p.root)return;
   var k=clamp(dt*14,0,1),ox=p.rx,oy=p.ry,oz=p.rz,turn=((p.yaw-p.ryaw+540)%360+360)%360-180;
   p.rx=lerp(p.rx,p.x,k);p.ry=lerp(p.ry,p.y,k);p.rz=lerp(p.rz,p.z,k);
   p.ryaw=angLerp(p.ryaw,p.yaw,k);
-  var fpHide=(p.id===G.camTarget&&['countdown','play'].indexOf(G.phase)>=0);
+  var fpHide=(p.id===G.camTarget&&inRound());
   var hidden=fpHide||p.spec||(!p.alive&&['countdown','play','results'].indexOf(G.phase)>=0);
   if(hidden){p.root.visible=false;p.shadow.visible=false;return;}
   p.root.visible=true;
   p.root.position.set(p.rx,p.ry,p.rz);p.root.rotation.y=p.ryaw*Math.PI/180;
   var ground=G.phase==='podium'?p.ry:groundAt(G.mode,p.rx,p.ry,p.rz);
   var hot=(G.mode==='tag'&&G.holder===p.id&&G.phase==='play');
-  /* red light in Freeze Frame: a bean that stopped holds its pose, mid-step */
+  /* RED LIGHT, on red: a bean that stopped holds its pose, mid-step */
   var statue=G.mode==='freeze'&&G.phase==='play'&&G.ph===2&&p.speed<.9;
   if(!statue)pose(p,dt,(p.rx-ox)/Math.max(dt,.001),(p.ry-oy)/Math.max(dt,.001),(p.rz-oz)/Math.max(dt,.001),turn,
     ground===null||p.ry-ground>.3,hot);
@@ -212,11 +214,10 @@ export function avatarUpdate(p,dt){
   if(!statue)p.parts.blink-=dt;
   if(p.parts.blink<0)p.parts.blink=2.4+Math.random()*3;
   var shut=p.parts.blink<.12?.12:1;
-  p.parts.eyes.forEach(function(e,i){e.scale.y=(i%2?.05:.18)*shut;});
+  for(var i=0;i<4;i++)p.parts.eyes[i].scale.y=(i%2?.05:.18)*shut;
   p.parts.body.material=hot?flushed(soft(p.col),(.25+.45*clamp(1-G.fuse/Math.max(1,G.tt),0,1))*(.6+.4*Math.sin(now()*7))):stdA(soft(p.col),.42);
-  if(G.phase==='podium'){p.shadow.visible=false;return;}
   var g=ground;
-  if(g===null){p.shadow.visible=false;return;}
+  if(g===null||G.phase==='podium'){p.shadow.visible=false;return;}
   var h=clamp(p.ry-g,0,8),s=lerp(1.25,.5,h/8);
   p.shadow.visible=true;p.shadow.position.set(p.rx,g+.03,p.rz);p.shadow.scale.set(s,s,1);
   p.shadow.material.opacity=lerp(.6,.16,h/8);

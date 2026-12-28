@@ -1,7 +1,7 @@
 /* party2p — input module (split from the original single-file build) */
 import {QUICK} from './constants.js';
 import {$,now,clamp} from './utils.js';
-import {keys,IN,touch,G,CAM,S,isOut} from './state.js';
+import {keys,IN,touch,G,CAM,S,isOut,inRound} from './state.js';
 import {A} from './audio.js';
 import {canvas} from './renderer.js';
 import {typing} from './sim.js';
@@ -34,7 +34,7 @@ addEventListener('keydown',function(e){
     if(G.screen==='howto'){showScreen(UI.howBack);return;}
     if(G.screen==='graphics'){showScreen(UI.gfxBack);return;}
     if(G.screen==='pause'){resume();return;}
-    if(G.screen==='hud'&&['countdown','play'].indexOf(G.phase)>=0){G.paused=true;showScreen('pause');return;}
+    if(G.screen==='hud'&&inRound()){G.paused=true;showScreen('pause');return;}
     return;
   }
   if(k==='enter'&&['hud','lobby','results','podium'].indexOf(G.screen)>=0){
@@ -83,7 +83,7 @@ addEventListener('pointercancel',pointerEnd);
 document.addEventListener('pointerlockchange',function(){
   var was=IN.locked;IN.locked=document.pointerLockElement===canvas;
   if(IN.locked)IN.lockAt=now();
-  else if(was&&now()-IN.lockAt>.5&&G.screen==='hud'&&['countdown','play'].indexOf(G.phase)>=0&&!G.paused&&!isTouch()&&!isOut()){
+  else if(was&&now()-IN.lockAt>.5&&G.screen==='hud'&&inRound()&&!G.paused&&!isTouch()&&!isOut()){
     G.paused=true;showScreen('pause');
   }
 });

@@ -1,7 +1,7 @@
 /* party2p — net module (split from the original single-file build) */
-import {PAL,PCOLS,LAVA_START,setGrid} from './constants.js';
+import {PAL,PCOLS,MODES,DIFFS,LAVA_START,setGrid} from './constants.js';
 import {$,now} from './utils.js';
-import {S,G,players,me,ME,setME,mkPlayer,aliveList,partList,setPos,CID} from './state.js';
+import {S,G,players,me,ME,setME,mkPlayer,aliveList,partList,setPos,CID,inRound} from './state.js';
 import {A} from './audio.js';
 import {buildArena,setTileVisual,statuePhase,updatePadColors} from './world.js';
 import {buildAvatar,destroyAvatar,destroyAllAvatars,lobbyAvatars,refreshName} from './avatars.js';
@@ -195,6 +195,17 @@ export function updateNetChip(){
 export function rosterRows(){return Array.from(players.values()).map(function(p){
   return {id:p.id,n:p.name,c:p.col,bot:p.bot,host:p.host,ready:p.ready,score:p.score,spec:p.spec};});}
 export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order,tempo:S.tempo};}
+/* the host's settings, taken only if they make sense: they end up on screen */
+export function takeSettings(s){
+  if(!s)return;
+  if(Object.prototype.hasOwnProperty.call(DIFFS,s.diff))S.diff=s.diff;
+  if(s.rounds>=1&&s.rounds<=6)S.rounds=s.rounds|0;
+  if(s.bots>=0&&s.bots<=7)S.bots=s.bots|0;
+  if(s.tempo>=.5&&s.tempo<=2)S.tempo=+s.tempo;
+  var o=Array.isArray(s.order)?s.order.filter(function(m){return Object.prototype.hasOwnProperty.call(MODES,m);}):[];
+  if(o.length)S.order=o;
+}
+function goodColour(c,other){return /^#[0-9a-f]{6}$/i.test(c)?c:other;}
 export function currentRoundState(){
   /* tw = tiles about to fall (index: seconds left), so a guest joining
      mid-round sees them go too */
@@ -238,10 +249,12 @@ export function hostParty(solo){
      the host offers relay candidates too (guests behind CGNAT need BOTH sides). */
   if(!solo)ensureTurnCreds();
 }
+var credWait=0;
 function ensureTurnCreds(){
   refreshTurn(false);
+  clearInterval(credWait); /* one left from an earlier party would rebuild this one's peer */
   var waited=0;
-  var iv=setInterval(function(){
+  var iv=credWait=setInterval(function(){
     waited+=1000;
     var have=TURN.creds&&now()<TURN.until;
     var dead=TURN.bad||waited>=25000;
@@ -267,13 +280,14 @@ function greetGuest(conn,md,viaRelay){
     setTimeout(function(){try{conn.close();}catch(e){}},350);
     return;
   }
-  var id='C'+(NET.conns.size+1)+'_'+((Math.random()*90+10)|0);
+  var id;
+  do id='C'+(NET.conns.size+1)+'_'+((Math.random()*90+10)|0);while(players.has(id)); /* never take over a seat in use */
   NET.conns.set(id,conn);conn._pid=id;
   var name=String((md&&(md.name||md.n))||'Player').slice(0,14);
   if(Array.from(players.values()).some(function(p){return p.name===name;}))name+=((Math.random()*9)|0);
-  var p=mkPlayer(id,name,md&&(md.col||md.c)||PCOLS[players.size%PCOLS.length]);
+  var p=mkPlayer(id,name,goodColour(md&&(md.col||md.c),PCOLS[players.size%PCOLS.length]));
   p.cid=cid||'';
-  p.spec=['countdown','play'].indexOf(G.phase)>=0;p.last=now();players.set(id,p);
+  p.spec=inRound();p.last=now();players.set(id,p);
   var wel={t:'welcome',id:id,roster:rosterRows(),phase:G.phase,settings:settingsObj()};
   if(p.spec)wel.round=currentRoundState();
   netSend(conn,wel);
@@ -603,7 +617,7 @@ function hostData(conn,d){
     if(d.k==='chat'){var m=String(d.m||'').slice(0,90);if(m){netBroadcast({t:'ev',k:'chat',n:p.name,m:m});handleEvent({k:'chat',n:p.name,m:m});}}
     else if(d.k==='ready'){p.ready=!!d.v;broadcastRoster();}
     else if(d.k==='setname'){p.name=String(d.n||p.name).slice(0,14)||p.name;refreshName(p);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
-    else if(d.k==='setcolor'){p.col=d.c||p.col;refreshName(p);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
+    else if(d.k==='setcolor'){p.col=goodColour(d.c,p.col);refreshName(p);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
   }else if(d.t==='bye')removeGuest(conn);
 }
 function guestData(d){
@@ -613,7 +627,7 @@ function guestData(d){
     /* On the relay path the guest repeats 'hello' until welcomed, so a second
        welcome can arrive. Re-applying it would re-seat our player id mid-game. */
     if(NET.welcomed)return;
-    NET.welcomed=true;setME(d.id);mergeRoster(d.roster);Object.assign(S,d.settings);
+    NET.welcomed=true;setME(d.id);mergeRoster(d.roster);takeSettings(d.settings);
     if(['countdown','play'].indexOf(d.phase)>=0&&d.round){
       var r=d.round;setGrid(Math.round(Math.sqrt(r.tiles.length)));resetRound(r.mode);G.ridx=r.idx;G.order=r.order;
       if(r.seed!==undefined)G.lavaSeed=r.seed; /* join mid-round: rebuild the host's exact course */

@@ -5,7 +5,7 @@ import {crumble,statuePhase,buildArena} from './world.js';
 import {lobbyAvatars} from './avatars.js';
 import {burst} from './confetti.js';
 import {potatoTo,potatoBoom} from './potato.js';
-import {NET,netBroadcast,netSend,mergeRoster} from './net.js';
+import {NET,netBroadcast,netSend,mergeRoster,takeSettings} from './net.js';
 import {applyRound,podiumScene} from './match.js';
 import {UI,announce,toast,chatLine,showScreen,refreshLobby,leaveToMenu,exitLock} from './ui.js';
 import {A} from './audio.js';
@@ -14,7 +14,7 @@ export function handleEvent(d){
   var p;
   switch(d.k){
     case 'round':applyRound(d);break;
-    case 'start':G.order=d.order;break;
+    case 'start':G.order=d.order;players.forEach(function(q){q.score=0;});break;
     case 'count':announce(String(d.n),PAL.amber,'count');break;
     case 'go':G.phase='play';announce('GO!',PAL.acid,'go');break;
     case 'tile':crumble(d.i);break;
@@ -55,6 +55,9 @@ export function handleEvent(d){
     case 'finish':
       p=players.get(d.id);if(!p)break;
       p.finished=true;p.place=d.place;burst(p.rx,p.ry+1,p.rz,20,PAL.cyan,4,6);
+      if(G.mode==='lava'){
+        announce(d.id===ME?'FIRST TO THE TOP!':p.name.toUpperCase()+' REACHED THE TOP!',d.id===ME?PAL.acid:PAL.orange,'finish');break;
+      }
       if(d.id===ME)announce('SAFE! #'+d.place,PAL.cyan,'finish');
       else{toast(p.name+' reached the goal #'+d.place,PAL.cyan);A.sfx('finish');}
       break;
@@ -74,7 +77,7 @@ export function handleEvent(d){
       G.phase='lobby';G.mode='tag';G.holder=null;G.spectateId=null;
       buildArena('tag');lobbyAvatars();showScreen('lobby');refreshLobby();break;
     case 'roster':mergeRoster(d.roster);refreshLobby();if(G.phase==='lobby')lobbyAvatars();break;
-    case 'set':Object.assign(S,d.settings);refreshLobby();break;
+    case 'set':takeSettings(d.settings);refreshLobby();break;
     case 'chat':chatLine(d.n,d.m);A.sfx('click');break;
     case 'sys':toast(d.msg,d.col||PAL.ink);if(d.ann)announce(d.msg,d.col||PAL.red,'warn');break;
     case 'kicked':

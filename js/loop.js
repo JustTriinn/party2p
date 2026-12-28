@@ -1,7 +1,7 @@
 /* party2p — loop module (split from the original single-file build) */
 import {PAL} from './constants.js';
-import {now,clamp,lerp,angLerp,rnd,pick,$} from './utils.js';
-import {S,G,players,me,aliveList,partList,beans,IN,ME,CID} from './state.js';
+import {now,clamp,lerp,angLerp,rnd,pick,$,setText,setStyle} from './utils.js';
+import {S,G,players,me,aliveList,partList,beans,IN,ME,CID,inRound} from './state.js';
 import {NET,netSend,netBroadcast,netEvent,netShutdown,joinStatus,removeGuest} from './net.js';
 import {beginRound} from './match.js';
 import {simMe,simBots,hostModes,issuePotato} from './sim.js';
@@ -54,25 +54,13 @@ function tick(dt){
     }else if(now()-G.lastHost>(NET.relay&&NET.relay.guest?22:8)){toast('Lost the host',PAL.red);leaveToMenu();}
   }
   if(NET.role==='host'){
-    Array.from(NET.conns.entries()).forEach(function(e){
-      var p=players.get(e[0]);
+    NET.conns.forEach(function(conn,id){
+      var p=players.get(id);
       /* A relay guest can legitimately go quiet for ~10s while its broker socket
          reconnects, so that path needs more room than a direct link. */
-      var idle=(e[1]&&e[1]._relay)?22:9;
-      if(p&&now()-p.last>idle){try{e[1].close();}catch(err){}removeGuest(e[1]);}
+      var idle=conn._relay?22:9;
+      if(p&&now()-p.last>idle){try{conn.close();}catch(err){}removeGuest(conn);}
     });
-  }
-  /* Both watchdogs above are driven purely by incoming traffic, and ps/snap only
-     flow during a round. Without a keepalive a guest sitting in the lobby gets
-     dropped ~8s after joining even on a flawless connection.
-     Wall clock, not accumulated dt: dt is clamped to 50ms, so on a slow or
-     backgrounded device a dt-driven timer fires far later than the wall-clock
-     watchdog it is meant to satisfy. */
-  if((NET.role==='guest'&&NET.welcomed&&NET.hostConn)||(NET.role==='host'&&NET.conns.size)){
-    if(now()-G.hbAt>2.5){
-      G.hbAt=now();
-      if(NET.role==='guest')netSend(NET.hostConn,{t:'hb'});else netBroadcast({t:'hb'});
-    }
   }
   if(G.phase==='countdown'&&!soloPause){
     G.cd-=gdt;
@@ -88,7 +76,7 @@ function tick(dt){
     if(NET.role==='host'){
       G.timer-=gdt;simBots(gdt);hostModes(gdt);
       G.snapT-=dt;
-      if(G.snapT<=0){
+      if(G.snapT<=0&&NET.conns.size){
         G.snapT=1/15;
         var ps=partList().map(function(p){
           var fl=(p.alive?1:0)|(p.finished?2:0)|(G.holder===p.id?4:0)|(clamp(Math.round(p.speed),0,31)<<3);
@@ -119,7 +107,7 @@ function tick(dt){
   }else if(G.phase==='results'){
     G.reT-=dt;
     if(NET.role==='host'){
-      $('resNext').textContent=(UI.resNext?'Next round':'Final results')+' in '+Math.max(0,Math.ceil(G.reT))+'…';
+      setText($('resNext'),(UI.resNext?'Next round':'Final results')+' in '+Math.max(0,Math.ceil(G.reT))+'…');
       if(G.reT<=0){
         if(G.ridx+1<G.order.length){G.ridx++;beginRound();}
         else{
@@ -127,9 +115,9 @@ function tick(dt){
           netEvent('podium',{rows:rows});
         }
       }
-    }else $('resNext').textContent='Waiting for the host…';
+    }else setText($('resNext'),'Waiting for the host…');
   }
-  if(['countdown','play'].indexOf(G.phase)>=0){
+  if(inRound()){
     var mp=me();
     if(mp&&mp.alive&&!mp.spec){G.camTarget=mp.id;G.spectateId=null;}
     else{
@@ -164,6 +152,43 @@ function tick(dt){
   }else lavaLight.intensity=0;
   cameraUpdate(dt);potatoUpdate(dt);updateLighting();
   if(G.screen==='hud')updateHUD();
-  else{$('vig').style.opacity=0;$('deadBanner').classList.remove('on');}
+  else{setStyle($('vig'),'opacity',0);$('deadBanner').classList.remove('on');}
 }
-export function startLoop(){prevT=performance.now();requestAnimationFrame(frame);}
+/* The watchdogs in tick() are driven purely by incoming traffic, and ps/snap only
+   flow during a round, so an idle party needs this to stay connected. It runs on
+   its own timer because a browser stops drawing frames while the tab is hidden:
+   from tick(), switching tabs to share the code dropped everyone within 9s. */
+function keepAlive(){
+  if(NET.role==='guest'){if(NET.welcomed&&NET.hostConn)netSend(NET.hostConn,{t:'hb'});}
+  else if(NET.role==='host')netBroadcast({t:'hb'});
+}
+/* A hidden tab draws no frames, so in a party the round would stand still for
+   everyone while the host looks at another tab, and a hidden guest's bean would
+   hang in the air where its floor fell away. Until the tab is back, a worker keeps
+   time instead, because browsers slow a hidden page's own timers to one a second.
+   Nothing is drawn. Phones suspend the whole page, which no timer survives. */
+var ticker=null;
+function hiddenTick(){
+  if(!document.hidden)return;
+  var t=performance.now(),left=Math.min((t-prevT)/1000,1);prevT=t;
+  /* solo play is paused; and the last guest may leave while we are away */
+  if(!(NET.role==='guest'?NET.welcomed:NET.conns.size))return;
+  for(;left>.001;left-=.05){
+    IN.dtGlobal=Math.min(left,.05);
+    try{tick(IN.dtGlobal);}catch(err){console.error(err);}
+  }
+}
+function onVisibility(){
+  if(!document.hidden){if(ticker){ticker.terminate();ticker=null;}return;}
+  if(ticker||NET.role==='off')return;
+  try{
+    var url=URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0);},33);'],{type:'text/javascript'}));
+    ticker=new Worker(url);URL.revokeObjectURL(url);ticker.onmessage=hiddenTick;
+  }catch(e){ /* no workers here: once a second is still better than nothing */
+    var id=setInterval(hiddenTick,250);ticker={terminate:function(){clearInterval(id);}};
+  }
+}
+export function startLoop(){
+  prevT=performance.now();requestAnimationFrame(frame);setInterval(keepAlive,2000);
+  document.addEventListener('visibilitychange',onVisibility);
+}

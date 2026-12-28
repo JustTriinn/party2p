@@ -1,6 +1,6 @@
 /* party2p — ui module (split from the original single-file build) */
 import {PAL,PCOLS,MODES,GOAL_Z} from './constants.js';
-import {$,el,clamp} from './utils.js';
+import {$,el,clamp,setText,setStyle} from './utils.js';
 import {S,G,players,me,aliveList,partList,ME,isOut,waitingPlayers} from './state.js';
 import {A} from './audio.js';
 import {canvas} from './renderer.js';
@@ -20,7 +20,6 @@ export function showScreen(name){
   $('hud').classList.toggle('on',hudOn);
   $('chatwrap').classList.toggle('on',hudOn||['lobby','results','podium'].indexOf(name)>=0);
   $('scoreboard').classList.remove('on');
-  $('aurora').style.opacity=hudOn?'.30':'.85';
   if(!hudOn)$('deadBanner').classList.remove('on');
   if(name==='results')buildResults();
   if(name==='podium')buildPodium();
@@ -144,7 +143,9 @@ export function buildResults(){
 }
 export function buildPodium(){
   var rows=UI.podRows,champ=rows.length?players.get(rows[0][0]):null;
-  $('champLine').innerHTML=champ?('<b style="color:var(--acid)">'+champ.name+'</b> wins the party with '+rows[0][1]+' points.'):'Match complete.';
+  var line=$('champLine');line.textContent=champ?' wins the party with '+rows[0][1]+' points.':'Match complete.';
+  /* names come from other players: only ever as text, never as HTML */
+  if(champ){var nm=el('b',null,champ.name);nm.style.color=PAL.acid;line.prepend(nm);}
   var g=$('podGrid');g.innerHTML='';
   rows.forEach(function(r,i){
     var p=players.get(r[0]),c=el('div','podcell');
@@ -189,7 +190,7 @@ export function updateDeadBanner(p){
   var banner=$('deadBanner'),out=isOut();
   if(!out){
     banner.classList.remove('on');
-    $('crosshair').style.opacity=(p&&p.alive)?.9:0;
+    setStyle($('crosshair'),'opacity',(p&&p.alive)?.9:0);
     $('specTouch').classList.remove('on');
     return;
   }
@@ -197,50 +198,49 @@ export function updateDeadBanner(p){
   var watched=resolveSpectate();
   banner.classList.add('on');
   banner.classList.toggle('spec',!dead);
-  $('deadTitle').textContent=dead?"YOU'RE DEAD":'SPECTATING';
-  $('deadCause').textContent=dead?(G.deadCause||'Eliminated'):'You joined mid-round';
+  setText($('deadTitle'),dead?"YOU'RE DEAD":'SPECTATING');
+  setText($('deadCause'),dead?(G.deadCause||'Eliminated'):'You joined mid-round');
   var list=spectateList();
   if(watched){
     var idx=0;for(var i=0;i<list.length;i++) if(list[i].id===watched.id) idx=i;
-    $('specName').textContent=watched.name+'  ('+(idx+1)+'/'+list.length+')';
-  }else $('specName').textContent='nobody left';
+    setText($('specName'),watched.name+'  ('+(idx+1)+'/'+list.length+')');
+  }else setText($('specName'),'nobody left');
   $('specPrev').disabled=list.length<2;
   $('specNext').disabled=list.length<2;
-  $('deadSub').textContent='Q / E or ← → to switch · '+(list.length>1?'drag to look around':'waiting for the round to end')+' · you play next round';
-  $('crosshair').style.opacity=0;
+  setText($('deadSub'),'Q / E or ← → to switch · '+(list.length>1?'drag to look around':'waiting for the round to end')+' · you play next round');
+  setStyle($('crosshair'),'opacity',0);
   $('specTouch').classList.toggle('on',isTouch()&&list.length>1);
 }
 export function updateHUD(){
   var m=MODES[G.mode];
-  $('hMode').textContent='ROUND '+(G.ridx+1)+'/'+Math.max(1,G.order.length)+' · '+m.name;
-  $('hMode').style.color=m.col;
+  setText($('hMode'),'ROUND '+(G.ridx+1)+'/'+Math.max(1,G.order.length)+' · '+m.name);
+  setStyle($('hMode'),'color',m.col);
   var t=Math.max(0,G.timer),tEl=$('hTimer');
-  tEl.textContent=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+  setText(tEl,Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'));
   tEl.classList.toggle('low',t<10);
-  var sub=m.tag,p=me();
+  var sub=m.tag,p=me(),out=isOut();
   if(G.mode==='freeze')sub=['GREEN — RUN!','TURNING…','RED — FREEZE!'][G.ph];
-  if(G.mode==='freeze'&&!isOut()&&p)sub+=p.finished?' · SAFE':' · '+Math.max(0,Math.ceil(GOAL_Z-p.z))+'m to go';
+  if(G.mode==='freeze'&&!out&&p)sub+=p.finished?' · SAFE':' · '+Math.max(0,Math.ceil(GOAL_Z-p.z))+'m to go';
   if(G.mode==='lava'){
     var wp=players.get(G.camTarget)||p,height=wp?wp.y:0;
-    sub='Lava '+G.lavaH.toFixed(1)+'m · '+(isOut()?'watching':'you')+' '+height.toFixed(1)+'m · '+Math.max(0,height-G.lavaH).toFixed(1)+'m clearance';
+    sub='Lava '+G.lavaH.toFixed(1)+'m · '+(out?'watching':'you')+' '+height.toFixed(1)+'m · '+Math.max(0,height-G.lavaH).toFixed(1)+'m clearance';
   }
-  if(isOut())sub=(p&&!p.alive&&!p.spec)?'Eliminated · spectating':'Spectating · you join next round';
-  $('hSub').textContent=sub;
+  if(out)sub=(p&&!p.alive&&!p.spec)?'Eliminated · spectating':'Spectating · you join next round';
   var h=G.holder?players.get(G.holder):null;
   if(G.mode==='tag'&&h){
     var mine=h.id===ME;
-    $('hHolder').textContent=(mine?'You have':h.name+' has')+' the potato · '+Math.max(0,Math.ceil(G.fuse))+'s';
-    if(!isOut()){
+    setText($('hHolder'),(mine?'You have':h.name+' has')+' the potato · '+Math.max(0,Math.ceil(G.fuse))+'s');
+    if(!out){
       var prev=G.backT>0&&players.get(G.prevHolder);
       sub=!mine?'Keep away from '+h.name:G.passCd>0?'You can pass in '+G.passCd.toFixed(1)+'s':
         'Touch someone to pass it'+(prev&&prev.alive?' (not back to '+prev.name+' yet)':'');
-      $('hSub').textContent=sub;
     }
-    $('hFuse').firstChild.style.transform='scaleX('+clamp(G.fuse/Math.max(1,G.tt),0,1).toFixed(3)+')';
-  }else $('hHolder').textContent='';
+    setStyle($('hFuse').firstChild,'transform','scaleX('+clamp(G.fuse/Math.max(1,G.tt),0,1).toFixed(3)+')');
+  }else setText($('hHolder'),'');
   $('hFuse').classList.toggle('on',G.mode==='tag'&&!!h);
-  $('hAlive').textContent=aliveList().length+' alive · '+players.size+' players';
-  $('hRole').textContent=NET.role==='host'?(NET.code?'HOST · '+NET.code:'SOLO HOST'):'GUEST · '+NET.code;
+  setText($('hSub'),sub);
+  setText($('hAlive'),aliveList().length+' alive · '+players.size+' players');
+  setText($('hRole'),NET.role==='host'?(NET.code?'HOST · '+NET.code:'SOLO HOST'):'GUEST · '+NET.code);
   var ranked=partList().sort(function(a,b){return b.score-a.score;}),box=$('sbRows');
   if(box.childElementCount!==ranked.length){
     box.innerHTML='';
@@ -249,10 +249,10 @@ export function updateHUD(){
   ranked.forEach(function(q,i){
     var r=box.children[i];if(!r)return;
     r.classList.toggle('dead',!q.alive);
-    r.classList.toggle('watched',isOut()&&q.id===G.camTarget);
-    r.children[0].style.background=q.alive?q.col:PAL.line;
-    r.children[1].textContent=q.name+(q.id===ME?' •':'');
-    r.children[2].textContent=q.score;
+    r.classList.toggle('watched',out&&q.id===G.camTarget);
+    setStyle(r.children[0],'background',q.alive?q.col:PAL.line);
+    setText(r.children[1],q.name+(q.id===ME?' •':''));
+    setText(r.children[2],q.score);
   });
   if($('scoreboard').classList.contains('on')){
     var fs=$('fsRows');fs.innerHTML='';
@@ -269,8 +269,8 @@ export function updateHUD(){
   if(G.mode==='lava'&&p&&p.alive)o=clamp(1-(p.y-G.lavaH)/3.5,0,1)*.55;
   if(G.mode==='tag'&&h&&p&&p.alive&&!p.spec)
     o=h===p?.3+.45*clamp(1-G.fuse/Math.max(1,G.tt),0,1):clamp(1-Math.hypot(h.x-p.x,h.z-p.z)/6,0,1)*.4;
-  if(isOut())o=Math.max(o,.4);
-  $('vig').style.opacity=o;
+  if(out)o=Math.max(o,.4);
+  setStyle($('vig'),'opacity',o);
 }
 export function leaveToMenu(){
   if(NET.role==='guest'&&NET.hostConn)netSend(NET.hostConn,{t:'bye'});

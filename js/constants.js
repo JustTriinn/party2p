@@ -14,7 +14,7 @@ export const MODES={
   tile:{name:'TNT RUN',col:PAL.amber,time:75,tag:'Every tile you touch falls a moment later — keep moving'},
   freeze:{name:'RED LIGHT',col:PAL.red,time:100,tag:'Run on green — freeze on red'},
   tag:{name:'HOT POTATO',col:PAL.magenta,time:95,tag:'Pass the potato before it bursts — it keeps cooking through every pass'},
-  lava:{name:'FLOOR IS LAVA',col:PAL.orange,time:85,tag:'Random parkour tower each round — hop the winding pads up, beacon marks the summit'}
+  lava:{name:'FLOOR IS LAVA',col:PAL.orange,time:85,tag:'A new parkour tower each round — first to the summit wins, beacon marks the spot'}
 };
 export const MKEYS=['tile','freeze','tag','lava'];
 /* fail = chance per second of red that a RED LIGHT bot twitches and is caught
