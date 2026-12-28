@@ -1,11 +1,11 @@
 /* party2p — potato module: the hot potato itself.
    There is only ever one, so a single object sits in the holder's arms, in your
    own hands in first person, or flies between two beans when it is passed. */
-import {PAL} from './constants.js';
+import {PAL,BLAST} from './constants.js';
 import {clamp,lerp,rnd,lin,now} from './utils.js';
 import {scene,camera,potatoLight} from './renderer.js';
 import {GEO,mesh} from './assets.js';
-import {G,players} from './state.js';
+import {G,ME,players} from './state.js';
 import {AGEO,stdA,soft} from './avatars.js';
 import {burst} from './confetti.js';
 import {A} from './audio.js';
@@ -81,6 +81,18 @@ function arrowTex(){
 var mark=new THREE.Sprite(new THREE.SpriteMaterial({map:arrowTex(),color:lin(PAL.orange),transparent:true,depthTest:false,fog:false}));
 mark.scale.set(.55,.55,1);mark.renderOrder=11;mark.visible=false;scene.add(mark);
 
+/* how far the burst reaches, drawn on the floor around the holder; after the burst
+   the same ring races outwards as the shock wave */
+var zone=new THREE.Group();zone.visible=false;zone.rotation.x=-Math.PI/2;scene.add(zone);
+function zoneMat(){return new THREE.MeshBasicMaterial({color:lin(PAL.orange),transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide});}
+var fill=mesh(GEO.circle,zoneMat(),0,0,0,2,2,1,zone),rim=mesh(new THREE.RingGeometry(.955,1,72),zoneMat(),0,0,.004,1,1,1,zone);
+var _col=new THREE.Color(),wave=0,hotRed=lin(PAL.red),cool=lin(PAL.orange).lerp(hotRed,.55);
+function drawZone(x,z,size,line,tint,col){
+  zone.visible=true;zone.position.set(x,.04,z);zone.scale.set(size,size,1);
+  rim.material.opacity=line;fill.material.opacity=tint;
+  fill.material.color.copy(col);rim.material.color.copy(col);
+}
+
 /* steam */
 var puffs=[],puffT=0,sTex=dotTex();
 for(var i=0;i<16;i++){
@@ -107,7 +119,7 @@ export function potatoBoom(x,y,z){
   burst(x,y+1,z,22,'#9a6232',7,9);  /* skin */
   burst(x,y+1,z,18,PAL.orange,6,8);
   pot.position.set(x,y+1,z);for(var i=0;i<8;i++)puff(.9);
-  potatoLight.position.set(x,y+1.6,z);flash=1;pot.visible=false;
+  potatoLight.position.set(x,y+1.6,z);flash=1;pot.visible=false;wave=1;zone.position.set(x,.04,z);
 }
 /* runs after the camera has moved, so the first-person potato never lags behind */
 export function potatoUpdate(dt){
@@ -121,9 +133,13 @@ export function potatoUpdate(dt){
   flash=Math.max(0,flash-dt*2.5);
   var p=G.mode==='tag'&&G.phase==='play'&&G.holder?players.get(G.holder):null;
   if(!p||!p.alive||!p.parts){
-    pot.visible=hands.visible=mark.visible=false;fly=0;potatoLight.intensity=flash*9;return;
+    pot.visible=hands.visible=mark.visible=false;fly=0;potatoLight.intensity=flash*9;
+    wave=G.mode==='tag'?Math.max(0,wave-dt*2.2):0;
+    if(wave>0)drawZone(zone.position.x,zone.position.z,BLAST*(1-wave*wave*.8),wave,wave*.5,cool);
+    else zone.visible=false;
+    return;
   }
-  var heat=potatoHeat(),mine=p.id===G.camTarget;
+  var heat=potatoHeat(),mine=p.id===ME&&p.id===G.camTarget;
   uHeat.value=heat;
   var shiver=heat*heat*.022,jx=rnd(-shiver,shiver),jy=rnd(-shiver,shiver);
   if(mine){
@@ -159,6 +175,9 @@ export function potatoUpdate(dt){
   mark.position.set(p.rx,p.ry+2.95+Math.sin(now()*4)*.09,p.rz);
   potatoLight.position.set(pot.position.x,pot.position.y+.5,pot.position.z);
   potatoLight.intensity=Math.max(flash*9,(mine?.35:.8)+heat*(mine?.8:2));
+  /* the ring reddens as the potato cooks and pulses through the last seconds */
+  var beat=G.fuse<3.5?.5+.5*Math.sin(now()*13):0;
+  wave=0;drawZone(p.rx,p.rz,BLAST,.65+heat*.15+beat*.2,.07+heat*.12+beat*.14,_col.copy(cool).lerp(hotRed,heat));
   puffT-=dt;
   if(puffT<=0){puffT=lerp(.24,.07,heat);puff(mine?.07:.26);}
   /* ticks speed up as it cooks, and get louder the closer it is */

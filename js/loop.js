@@ -16,6 +16,12 @@ import {updateLighting} from './lighting.js';
 import {watchQuality} from './graphics.js';
 import {UI,updateHUD,updateFps,showScreen,toast,leaveToMenu,exitLock} from './ui.js';
 import {resolveSpectate} from './spectate.js';
+import {shopTick} from './shop.js';
+import {royaleMe,royaleTick,royaleSnap} from './royale.js';
+import {raceClock} from './race.js';
+import {raceFx} from './race-look.js';
+import {royaleFx} from './royale-look.js';
+import {musicUpdate} from './music.js';
 
 var prevT=performance.now();
 export function frame(){
@@ -32,7 +38,7 @@ function tick(dt){
        reserved and an attempt is really in flight — never after a handled failure. */
     if(!NET.welcomed){
       G.joinT-=dt;
-      if(G.joinT<=0){G.joinT=.7;netSend(NET.hostConn,{t:'hello',n:S.name,c:S.col,cid:CID});}
+      if(G.joinT<=0){G.joinT=.7;netSend(NET.hostConn,{t:'hello',n:S.name,c:S.col,w:S.wear,cid:CID});}
       /* Backstop only. net.js owns the give-up decision: it runs up to three
          direct attempts (each with its own ICE watchdog) and then the relay
          fallback. A 20s timer here used to fire mid-attempt and kill the join
@@ -63,7 +69,7 @@ function tick(dt){
     });
   }
   if(G.phase==='countdown'&&!soloPause){
-    G.cd-=gdt;
+    G.cd-=gdt;if(G.mode==='race')raceClock(gdt);
     var n=Math.max(0,Math.ceil(G.cd));
     if(n!==G.countN&&n>0){G.countN=n;if(NET.role==='host')netEvent('count',{n:n});}
     simMe(gdt);
@@ -72,20 +78,24 @@ function tick(dt){
       if(G.mode==='tag'){var a=aliveList();if(a.length)issuePotato(pick(a).id);}
     }else if(NET.role==='guest'&&G.cd<-.6)G.phase='play';
   }else if(G.phase==='play'&&!soloPause){
+    if(G.mode==='race')raceClock(gdt);
     simMe(gdt);
+    if(G.mode==='royale'){royaleTick(gdt);royaleMe(gdt);}
     if(NET.role==='host'){
       G.timer-=gdt;simBots(gdt);hostModes(gdt);
       G.snapT-=dt;
       if(G.snapT<=0&&NET.conns.size){
         G.snapT=1/15;
         var ps=partList().map(function(p){
-          var fl=(p.alive?1:0)|(p.finished?2:0)|(G.holder===p.id?4:0)|(clamp(Math.round(p.speed),0,31)<<3);
+          var fl=(p.alive?1:0)|(p.finished?2:0)|(G.holder===p.id?4:0)|(clamp(Math.round(p.speed),0,31)<<3)|(p.tum>0?256:0)|(p.cr<<9);
           return [p.id,+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2),+p.yaw.toFixed(1),fl];
         });
         var st={};
         if(G.mode==='freeze')st.ph=G.ph;
         if(G.mode==='tag'){st.h=G.holder;st.et=+G.fuse.toFixed(1);st.pc=+G.passCd.toFixed(2);st.bt=+G.backT.toFixed(2);st.ph2=G.prevHolder;}
         if(G.mode==='tile')st.sd=G.sudden;
+        if(G.mode==='race')st.rt=+G.raceT.toFixed(3);
+        if(G.mode==='royale')st.ry=royaleSnap();
         if(G.mode==='lava')st.lh=+G.lavaH.toFixed(2);
         netBroadcast({t:'snap',ps:ps,st:st,tm:+G.timer.toFixed(1)});
       }
@@ -94,11 +104,12 @@ function tick(dt){
       var p=me();
       if(G.psT<=0&&NET.hostConn&&p){
         G.psT=1/20;
-        netSend(NET.hostConn,{t:'ps',p:[+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2)],y:+p.yaw.toFixed(1),g:p.grounded?1:0,s:+p.speed.toFixed(1)});
+        netSend(NET.hostConn,{t:'ps',p:[+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2)],y:+p.yaw.toFixed(1),m:+(Math.atan2(p.vx,p.vz)*180/Math.PI).toFixed(1),g:p.grounded?1:0,k:p.tum>0?1:0,s:+p.speed.toFixed(1),c:p.cr});
       }
       var k=clamp(dt*12,0,1);
       players.forEach(function(q){
         if(q.id===ME)return;
+        if(G.mode==='race'&&Math.hypot(q.tx-q.x,q.tz-q.z)>7){q.x=q.tx;q.y=q.ty;q.z=q.tz;} /* back at the start */
         q.x=lerp(q.x,q.tx,k);q.y=lerp(q.y,q.ty,k);q.z=lerp(q.z,q.tz,k);
         q.yaw=angLerp(q.yaw,q.tyaw,k);
       });
@@ -111,7 +122,9 @@ function tick(dt){
       if(G.reT<=0){
         if(G.ridx+1<G.order.length){G.ridx++;beginRound();}
         else{
-          var rows=partList().map(function(p){return [p.id,p.score];}).sort(function(a,b){return b[1]-a[1]||a[0].localeCompare(b[0]);});
+          /* on equal points a real player goes before a bot; winners() in state.js says who shares the win */
+          var rows=partList().sort(function(a,b){return b.score-a.score||a.bot-b.bot||a.id.localeCompare(b.id);})
+            .map(function(p){return [p.id,p.score];});
           netEvent('podium',{rows:rows});
         }
       }
@@ -136,7 +149,7 @@ function tick(dt){
       avatarUpdate(b,dt);
     });
   }
-  players.forEach(function(p){avatarUpdate(p,dt);});
+  players.forEach(function(p){avatarUpdate(p,dt);});shopTick(dt);
   tileFx(soloPause?0:gdt);   /* tiles must not fall while the game is paused */
   trackFx(gdt);confettiUpdate(dt);
   DECOR.forEach(function(d){d.ang+=d.spin*dt;d.m.rotation.y=d.ang;d.m.position.y=d.y+Math.sin(now()*.5+d.bob)*(d.amp==null?.3:d.amp);});
@@ -150,9 +163,10 @@ function tick(dt){
     if(beaconRing){beaconRing.material.opacity=.26+Math.sin(now()*2.4+1)*.14;beaconRing.rotation.z+=dt*.5;}
     if(Math.random()<dt*10)burst(rnd(-15,15),G.lavaH+.1,rnd(-15,15),3,PAL.orange,1.6,3.2);
   }else lavaLight.intensity=0;
-  cameraUpdate(dt);potatoUpdate(dt);updateLighting();
+  cameraUpdate(dt);potatoUpdate(dt);royaleFx(soloPause?0:gdt);raceFx();updateLighting();
   if(G.screen==='hud')updateHUD();
   else{setStyle($('vig'),'opacity',0);$('deadBanner').classList.remove('on');}
+  musicUpdate();
 }
 /* The watchdogs in tick() are driven purely by incoming traffic, and ps/snap only
    flow during a round, so an idle party needs this to stay connected. It runs on

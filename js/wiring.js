@@ -7,10 +7,12 @@ import {NET,netSend,netShutdown,netEvent,broadcastRoster,broadcastSettings,hostP
 import {cycleSpectate} from './spectate.js';
 import {syncBots,startMatch} from './match.js';
 import {lobbyAvatars,refreshName} from './avatars.js';
-import {UI,showScreen,refreshLobby,refreshPause,refreshGraphics,toast,leaveToMenu,goMenu,renderRandom} from './ui.js';
+import {UI,showScreen,fitScreen,isTouch,refreshLobby,refreshSound,refreshSettings,refreshGraphics,toast,leaveToMenu,goMenu,renderRandom} from './ui.js';
 import {watchParties,pickRandom,refreshListing} from './lobby.js';
 import {renderer,camera,Post,applyPixelRatio} from './renderer.js';
 import {setPreset,setOption} from './graphics.js';
+import {setVolume,keepVolume,setMuted,setFov,setSens,setInvert} from './settings.js';
+import {openShop,closeShop} from './shop.js';
 
 export function applyName(){
   var v=$('myName').value.trim().slice(0,14);if(!v)return;
@@ -27,9 +29,7 @@ export function setColor(i){
   refreshLobby();
 }
 export function toggleMute(){
-  A.init();
-  var off=A.toggle(),b=$('muteBtn');
-  b.textContent=off?'SOUND: OFF':'SOUND: ON';b.classList.toggle('off',off);
+  A.init();setMuted(!A.muted);refreshSound();
 }
 export function resume(){G.paused=false;showScreen('hud');}
 export function doJoin(){
@@ -39,12 +39,6 @@ export function doJoin(){
   joinParty(code);
 }
 export function bindUI(){
-  var cols=[PAL.magenta,PAL.cyan,PAL.acid,PAL.amber,PAL.violet,PAL.orange],ci=0,tl=$('titleLetters');
-  'PARTY2P'.split('').forEach(function(ch){
-    var sp=ch===' ',s=el('span',null,sp?'\u00a0':ch);
-    if(!sp){s.style.color=cols[ci%cols.length];s.style.animationDelay=(ci*.13)+'s';ci++;}
-    tl.appendChild(s);
-  });
   var sw=$('swatches');
   PCOLS.forEach(function(c,i){
     var b=el('button','sw');b.style.background=c;b.title='Colour '+(i+1);
@@ -112,11 +106,15 @@ export function bindUI(){
   click('btnRestart',function(){if(NET.role==='host'){G.paused=false;startMatch(true);}});
   click('btnPauseHow',function(){UI.howBack='pause';showScreen('howto');});
   click('btnPauseLeave',leaveToMenu);
-  click('btnGfx',function(){UI.gfxBack='menu';showScreen('graphics');});
-  click('btnPauseGfx',function(){UI.gfxBack='pause';showScreen('graphics');});
-  click('btnGfxBack',function(){showScreen(UI.gfxBack);});
+  click('btnShop',openShop);click('coinChip',openShop);click('btnShopBack',closeShop);
+  click('btnSettings',function(){UI.setBack='menu';showScreen('settings');});
+  click('btnPauseSettings',function(){UI.setBack='pause';showScreen('settings');});
+  click('btnSetBack',function(){showScreen(UI.setBack);});
+  Array.prototype.forEach.call($('setTabs').children,function(b){
+    b.onclick=function(){A.sfx('click');UI.setPane=b.dataset.pane;refreshSettings();$('scr-settings').scrollTop=0;fitScreen();};
+  });
   Array.prototype.forEach.call($('gfxPreset').children,function(b){b.onclick=function(){A.sfx('click');setPreset(b.dataset.p);refreshGraphics();};});
-  Array.prototype.forEach.call(document.querySelectorAll('#scr-graphics [data-gfx] button'),function(b){
+  Array.prototype.forEach.call(document.querySelectorAll('#scr-settings [data-gfx] button'),function(b){
     b.onclick=function(){A.sfx('click');setOption(b.parentNode.dataset.gfx,+b.dataset.v);refreshGraphics();};
   });
   $('resRange').oninput=function(e){$('resVal').textContent=e.target.value;};
@@ -124,10 +122,21 @@ export function bindUI(){
   $('brightRange').oninput=function(e){setOption('bright',+e.target.value);refreshGraphics();};
   $('specPrev').onclick=function(e){e.stopPropagation();A.init();A.resume();cycleSpectate(-1);};
   $('specNext').onclick=function(e){e.stopPropagation();A.init();A.resume();cycleSpectate(1);};
-  $('sensRange').oninput=function(e){S.sens=+e.target.value;$('sensVal').textContent=S.sens.toFixed(1);};
-  $('fovRange').oninput=function(e){S.fov=+e.target.value;$('fovVal').textContent=Math.round(S.fov);};
-  Array.prototype.forEach.call($('invSeg').children,function(b){b.onclick=function(){A.sfx('click');S.invert=+b.dataset.i;refreshPause();};});
+  $('volRange').oninput=function(e){A.init();A.resume();setVolume(e.target.value/100);refreshSound();};
+  $('volRange').onchange=function(){keepVolume();A.sfx('click');};
+  $('sensRange').oninput=function(e){setSens(+e.target.value);$('sensVal').textContent=S.sens.toFixed(2);};
+  $('fovRange').oninput=function(e){setFov(+e.target.value);$('fovVal').textContent=Math.round(S.fov);};
+  Array.prototype.forEach.call($('invSeg').children,function(b){b.onclick=function(){A.sfx('click');setInvert(+b.dataset.i);refreshSettings();};});
+  /* phones only, and not on an iPhone that lacks it; hides the browser's bars */
+  if(isTouch()&&document.fullscreenEnabled){
+    $('fsBtn').hidden=false;
+    $('fsBtn').onclick=function(){
+      var p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'});
+      if(p)p.catch(function(){});
+    };
+  }
   $('muteBtn').onclick=function(){A.init();A.resume();toggleMute();};
+  refreshSound();
   $('joinCode').addEventListener('input',function(e){e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);});
   $('chatin').addEventListener('blur',function(){$('chatin').classList.remove('on');});
   addEventListener('resize',onResize);
@@ -141,4 +150,5 @@ export function onResize(){
   renderer.setSize(innerWidth,innerHeight);
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   Post.resize();
+  fitScreen();
 }

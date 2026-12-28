@@ -1,0 +1,276 @@
+/* party2p — LAST MAN STANDING bots (host only)
+   A bot looks around a few times a second, picks one thing to do (get inside the
+   zone, fight, heal, fetch loot, roam) and walks there along a path over a grid of
+   1 m cells, so it finds doorways and goes round rocks. It only knows what it could
+   see or hear: someone in a bush is invisible to it until they shoot.
+   Tuning is DIFFS[..].roy:
+     dmg   = share of normal damage its bullets do
+     aim   = how far off its shots go, in degrees
+     react = seconds from seeing someone to the first shot
+     sight = metres it notices people at
+     push  = how eagerly it goes after fights and noise, 0 to 1
+   State is p.rb, made anew each round. */
+import {DIFFS} from './constants.js';
+import {clamp,rnd,pick} from './utils.js';
+import {S,G,players,aliveList,LOW} from './state.js';
+import {stepPlayer,crouchStep} from './sim.js';
+import {map,heightAt,solidAt,bushAt,clearLine,zoneAt} from './royale-map.js';
+import {GUNS,items,heldGun,eyeY,shoot,startHeal,startReload,wants,hiddenFrom} from './royale.js';
+
+/* ---- path grid ---- */
+var N=176,H=N/2,grid=null,gridFor=null;
+var cost=new Float32Array(N*N),from=new Int32Array(N*N),stamp=new Uint32Array(N*N),run=0,heap=[],planned=false;
+function nav(){
+  if(gridFor===map)return grid;
+  grid=new Uint8Array(N*N);                /* 1 = blocked */
+  for(var j=0;j<N;j++)for(var i=0;i<N;i++){
+    var x=i-H+.5,z=j-H+.5;
+    grid[j*N+i]=heightAt(x,z)<-1.1||solidAt(x,z,.34)?1:0;
+  }
+  gridFor=map;return grid;
+}
+/* plan ahead: building the grid takes a moment, better during the countdown */
+export function prepareBots(){nav();}
+function cell(x,z){
+  var i=Math.floor(x+H),j=Math.floor(z+H);
+  return i<0||j<0||i>=N||j>=N?-1:j*N+i;
+}
+function open(x,z){var k=cell(x,z);return k>=0&&!nav()[k];}
+/* the free cell nearest to a point */
+function near(x,z){
+  var k=cell(x,z);if(k>=0&&!grid[k])return k;
+  var best=-1,bd=1e9;
+  for(var a=-3;a<=3;a++)for(var b=-3;b<=3;b++){
+    k=cell(x+a,z+b);if(k<0||grid[k])continue;
+    var d=a*a+b*b;if(d<bd){bd=d;best=k;}
+  }
+  return best;
+}
+function straight(ax,az,bx,bz){
+  var l=Math.hypot(bx-ax,bz-az),n=Math.ceil(l/.35);
+  for(var i=1;i<=n;i++)if(!open(ax+(bx-ax)*i/n,az+(bz-az)*i/n))return false;
+  return true;
+}
+function push(k,f){
+  var i=heap.length;heap.push([f,k]);
+  while(i){var p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;var t=heap[p];heap[p]=heap[i];heap[i]=t;i=p;}
+}
+function pop(){
+  var top=heap[0],last=heap.pop();if(!heap.length)return top[1];
+  heap[0]=last;
+  for(var i=0;;){
+    var l=2*i+1,m=i;
+    if(l<heap.length&&heap[l][0]<heap[m][0])m=l;
+    if(l+1<heap.length&&heap[l+1][0]<heap[m][0])m=l+1;
+    if(m===i)break;
+    var t=heap[m];heap[m]=heap[i];heap[i]=t;i=m;
+  }
+  return top[1];
+}
+var DI=[1,-1,0,0,1,1,-1,-1],DJ=[0,0,1,-1,1,-1,1,-1];
+function findPath(ax,az,bx,bz){
+  nav();
+  var a=near(ax,az),b=near(bx,bz),k,c;if(a<0||b<0)return null;
+  var ti=b%N,tj=(b/N)|0;
+  function far(k){var x=Math.abs(k%N-ti),y=Math.abs(((k/N)|0)-tj);return Math.max(x,y)+.414*Math.min(x,y);}
+  run++;heap.length=0;stamp[a]=run;cost[a]=0;from[a]=-1;push(a,far(a));
+  for(var seen=0;heap.length&&seen<14000;seen++){
+    k=pop();if(k===b)break;
+    var i=k%N,j=(k/N)|0;
+    for(var n=0;n<8;n++){
+      var x=i+DI[n],y=j+DJ[n];if(x<0||y<0||x>=N||y>=N)continue;
+      var q=y*N+x;if(grid[q])continue;
+      if(n>3&&(grid[j*N+x]||grid[y*N+i]))continue;   /* no squeezing past corners */
+      c=cost[k]+(n>3?1.414:1);
+      if(stamp[q]===run&&cost[q]<=c)continue;
+      stamp[q]=run;cost[q]=c;from[q]=k;push(q,c+far(q));
+    }
+  }
+  if(stamp[b]!==run)return null;
+  var out=[[bx,bz]];
+  if(!open(bx,bz))out=[];
+  for(k=b;k>=0&&k!==a;k=from[k])out.push([k%N-H+.5,((k/N)|0)-H+.5]);
+  return out.reverse();
+}
+/* direction to walk to get to (x,z); [0,0] once there */
+function walk(p,b,x,z,dt){
+  var l=Math.hypot(x-p.x,z-p.z);
+  if(l<.5){b.path=null;return [0,0];}
+  if(!b.path||Math.hypot(b.tx-x,b.tz-z)>2||b.pathT<=0){
+    if(l<14&&straight(p.x,p.z,x,z))b.path=[[x,z]];
+    else if(!planned){planned=true;b.path=findPath(p.x,p.z,x,z)||null;if(!b.path){b.goalT=0;b.bad=(b.bad||0)+1;}}
+    if(b.path){b.tx=x;b.tz=z;b.pathT=5;}
+  }
+  b.pathT-=dt;
+  if(!b.path||!b.path.length)return [0,0];
+  /* cut corners: head for the furthest of the next few points in a straight line */
+  b.cutT-=dt;
+  if(b.cutT<=0){
+    b.cutT=.12;
+    for(var n=Math.min(b.path.length-1,9);n>0;n--)if(straight(p.x,p.z,b.path[n][0],b.path[n][1])){b.path.splice(0,n);break;}
+  }
+  var q=b.path[0],dx=q[0]-p.x,dz=q[1]-p.z,d=Math.hypot(dx,dz);
+  if(d<.35&&b.path.length>1){b.path.shift();return walk(p,b,x,z,0);}
+  return d<.01?[0,0]:[dx/d,dz/d];
+}
+/* ---- senses ---- */
+function sees(p,q,d,b){
+  /* busy finding a gun at first, so nobody is hunted down in the opening seconds */
+  var l=Math.hypot(q.x-p.x,q.z-p.z),far=d.sight*clamp(.3+G.zt/45,0,1)*(q.cr===1&&b.tgt!==q?.7:1),ey=eyeY(p);   /* crouched is harder to notice */
+  if(l>(q.r.reveal>0?far*1.3:far)||hiddenFrom(q,p))return false;
+  if(l>7&&b.tgt!==q){                      /* not behind its back */
+    var a=Math.atan2(q.x-p.x,q.z-p.z)*180/Math.PI,o=Math.abs(((a-b.yaw+540)%360+360)%360-180);
+    if(o>75)return false;
+  }
+  return clearLine(p.x,ey,p.z,q.x,q.y+1-.3*q.low,q.z)||clearLine(p.x,ey,p.z,q.x,q.y+1.6-LOW*q.low,q.z);
+}
+export function botHurt(p,by){
+  var b=p.rb;if(!b)return;
+  b.lostT=0;b.last=[by.x,by.z];b.turnT=.8;   /* turns to where it came from */
+  if(!b.tgt)b.seen=-.15;
+}
+/* a gunshot carries: some come to look */
+export function botsHear(who){
+  players.forEach(function(p){
+    var b=p.rb;if(!p.bot||!p.alive||!b||p===who||b.tgt)return;
+    var l=Math.hypot(who.x-p.x,who.z-p.z);
+    if(l<45&&Math.random()<DIFFS[S.diff].roy.push*.12){b.goal=[who.x+rnd(-5,5),who.z+rnd(-5,5)];b.goalT=9;b.kind='noise';}
+  });
+}
+function pickGoal(p,b,d){
+  var r=p.r,z=zoneAt(G.zt+9),best=null,bs=0,armed=r.slots[0]||r.slots[1];
+  items.forEach(function(o){
+    if(!wants(p,o))return;
+    var l=Math.hypot(o.x-p.x,o.z-p.z);
+    if(l>(armed?38:90)||Math.hypot(o.x-z.x,o.z-z.z)>z.r-1)return;
+    var s=heldGun(p),v=GUNS[o.t]?(armed?(o.t==='pistol'?12:30):100):o.t==='med'?(r.hp<60?90:26):(s&&s.s<GUNS[s.g].mag?50:8);
+    v=v/(6+l)*rnd(.8,1.2);
+    if(v>bs){bs=v;best=o;}
+  });
+  b.wait=0;
+  if(best){b.goal=[best.x,best.z];b.kind='loot';b.item=best.i;b.goalT=16;return;}
+  /* roam: now and then to a bush, and lie low there */
+  if(Math.random()<.3){
+    var bu=map.bushes.filter(function(o){return Math.hypot(o.x-z.x,o.z-z.z)<z.r-2&&Math.hypot(o.x-p.x,o.z-p.z)<30;});
+    if(bu.length){bu=pick(bu);b.goal=[bu.x,bu.z];b.kind='hide';b.goalT=14;b.wait=rnd(2,6)*(1.4-d.push);return;}
+  }
+  for(var t=0;t<12;t++){
+    var a=rnd(0,6.283),l=rnd(8,30),x=p.x+Math.sin(a)*l,q=p.z+Math.cos(a)*l;
+    if(Math.hypot(x-z.x,q-z.z)<Math.max(1,z.r*.85)&&open(x,q)){b.goal=[x,q];break;}
+    b.goal=[z.x,z.z];
+  }
+  b.kind='roam';b.goalT=12;b.wait=rnd(0,1.2);
+}
+function look(p,b,d){
+  var best=null,bs=1e9;
+  aliveList().forEach(function(q){
+    if(q===p||!q.r||!sees(p,q,d,b))return;
+    var l=Math.hypot(q.x-p.x,q.z-p.z)-(q===b.tgt?8:0);
+    if(l<bs){bs=l;best=q;}
+  });
+  if(best){
+    if(best!==b.tgt){b.tgt=best;b.seen=Math.min(0,b.seen);}
+    b.last=[best.x,best.z];b.lostT=0;b.sees=true;
+  }else{
+    b.sees=false;
+    if(b.tgt&&(!b.tgt.alive||b.lostT>1.6)){
+      if(b.tgt.alive&&Math.random()<d.push){b.goal=b.last.slice();b.goalT=7;b.kind='chase';b.wait=0;}
+      b.tgt=null;b.seen=0;
+    }
+  }
+}
+export function botsTick(){planned=false;}
+/* one bot, one step of dt */
+export function royaleBot(p,dt){
+  var r=p.r,D=DIFFS[S.diff],d=D.roy,b=p.rb;if(!r||!map)return;
+  if(!b)b=p.rb={yaw:p.yaw,pitch:0,tgt:null,seen:0,lostT:9,last:null,sees:false,lookT:rnd(0,.3),goal:null,goalT:0,wait:0,
+    path:null,pathT:0,cutT:0,tx:0,tz:0,side:Math.random()<.5?-1:1,sideT:0,burst:0,restT:0,turnT:0,stuckT:0,sx:p.x,sz:p.z,hop:false,kind:'',duck:false,slideT:rnd(2,6)};
+  b.lookT-=dt;b.lostT+=dt;b.goalT-=dt;b.restT-=dt;b.turnT-=dt;b.sideT-=dt;
+  if(b.lookT<=0){b.lookT=rnd(.14,.26);look(p,b,d);}
+  if(b.sees)b.seen+=dt;
+  var t=b.tgt,s=heldGun(p),z=zoneAt(G.zt+3.5),out=Math.hypot(p.x-z.x,p.z-z.z)>Math.max(.5,z.r-1.5),dir=[0,0],pace=1,want=null,pitch=0;
+  /* the better gun for the distance */
+  if(r.slots[0]&&r.slots[1]&&r.relT<=0&&r.shotT<=0){
+    var dist=t?Math.hypot(t.x-p.x,t.z-p.z):18,o=r.slots[1-r.cur];
+    if(o&&fit(o,dist)>fit(s,dist)+.25){r.cur=1-r.cur;r.shotT=.35;s=o;}
+  }
+  var loaded=s&&(s.m>0||s.s>0);
+  if(t){
+    var tl=Math.hypot(t.x-p.x,t.z-p.z);
+    if(b.sees||b.lostT<.6){
+      want=Math.atan2(t.x-p.x,t.z-p.z)*180/Math.PI;
+      pitch=Math.atan2(t.y+.95-.28*t.low-eyeY(p),Math.max(.3,tl))*180/Math.PI;
+    }
+    if(out)dir=walk(p,b,z.x,z.z,dt);
+    else if(!loaded){
+      /* no gun: grab one, or swing if there is no getting away */
+      if(tl<4){dir=walk(p,b,t.x,t.z,dt);if(tl<1.2)dir=[0,0];}
+      else{if(!b.goal||b.goalT<=0||b.kind!=='loot')pickGoal(p,b,d);dir=walk(p,b,b.goal[0],b.goal[1],dt);want=null;}
+    }else{
+      /* sidestep, and keep the distance the gun likes */
+      if(b.sideT<=0){b.sideT=rnd(.5,1.5);b.side=Math.random()<.5?-1:1;b.stand=Math.random()<.35*(1.2-d.push);b.duck=b.stand&&Math.random()<.6;}
+      var ux=(t.x-p.x)/Math.max(.1,tl),uz=(t.z-p.z)/Math.max(.1,tl),like=s.g==='shotgun'?6:s.g==='sniper'?32:s.g==='rifle'?18:12;
+      if(!b.sees&&b.last)dir=walk(p,b,b.last[0],b.last[1],dt);
+      else{
+        var go=clamp((tl-like)/6,-1,1)*(r.relT>0?-.6:1),dx=ux*go-uz*b.side*.8,dz=uz*go+ux*b.side*.8,l=Math.hypot(dx,dz)||1;
+        dx/=l;dz/=l;b.path=null;
+        if(!open(p.x+dx*1.1,p.z+dz*1.1)){b.side*=-1;b.sideT=.8;dx=-ux*.3;dz=-uz*.3;if(!open(p.x+dx,p.z+dz))dx=dz=0;}
+        dir=[dx,dz];pace=b.stand?0:.72;
+      }
+    }
+    if(b.sees&&b.seen>d.react&&b.turnT<=.5){
+      var off=Math.abs(((want-b.yaw+540)%360+360)%360-180);
+      if(loaded&&off<14&&b.restT<=0){
+        var err=d.aim*(1+t.speed/9)*(1+1.4*Math.exp(-(b.seen-d.react)*1.4))*(tl<6?1.5:1);
+        if(shoot(p,want,pitch,tl>10,err)){
+          if(--b.burst<=0){b.burst=s.g==='rifle'?(rnd(4,8)|0):s.g==='pistol'?(rnd(2,5)|0):1;b.restT=s.g==='rifle'?rnd(.35,.8):s.g==='pistol'?rnd(.25,.6):rnd(.1,.4);}
+          else b.restT=s.g==='pistol'?rnd(.05,.18):0;
+        }
+      }else if(!loaded&&tl<2.1&&off<40&&b.restT<=0&&shoot(p,want,pitch,false,0))b.restT=rnd(.25,.7);
+    }
+  }else{
+    if(s&&s.m<GUNS[s.g].mag*.6)startReload(p);
+    if(r.hp<65&&r.kits>0&&b.lostT>2&&r.healT<=0&&r.hurtT>1.5)startHeal(p);
+    if(b.turnT>0&&b.last)want=Math.atan2(b.last[0]-p.x,b.last[1]-p.z)*180/Math.PI;
+    if(out){dir=walk(p,b,z.x,z.z,dt);b.goal=null;}
+    else if(r.healT>0)dir=[0,0];
+    else{
+      if(b.goal&&b.kind==='loot'&&!items.some(function(o){return o.i===b.item;}))b.goal=null;
+      if(b.goal&&b.kind!=='loot'&&Math.hypot(b.goal[0]-p.x,b.goal[1]-p.z)<1){
+        b.wait-=dt;if(b.wait<=0)b.goal=null;
+      }
+      if(!b.goal||b.goalT<=0)pickGoal(p,b,d);
+      dir=walk(p,b,b.goal[0],b.goal[1],dt);
+      pace=b.kind==='roam'?.8:1;
+    }
+  }
+  if(want===null&&(dir[0]||dir[1]))want=Math.atan2(dir[0],dir[1])*180/Math.PI;
+  /* not getting anywhere: hop, then think again */
+  var hop=false;b.stuckT+=dt;
+  if(b.stuckT>.7){
+    var moved=Math.hypot(p.x-b.sx,p.z-b.sz);
+    if(moved<.35&&(dir[0]||dir[1])&&pace>.3){hop=true;b.path=null;if(b.hop){b.goal=null;b.side*=-1;}b.hop=true;}else b.hop=false;
+    b.stuckT=0;b.sx=p.x;b.sz=p.z;
+  }
+  if(r.healT>0)pace*=.5;
+  /* down for a steadier shot, to use a medkit or to lie low; now and then a slide
+     to dodge while in a fight, or to get back into the zone */
+  b.slideT-=dt;
+  var moving=(dir[0]||dir[1])&&pace>.6,slide=p.slT>0||(b.slideT<=0&&moving&&(out||(t&&b.sees&&loaded)));
+  if(slide&&p.slT<=0){p.slArm=true;b.slideT=rnd(3,8)*(1.5-d.push);}
+  var down=slide||(t?b.duck&&b.stand&&b.sees&&!out:!out&&(r.healT>0||(b.kind==='hide'&&p.hid&&!moving))),bs=D.bs;
+  var c=crouchStep(p,dt,down,slide,dir[0],dir[1],hop);
+  if(p.cr===2){dir=[p.slx,p.slz];pace=1;}
+  if(c)bs*=c;
+  stepPlayer(p,dt,dir[0]*pace,dir[1]*pace,hop,bs);
+  if(want!==null){
+    var turn=((want-b.yaw+540)%360+360)%360-180,max=(t?300:420)*dt;
+    b.yaw+=clamp(turn,-max,max);
+  }
+  p.yaw=b.yaw;
+}
+/* how well a gun suits a distance */
+function fit(s,l){
+  if(!s||s.m+s.s<=0)return 0;
+  return s.g==='shotgun'?(l<9?1.2:.2):s.g==='sniper'?(l>24?1.2:.45):s.g==='rifle'?1:.6;
+}

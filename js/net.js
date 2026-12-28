@@ -1,11 +1,14 @@
 /* party2p — net module (split from the original single-file build) */
 import {PAL,PCOLS,MODES,DIFFS,LAVA_START,setGrid} from './constants.js';
-import {$,now} from './utils.js';
+import {raceSnap} from './race.js';
+import {royaleState,restoreRoyale,royaleFromGuest,takeSnap} from './royale.js';
+import {$,now,clamp} from './utils.js';
 import {S,G,players,me,ME,setME,mkPlayer,aliveList,partList,setPos,CID,inRound} from './state.js';
 import {A} from './audio.js';
 import {buildArena,setTileVisual,statuePhase,updatePadColors} from './world.js';
 import {buildAvatar,destroyAvatar,destroyAllAvatars,lobbyAvatars,refreshName} from './avatars.js';
 import {resetRound,checkEnd,eliminate,syncBots} from './match.js';
+import {goodWear} from './wear.js';
 import {toast,refreshLobby,showScreen,announce,leaveToMenu} from './ui.js';
 import {handleEvent} from './events.js';
 import {dropSession,relayBase,relayGuestSide,relayHostSide,h36} from './relay.js';
@@ -193,7 +196,7 @@ export function updateNetChip(){
   else c.textContent='offline';
 }
 export function rosterRows(){return Array.from(players.values()).map(function(p){
-  return {id:p.id,n:p.name,c:p.col,bot:p.bot,host:p.host,ready:p.ready,score:p.score,spec:p.spec};});}
+  return {id:p.id,n:p.name,c:p.col,w:p.wear,bot:p.bot,host:p.host,ready:p.ready,score:p.score,spec:p.spec};});}
 export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order,tempo:S.tempo};}
 /* the host's settings, taken only if they make sense: they end up on screen */
 export function takeSettings(s){
@@ -210,10 +213,10 @@ export function currentRoundState(){
   /* tw = tiles about to fall (index: seconds left), so a guest joining
      mid-round sees them go too */
   return {mode:G.mode,idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),tw:Object.assign({},G.tileW),ph:G.ph,holder:G.holder,
-    prevHolder:G.prevHolder,passCd:G.passCd,backT:G.backT,fuse:G.fuse,lavaH:G.lavaH,seed:G.lavaSeed,
+    prevHolder:G.prevHolder,passCd:G.passCd,backT:G.backT,fuse:G.fuse,lavaH:G.lavaH,seed:G.lavaSeed,raceT:G.raceT,
     timer:G.timer,tt:G.tt,alive:aliveList().map(function(p){return p.id;}),
     fin:partList().filter(function(p){return p.finished;}).map(function(p){return p.id;}),
-    sudden:G.sudden,
+    sudden:G.sudden,roy:G.mode==='royale'?royaleState():null,
     spawns:partList().map(function(p){return [p.id,[p.x,p.y,p.z]];})};
 }
 export function broadcastRoster(){netBroadcast({t:'ev',k:'roster',roster:rosterRows()});refreshLobby();}
@@ -223,9 +226,10 @@ export function mergeRoster(rows){
   rows.forEach(function(r){
     seen.add(r.id);
     var p=players.get(r.id);
-    if(!p){p=mkPlayer(r.id,r.n,r.c,r.bot,r.host);players.set(p.id,p);if(G.phase!=='lobby')buildAvatar(p);}
+    var w=goodWear(r.w);
+    if(!p){p=mkPlayer(r.id,r.n,r.c,r.bot,r.host);p.wear=w;players.set(p.id,p);if(G.phase!=='lobby')buildAvatar(p);}
     if(p.name!==r.n){p.name=r.n;refreshName(p);}
-    p.col=r.c;p.ready=r.ready;p.spec=r.spec;p.score=r.score;p.host=r.host;p.bot=r.bot;
+    p.col=r.c;p.wear=w;p.ready=r.ready;p.spec=r.spec;p.score=r.score;p.host=r.host;p.bot=r.bot;
   });
   Array.from(players.keys()).forEach(function(id){
     if(!seen.has(id)){destroyAvatar(players.get(id));players.delete(id);}
@@ -235,7 +239,7 @@ export function hostParty(solo){
   netShutdown();destroyAllAvatars();players.clear();
   NET.blocked.clear();   /* a fresh party forgets previous kicks */
   setME('H');
-  var p=mkPlayer('H',S.name,S.col,false,true);p.ready=true;players.set('H',p);
+  var p=mkPlayer('H',S.name,S.col,false,true);p.wear=S.wear;p.ready=true;players.set('H',p);
   G.solo=solo;S.bots=solo?5:3;NET.role='host';
   if(!solo){
     if(window.__noPeer||typeof Peer==='undefined'){toast('PeerJS unavailable — playing offline',PAL.amber);G.solo=true;}
@@ -286,7 +290,7 @@ function greetGuest(conn,md,viaRelay){
   var name=String((md&&(md.name||md.n))||'Player').slice(0,14);
   if(Array.from(players.values()).some(function(p){return p.name===name;}))name+=((Math.random()*9)|0);
   var p=mkPlayer(id,name,goodColour(md&&(md.col||md.c),PCOLS[players.size%PCOLS.length]));
-  p.cid=cid||'';
+  p.cid=cid||'';p.wear=goodWear(md&&md.w);
   p.spec=inRound();p.last=now();players.set(id,p);
   var wel={t:'welcome',id:id,roster:rosterRows(),phase:G.phase,settings:settingsObj()};
   if(p.spec)wel.round=currentRoundState();
@@ -321,11 +325,11 @@ function openHostRelay(gseed){
   try{hs=relayHostSide(relayBase(NET.code,gseed),function(short,rc,first){
     rc._relay=1;
     rc.on('data',function(d){
-      if(!rc._pid){if(d&&d.t==='hello')greetGuest(rc,{name:d.n,col:d.c,cid:d.cid},true);return;}
+      if(!rc._pid){if(d&&d.t==='hello')greetGuest(rc,{name:d.n,col:d.c,cid:d.cid,w:d.w},true);return;}
       hostData(rc,d);
     });
     rc.on('close',function(){if(!NET.closing)removeGuest(rc);});
-    if(first&&first.t==='hello'&&!rc._pid)greetGuest(rc,{name:first.n,col:first.c,cid:first.cid},true);
+    if(first&&first.t==='hello'&&!rc._pid)greetGuest(rc,{name:first.n,col:first.c,cid:first.cid,w:first.w},true);
   });}catch(e){return;}
   NET.relay.hosts.set(gseed,hs);
   /* Every failed direct attempt carries a different peer id, so one guest can
@@ -355,7 +359,7 @@ function startGuestRelay(code){
   joinStatus('Peer-to-peer was blocked by your networks, so both sides are routing through a public relay server. Expect a little extra lag.');
   rc.on('data',function(d){guestData(d);});
   rc.on('error',function(){if(!NET.welcomed)joinStatus('Relay route dropped. Ask the host to reload and host again, then rejoin.',true);});
-  rc.send({t:'hello',n:S.name,c:S.col,cid:CID});    /* loop.js keeps re-sending until welcomed */
+  rc.send({t:'hello',n:S.name,c:S.col,w:S.wear,cid:CID});    /* loop.js keeps re-sending until welcomed */
   setTimeout(function(){
     if(NET.role==='guest'&&!NET.welcomed){
       setDiag('relay failed');
@@ -517,7 +521,7 @@ function guestAttempt(code){
     if(gaveUp)return;
     NET.seed=peer.id||NET.seed;   /* the relay topic salt both sides need */
     signalled=true;setDiag('route…');
-    var conn=peer.connect(hostId(code),{reliable:true,serialization:'json',metadata:{name:S.name,col:S.col,cid:CID}});
+    var conn=peer.connect(hostId(code),{reliable:true,serialization:'json',metadata:{name:S.name,col:S.col,w:S.wear,cid:CID}});
     NET.hostConn=conn;
     var pc=conn.peerConnection;
     if(pc&&pc.addEventListener){
@@ -553,7 +557,7 @@ function guestAttempt(code){
       if(gaveUp)return;
       opened=true;clearWatch();setDiag('linked');
       joinStatus('Connected to the host — waiting for the lobby…');
-      netSend(conn,{t:'hello',n:S.name,c:S.col,cid:CID});
+      netSend(conn,{t:'hello',n:S.name,c:S.col,w:S.wear,cid:CID});
     });
     conn.on('data',guestData);
     conn.on('close',function(){
@@ -610,14 +614,17 @@ function hostData(conn,d){
   p.last=now();
   if(d.t==='ps'){
     p.x=d.p[0];p.y=d.p[1];p.z=d.p[2];p.tx=p.x;p.ty=p.y;p.tz=p.z;
-    p.speed=d.s||0;p.yaw=p.tyaw=d.y||0;p.grounded=!!d.g;
-    var yr=p.yaw*Math.PI/180;p.vx=Math.sin(yr)*p.speed;p.vz=Math.cos(yr)*p.speed;
+    p.speed=d.s||0;p.yaw=p.tyaw=d.y||0;p.grounded=!!d.g;p.tum=d.k?.1:0;p.cr=clamp(d.c|0,0,2);
+    /* m: heading of the movement, which is not where the player looks */
+    var yr=(d.m==null?p.yaw:+d.m||0)*Math.PI/180;p.vx=Math.sin(yr)*p.speed;p.vz=Math.cos(yr)*p.speed;
     if(p.y<-14&&p.alive&&G.phase==='play')eliminate(p,'fell');
   }else if(d.t==='ev'){
     if(d.k==='chat'){var m=String(d.m||'').slice(0,90);if(m){netBroadcast({t:'ev',k:'chat',n:p.name,m:m});handleEvent({k:'chat',n:p.name,m:m});}}
     else if(d.k==='ready'){p.ready=!!d.v;broadcastRoster();}
     else if(d.k==='setname'){p.name=String(d.n||p.name).slice(0,14)||p.name;refreshName(p);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
     else if(d.k==='setcolor'){p.col=goodColour(d.c,p.col);refreshName(p);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
+    else if(d.k==='setwear'){p.wear=goodWear(d.w);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
+    else if(d.k==='shot'||d.k==='act')royaleFromGuest(p,d);
   }else if(d.t==='bye')removeGuest(conn);
 }
 function guestData(d){
@@ -636,7 +643,7 @@ function guestData(d){
       if(r.tw)Object.keys(r.tw).forEach(function(key){var k=+key;if(G.tiles[k])G.tileW[k]=r.tw[key];});
       G.prevHolder=r.prevHolder||null;G.passCd=r.passCd||0;G.backT=r.backT||0;
       G.fuse=r.fuse!=null?r.fuse:G.tt;G.lavaH=G.lavaTarget=(r.lavaH!=null?r.lavaH:LAVA_START);
-      G.timer=r.timer;G.tt=r.tt;
+      G.timer=r.timer;G.tt=r.tt;if(r.raceT!=null)G.raceT=r.raceT;
       buildArena(r.mode,G.lavaSeed);
       G.tiles.forEach(function(v,k){
         if(!v)setTileVisual(k,false,0);
@@ -648,6 +655,7 @@ function guestData(d){
         p.alive=r.alive.indexOf(p.id)>=0;p.finished=r.fin.indexOf(p.id)>=0;buildAvatar(p);
       });
       var m=me();if(m){m.spec=true;m.alive=false;}
+      if(r.mode==='royale')restoreRoyale(r.roy);
       G.phase='play';G.spectateId=null;showScreen('hud');announce('SPECTATING · you play next round',PAL.cyan);
     }else{
       G.phase='lobby';G.mode='tag';buildArena('tag');lobbyAvatars();showScreen('lobby');
@@ -660,7 +668,7 @@ function guestData(d){
       var id=row[0];if(id===ME)return;
       var p=players.get(id);if(!p)return;
       p.tx=row[1];p.ty=row[2];p.tz=row[3];p.tyaw=row[4];
-      var fl=row[5];p.alive=!!(fl&1);p.finished=!!(fl&2);p.speed=fl>>3;
+      var fl=row[5];p.alive=!!(fl&1);p.finished=!!(fl&2);p.speed=fl>>3&31;p.tum=fl&256?.1:0;p.cr=(fl>>9)&3;
     });
     G.timer=d.tm;
     if(d.st){
@@ -672,6 +680,8 @@ function guestData(d){
       if(d.st.ph2!==undefined)G.prevHolder=d.st.ph2;
       if(d.st.sd!==undefined)G.sudden=d.st.sd;
       if(d.st.lh!==undefined)G.lavaTarget=d.st.lh;
+      if(d.st.rt!==undefined)raceSnap(d.st.rt);
+      if(d.st.ry&&G.mode==='royale')takeSnap(d.st.ry);
     }
   }
 }

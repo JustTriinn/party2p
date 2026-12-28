@@ -1,20 +1,23 @@
 /* party2p — events module (split from the original single-file build) */
 import {PAL,CAUSE_TEXT,PASS_CD,BACK_BLOCK} from './constants.js';
-import {G,S,players,me,CAM,ME} from './state.js';
+import {G,S,players,me,winners,mustFinish,CAM,ME} from './state.js';
 import {crumble,statuePhase,buildArena} from './world.js';
 import {lobbyAvatars} from './avatars.js';
 import {burst} from './confetti.js';
 import {potatoTo,potatoBoom} from './potato.js';
 import {NET,netBroadcast,netSend,mergeRoster,takeSettings} from './net.js';
 import {applyRound,podiumScene} from './match.js';
-import {UI,announce,toast,chatLine,showScreen,refreshLobby,leaveToMenu,exitLock} from './ui.js';
+import {isTouch,UI,announce,toast,chatLine,showScreen,refreshLobby,leaveToMenu,exitLock} from './ui.js';
 import {A} from './audio.js';
+import {LAST_CALL,timeText} from './race.js';
+import {newMatch,payRound,payMatch} from './coins.js';
+import {royaleEvent} from './royale.js';
 
 export function handleEvent(d){
   var p;
   switch(d.k){
     case 'round':applyRound(d);break;
-    case 'start':G.order=d.order;players.forEach(function(q){q.score=0;});break;
+    case 'start':newMatch();G.order=d.order;players.forEach(function(q){q.score=0;});break;
     case 'count':announce(String(d.n),PAL.amber,'count');break;
     case 'go':G.phase='play';announce('GO!',PAL.acid,'go');break;
     case 'tile':crumble(d.i);break;
@@ -36,6 +39,8 @@ export function handleEvent(d){
       break;
     case 'boom':
       potatoBoom(d.pos[0],d.pos[1],d.pos[2]);
+      p=d.spared&&players.get(d.spared);
+      if(p)toast((d.spared===ME?'You were':p.name+' was')+' farthest from the blast and made it!',PAL.acid);
       CAM.shake=1;A.sfx('boom');break;
     case 'elim':
       p=players.get(d.id);if(!p)break;
@@ -43,20 +48,31 @@ export function handleEvent(d){
       burst(p.rx,p.ry+1,p.rz,26,d.cause==='lava'?PAL.orange:p.col,5,7);
       if(G.spectateId===d.id)G.spectateId=null;
       if(d.id===ME){
-        G.deadCause=CAUSE_TEXT[d.cause]||'Eliminated';
+        var by=d.by&&players.get(d.by);
+        G.deadCause=(CAUSE_TEXT[d.cause]||'Eliminated')+(by?' by '+by.name:'');
         announce('ELIMINATED!',PAL.red,'dead');CAM.shake=Math.max(CAM.shake,.7);
-        toast('You are out — Q / E switches who you watch',PAL.dim);
+        if(!isTouch())toast('You are out — Q / E switches who you watch',PAL.dim);
         exitLock();
       }else{
-        toast(p.name+' '+(CAUSE_TEXT[d.cause]||'is out').toLowerCase(),PAL.dim);
+        var k=d.by&&players.get(d.by);
+        if(k)toast((d.by===ME?'You':k.name)+(d.cause==='punch'?' knocked out ':' shot ')+p.name,d.by===ME?PAL.acid:PAL.dim);
+        else toast(p.name+' '+(CAUSE_TEXT[d.cause]||'is out').toLowerCase(),PAL.dim);
         A.sfx(d.cause==='lava'?'splash':'pop');
       }
       break;
     case 'finish':
       p=players.get(d.id);if(!p)break;
       p.finished=true;p.place=d.place;burst(p.rx,p.ry+1,p.rz,20,PAL.cyan,4,6);
-      if(G.mode==='lava'){
-        announce(d.id===ME?'FIRST TO THE TOP!':p.name.toUpperCase()+' REACHED THE TOP!',d.id===ME?PAL.acid:PAL.orange,'finish');break;
+      if(mustFinish()){
+        var top=G.mode==='lava';
+        if(d.id===ME){announce((top?(d.place===1?'FIRST TO THE TOP':'AT THE TOP #'+d.place):'FINISHED #'+d.place)+' · '+timeText(d.time),PAL.acid,'finish');if(!top)CAM.pitch=0;}
+        else{toast(p.name+(top?' reached the top #':' finished #')+d.place+' · '+timeText(d.time),PAL.cyan);A.sfx('finish');}
+        /* the clock drops when the first one is home */
+        if(d.place===1){
+          G.timer=Math.min(G.timer,LAST_CALL);
+          if(d.id!==ME)announce(p.name.toUpperCase()+(top?' IS AT THE TOP · ':' IS HOME · ')+LAST_CALL+' SECONDS LEFT!',PAL.red,'warn');
+        }
+        break;
       }
       if(d.id===ME)announce('SAFE! #'+d.place,PAL.cyan,'finish');
       else{toast(p.name+' reached the goal #'+d.place,PAL.cyan);A.sfx('finish');}
@@ -64,20 +80,28 @@ export function handleEvent(d){
     case 'roundend':
       G.phase='results';G.reT=6.5;
       d.rows.forEach(function(r){var q=players.get(r[0]);if(q){q.score=r[3];q.place=r[1];}});
+      payRound(d.rows,ME);
       UI.resRows=d.rows;UI.resNext=d.nxt;showScreen('results');
-      if(d.rows.length){p=players.get(d.rows[0][0]);if(p)announce(p.name+' takes the round!',PAL.amber,'win');}
+      if(d.rows.length){p=players.get(d.rows[0][0]);
+        var row=d.rows.find(function(r){return r[0]===ME;});
+        if(row&&row[4]===-1)announce('DNF · DID NOT FINISH',PAL.red,'lose');
+        else if(p)announce(p.name+' takes the round!',PAL.amber,'win');}
       break;
     case 'podium':
       G.phase='podium';
       d.rows.forEach(function(r){var q=players.get(r[0]);if(q)q.score=r[1];});
+      payMatch(d.rows,ME);
       podiumScene(d.rows);UI.podRows=d.rows;showScreen('podium');A.sfx('win');
-      if(d.rows.length){p=players.get(d.rows[0][0]);if(p)announce('CHAMPION · '+p.name,PAL.amber);}
+      var won=winners(d.rows);p=players.get(won[0]);
+      if(won.length>1)announce('SHARED WIN · '+won.length+' CHAMPIONS',PAL.amber);
+      else if(p)announce('CHAMPION · '+p.name,PAL.amber);
       break;
     case 'lobby':
       G.phase='lobby';G.mode='tag';G.holder=null;G.spectateId=null;
       buildArena('tag');lobbyAvatars();showScreen('lobby');refreshLobby();break;
     case 'roster':mergeRoster(d.roster);refreshLobby();if(G.phase==='lobby')lobbyAvatars();break;
     case 'set':takeSettings(d.settings);refreshLobby();break;
+    case 'shot':case 'hurt':case 'drop':case 'take':case 'inv':if(G.mode==='royale')royaleEvent(d);break;
     case 'chat':chatLine(d.n,d.m);A.sfx('click');break;
     case 'sys':toast(d.msg,d.col||PAL.ink);if(d.ann)announce(d.msg,d.col||PAL.red,'warn');break;
     case 'kicked':

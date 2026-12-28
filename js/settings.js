@@ -1,0 +1,31 @@
+/* party2p — settings module: volume, field of view and look controls
+   Remembered in this browser. The graphics options keep their own store, see graphics.js. */
+import {S} from './state.js';
+import {A} from './audio.js';
+import {clamp} from './utils.js';
+
+const KEY='party2p.settings';
+var kept=1;   /* the volume that comes back when the sound is switched on again */
+
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify({volume:kept,muted:A.muted,fov:S.fov,sens:S.sens,invert:S.invert}));}catch(e){}
+}
+(function(){
+  var d=null;
+  try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}
+  if(!d||typeof d!=='object')return;
+  if(d.volume>0&&d.volume<=1)A.volume=kept=+d.volume;
+  A.muted=d.muted===true;
+  if(d.fov>=55&&d.fov<=95)S.fov=+d.fov;
+  if(d.sens>=.1&&d.sens<=3)S.sens=+d.sens;
+  S.invert=d.invert?1:0;
+})();
+
+/* while the slider moves; all the way down is the same as muted */
+export function setVolume(v){A.muted=v<=0;if(v>0)A.volume=Math.min(v,1);A.apply();}
+/* once it is let go: passing 1% on the way to 0 must not become the volume to return to */
+export function keepVolume(){if(A.muted)A.volume=kept;else kept=A.volume;save();}
+export function setMuted(m){A.muted=m;A.apply();save();}
+export function setFov(v){S.fov=clamp(v,55,95);save();}
+export function setSens(v){S.sens=v;save();}
+export function setInvert(v){S.invert=v;save();}

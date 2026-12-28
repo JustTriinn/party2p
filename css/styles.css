@@ -9,11 +9,50 @@
   --amber:#ffb020;--violet:#7b4dff;--red:#ff3b4d;--blue:#3d7bff;--orange:#ff8a3d;
   --sans:'Space Grotesk',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;--r:8px;
-  --well:#120a2c;--card:#181034;--raised:#2c1f60;
+  --well:#120a2c;--card:#181034;--raised:#2c1f60;--me:rgba(34,224,255,.08);
 }
+/* Every screen but the round itself: charcoal, warm white and one accent (brass), to
+   sit with the slow menu music. Gold, silver and bronze stand in for the amber, cyan
+   and pink of 1st, 2nd and 3rd. js/ui.js keeps data-screen; in a round ('hud') the
+   bright set above applies, so the HUD, warnings and mode colours there are untouched. */
+#ui:not([data-screen=hud]){
+  --deep:#08090b;--bg:#0e1013;--surface:#191c21;--panel:#23272e;--line:#30353e;
+  --ink:#f6edda;--dim:#c2b89f;--magenta:#cf8a5c;--cyan:#ccd6e2;--acid:#cbd487;
+  --amber:#e0ab55;--violet:#4a505c;--red:#ee7a66;--blue:#7d93ad;--orange:#c4875a;
+  --well:#0f1114;--card:#14161a;--raised:#2b3038;--me:rgba(210,164,90,.09);
+  color:var(--ink);
+}
+/* the arena behind the menus, dimmed; not on the podium, nor in the shop, where clothes must show their real colours */
+#ui:before{content:'';position:fixed;inset:0;z-index:-1;background:#0c0e12;opacity:.66;transition:opacity .35s}
+#ui[data-screen=hud]:before,#ui[data-screen=podium]:before,#ui[data-screen=shop]:before{opacity:0}
+/* one main button per screen, the rest quiet */
+#ui:not([data-screen=hud]) :is(.btn.p,.btn.c,.btn.a,.btn.g,.btn.v){background:var(--panel);border-color:var(--line);color:var(--ink)}
+#ui:not([data-screen=hud]) :is(.btn.p,.btn.c,.btn.a,.btn.g,.btn.v):hover{border-color:var(--amber);filter:none}
+#ui:not([data-screen=hud]) :is(#btnSolo,#btnHowBack,#btnJoinGo,#btnRandomGo,#btnStart,#btnReady,#btnAgain,#btnResume,#btnSetBack,#btnShopBuy){background:var(--amber);border-color:var(--amber);color:#1a1307}
+#ui:not([data-screen=hud]) :is(#btnSolo,#btnHowBack,#btnJoinGo,#btnRandomGo,#btnStart,#btnReady,#btnAgain,#btnResume,#btnSetBack,#btnShopBuy):hover{filter:brightness(1.1)}
+#ui:not([data-screen=hud]) .btn.ghost{background:transparent}
+#ui:not([data-screen=hud]) .howcard p{opacity:1}
+#ui:not([data-screen=hud]) .btn.ghost:hover{background:var(--panel)}
+#ui:not([data-screen=hud]) #topbar .btn{background:var(--surface)}
+#ui:not([data-screen=hud]) #muteBtn.off{border-color:var(--red)}
+#ui[data-screen=menu] .brandmark{visibility:hidden}   /* the big one is right there */
+#ui:not([data-screen=hud]) .branddot{background:var(--amber)}
+#ui:not([data-screen=hud]) .seg button.on{background:var(--raised);color:var(--amber)}
+#ui:not([data-screen=hud]) input[type=range]::-webkit-slider-thumb{background:var(--ink)}
+#ui:not([data-screen=hud]) input[type=range]::-moz-range-thumb{background:var(--ink)}
+#ui:not([data-screen=hud]) input[type=text]:focus{border-color:var(--amber)}
+#ui:not([data-screen=hud]) :is(.row.me,.resrow.me){border-color:rgba(210,164,90,.55)}
+#ui:not([data-screen=hud]) .toast{background:rgba(8,9,11,.92)}
+#ui:not([data-screen=hud]) .coin{border-color:#94703a}
+#ui:not([data-screen=hud]) .tag.host{background:rgba(210,164,90,.12);border-color:rgba(210,164,90,.4)}
+#ui:not([data-screen=hud]) .tag.bot{background:transparent;color:var(--dim);border-color:var(--line)}
+#ui:not([data-screen=hud]) .tag.rdy{background:rgba(195,199,159,.12);border-color:rgba(195,199,159,.4)}
+#ui:not([data-screen=hud]) input::placeholder{color:#5f646e}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:var(--deep);color:var(--ink);font-family:var(--sans)}
-body{overscroll-behavior:none;touch-action:none;-webkit-text-size-adjust:100%}
+/* Safari on iPhone applies the page's touch-action to every scrolling box inside it, so
+   'none' here would lock the menus; the canvas and touch controls set their own */
+body{overscroll-behavior:none;touch-action:pan-y;-webkit-text-size-adjust:100%}
 canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
 #vig{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .18s;
   background:radial-gradient(120% 90% at 50% 50%,transparent 42%,rgba(255,59,77,.55) 100%)}
@@ -30,6 +69,17 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
 .spacer{flex:1}
 .chip{font-family:var(--mono);font-size:11px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--dim);white-space:nowrap}
 .chip b{color:var(--cyan)}
+.coin{display:inline-block;width:.95em;height:.95em;border-radius:50%;background:var(--amber);border:.2em solid #c97f00;vertical-align:-.12em;margin-right:.4em}
+#coinChip{flex:0 0 auto}
+#coinChip span{margin-left:8px;padding-left:8px;border-left:1px solid var(--line);color:var(--ink);font-weight:700}
+#coinChip:not([disabled]):hover{border-color:var(--amber)}
+#coinChip[disabled]{cursor:default}
+#coinChip[disabled] span{display:none}
+#coinChip b,.coins{color:var(--amber)}
+.coins{font-family:var(--mono);font-weight:700;white-space:nowrap}
+#coinRateTag{float:right;font-size:12px;letter-spacing:0;text-transform:none}
+#coinChip.got{animation:coingot .9s ease}
+@keyframes coingot{0%,100%{border-color:var(--line)}25%{border-color:var(--amber);transform:scale(1.18)}}
 button{font-family:var(--sans);cursor:pointer;border:none;background:none;color:inherit}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 20px;border-radius:var(--r);font-weight:700;font-size:15px;
   background:var(--panel);border:1px solid var(--line);color:var(--ink);
@@ -39,6 +89,7 @@ button{font-family:var(--sans);cursor:pointer;border:none;background:none;color:
 .btn.p{background:var(--magenta);border-color:var(--magenta);color:#200414}
 .btn.c{background:var(--cyan);border-color:var(--cyan);color:#04222b}
 .btn.a{background:var(--acid);border-color:var(--acid);color:#12240a}
+.btn.g{background:var(--amber);border-color:var(--amber);color:#2b1a02}
 .btn.v{background:var(--violet);border-color:var(--violet);color:#fff}
 .btn.sm{padding:9px 14px;font-size:13px;border-radius:6px}
 .btn.ghost{background:rgba(29,18,64,.6);border-color:var(--line)}
@@ -53,38 +104,53 @@ button{font-family:var(--sans);cursor:pointer;border:none;background:none;color:
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 .card{position:relative;width:min(1080px,100%);border-radius:12px;padding:clamp(18px,2.4vw,30px);
   background:var(--card);border:1px solid var(--line)}
-h1.title{font-size:clamp(44px,10vw,100px);line-height:.92;font-weight:700;letter-spacing:-.03em;display:flex;justify-content:center;flex-wrap:wrap}
-h1.title span{display:inline-block}
+/* the wordmark is drawn in index.html (letters from Anton, SIL Open Font License), sized by its height */
+h1.title{font-size:clamp(56px,10vw,104px);line-height:0;display:flex;justify-content:center;margin:6px 0 4px}
+h1.title svg{height:1em;width:auto;max-width:100%}
+.lgbox{fill:var(--amber)}.lgcut{fill:var(--card)}
 .sub{text-align:center;color:var(--dim);font-size:clamp(13px,1.6vw,16px);margin-top:10px}
 .menu-card{width:min(860px,100%)}
-.modechips{display:grid;gap:8px;grid-template-columns:repeat(4,1fr);max-width:780px;margin:18px auto 14px}
+.modechips{display:grid;gap:8px;grid-template-columns:repeat(3,1fr);max-width:780px;margin:18px auto 14px}
 @media(max-width:640px){.modechips{grid-template-columns:repeat(2,1fr)}}
-.mchip{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px 10px;border-radius:6px;font-size:12.5px;font-weight:700;letter-spacing:.08em;border:1px solid var(--line);border-bottom:3px solid currentColor;background:var(--well)}
-.mchip svg{width:52px;height:39px}
+.mchip{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px 10px;border-radius:6px;font-size:12px;font-weight:700;letter-spacing:.02em;text-align:center;border:1px solid var(--line);background:var(--well)}
+.mchip svg{width:52px;height:39px;color:var(--dim)}
 .howcard svg{width:48px;height:36px;margin-bottom:8px;display:block}
 .menu-grid{display:grid;gap:10px;grid-template-columns:repeat(6,1fr);max-width:780px;margin:0 auto}
 .menu-grid .btn{grid-column:span 2}
 .menu-grid .btn:nth-child(1){grid-column:1/-1;padding:17px 20px;font-size:18px}
-.menu-grid .btn:nth-child(n+5){grid-column:span 3;padding:10px 20px}
-.gfxgrid{display:grid;gap:0 18px;grid-template-columns:1fr 1fr}
+.menu-grid .btn:nth-child(n+5){grid-column:span 2;padding:10px 12px}
+#scr-settings>.card{width:min(760px,100%)}
+#scr-settings h3{margin:14px 0 10px}
+#scr-settings .sub{text-align:left;margin:0 0 12px}
+#setTabs{display:none}   /* touch screens show one half at a time */
+.setgrid,.gfxgrid{display:grid;gap:0 18px;grid-template-columns:1fr 1fr}
 .gfxgrid .field:nth-child(-n+2){margin-bottom:18px}
-@media(max-width:560px){.gfxgrid{grid-template-columns:1fr}}
-@media(max-width:640px){.menu-grid .btn,.menu-grid .btn:nth-child(n+5){grid-column:1/-1}}
+@media(max-width:560px){.setgrid,.gfxgrid{grid-template-columns:1fr}}
+/* a low window, such as a laptop: wider, so everything stays in view */
+@media(pointer:fine) and (min-width:900px) and (max-height:900px){
+  #scr-settings>.card{width:min(1040px,100%)}
+  .setgrid{grid-template-columns:repeat(4,1fr)}
+  .gfxgrid{grid-template-columns:repeat(12,1fr)}
+  .gfxgrid .field{grid-column:span 2}
+  .gfxgrid .field:nth-child(-n+4){grid-column:span 3}
+}
+@media(max-width:640px){.menu-grid .btn{grid-column:1/-1}}
 .foot{text-align:center;color:var(--dim);font-size:12px;margin-top:20px;font-family:var(--mono)}
 h2{font-size:clamp(22px,3vw,32px);margin-bottom:4px}
 h3{font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);font-weight:700;margin-bottom:12px}
 .cols{display:grid;gap:14px;grid-template-columns:1.05fr 1fr}
 @media(max-width:860px){.cols{grid-template-columns:1fr}}
 .pane{background:var(--well);border:1px solid var(--line);border-radius:8px;padding:16px}
-.howgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:16px 0}
-.howcard{border-radius:8px;padding:16px;background:var(--well);border:1px solid var(--line);border-top:3px solid currentColor}
+.howgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(184px,1fr));margin:16px 0}
+.howcard{border-radius:8px;padding:16px;background:var(--well);border:1px solid var(--line);}
+.howcard svg{color:var(--amber)}
 .howcard h4{font-size:15px;margin-bottom:8px;color:currentColor}
 .howcard p{color:var(--ink);font-size:13px;line-height:1.6;opacity:.9}
 .kbd{font-family:var(--mono);font-size:11.5px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:2px 7px;color:var(--cyan);white-space:nowrap}
 .keys{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--dim);font-size:13px;line-height:2.1}
 .roster{display:flex;flex-direction:column;gap:6px;max-height:290px;overflow:auto;padding-right:6px}
 .row{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:6px;background:var(--surface);border:1px solid transparent}
-.row.me{border-color:var(--cyan);background:rgba(34,224,255,.08)}
+.row.me{border-color:var(--cyan);background:var(--me)}
 .row .dot{width:13px;height:13px;border-radius:3px;flex:0 0 auto}
 .row .nm{flex:1;font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag{font-family:var(--mono);font-size:10px;padding:3px 7px;border-radius:4px}
@@ -115,7 +181,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .codebox{display:flex;align-items:center;gap:10px;background:var(--well);border:1px solid var(--cyan);border-radius:8px;padding:11px 14px;margin-bottom:12px}
 .codebox .code{font-family:var(--mono);font-size:clamp(22px,4vw,30px);font-weight:700;color:var(--cyan);letter-spacing:.24em;flex:1;-webkit-user-select:all;user-select:all}
 .rotline{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;font-family:var(--mono)}
-.rotpill{padding:4px 8px;border-radius:4px;border:1px solid currentColor;background:var(--well);font-weight:700}
+.rotpill{padding:4px 8px;border-radius:4px;border:1px solid var(--line);background:var(--well);font-weight:700}
 .arrow{color:var(--dim)}
 .notice{font-size:12.5px;color:var(--dim);line-height:1.6;margin-top:10px}
 .notice.err{color:#ffb3ba}
@@ -148,13 +214,47 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 #crosshair:before{left:50%;top:0;width:2px;height:100%;margin-left:-1px}
 #crosshair:after{top:50%;left:0;height:2px;width:100%;margin-top:-1px}
 #crosshair i{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--cyan)}
-#deadBanner{position:absolute;left:50%;top:64%;transform:translate(-50%,-50%);display:none;text-align:center;
-  padding:15px 26px 17px;border-radius:10px;background:rgba(22,6,14,.92);border:1px solid var(--red);max-width:min(560px,94vw)}
+/* ---- LAST MAN STANDING (.royale on #ui) ---- */
+#roy,#royMap,#hitMark,#royArrow,#scope,#fireBtn,.royBtn{display:none}
+.royale #roy.on{display:block;position:absolute;left:50%;bottom:52px;transform:translateX(-50%);width:min(360px,60vw);text-align:center}
+.out #roy.on{bottom:152px;width:200px}
+#royTip{font-size:14px;font-weight:700;color:var(--acid);margin-bottom:6px;text-shadow:1px 1px 0 var(--deep)}
+#royBusy{height:5px;border-radius:3px;background:var(--line);overflow:hidden;margin-bottom:6px;opacity:0}
+#royBusy i{display:block;height:100%;background:var(--cyan);transform-origin:left}
+#royKit{display:none;align-items:baseline;gap:12px;background:rgba(11,6,32,.78);border:1px solid var(--line);border-radius:8px 8px 0 0;padding:7px 12px;font-size:13px}
+#royKit.on{display:flex}
+#royGun{font-size:15px;letter-spacing:.06em}
+#royAmmo{font-family:var(--mono);font-weight:700;color:var(--cyan);font-size:16px;white-space:nowrap}
+#royAmmo.low{color:var(--red)}
+#royOther{flex:1;text-align:right;color:var(--dim);font-size:11px;white-space:nowrap}
+#royMed{font-weight:700;color:var(--acid);white-space:nowrap}
+#royMed.none{color:var(--dim)}
+.royLife{display:flex;align-items:center;gap:9px;background:rgba(11,6,32,.78);border:1px solid var(--line);border-radius:0 0 8px 8px;border-top:none;padding:7px 12px}
+#royHp{flex:1;height:12px;border-radius:3px;background:var(--line);overflow:hidden}
+#royHp i{display:block;height:100%;background:var(--acid);transform-origin:left}
+#royHpN{font-family:var(--mono);font-size:15px;min-width:28px;text-align:right}
+.royale #royMap{display:block;position:absolute;right:12px;top:134px;width:200px;height:200px;border:1px solid var(--line);border-radius:8px}
+.royale #hitMark{display:block;position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}
+#hitMark i{position:absolute;width:10px;height:2px;margin:-1px -5px;background:#fff}
+#hitMark i:nth-child(1){transform:rotate(45deg) translateX(13px)}#hitMark i:nth-child(2){transform:rotate(135deg) translateX(13px)}
+#hitMark i:nth-child(3){transform:rotate(225deg) translateX(13px)}#hitMark i:nth-child(4){transform:rotate(315deg) translateX(13px)}
+#hitMark.head i{background:var(--red)}
+.royale #royArrow{display:block;position:absolute;left:50%;top:50%;width:0;height:0;opacity:0;color:var(--red)}
+#royArrow i{position:absolute;left:-15px;top:-108px;border:15px solid transparent;border-top:none;border-bottom:17px solid currentColor}
+/* the view through a sniper's scope */
+.royale #scope.on{display:block;position:absolute;left:50%;top:50%;width:min(84vh,84vw);height:min(84vh,84vw);transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--deep);box-shadow:0 0 0 100vmax rgba(7,4,20,.97)}
+.scoping .hudtop{visibility:hidden}
+#crosshair.scoped{width:min(84vh,84vw);height:min(84vh,84vw);margin:calc(min(84vh,84vw)/-2) 0 0 calc(min(84vh,84vw)/-2)}
+#crosshair.scoped:before,#crosshair.scoped:after{background:rgba(0,0,0,.75)}
+/* along the bottom, clear of the player you are watching */
+.out .hint{display:none}
+#deadBanner{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none;text-align:center;
+  padding:10px 18px 11px;border-radius:10px;background:rgba(22,6,14,.92);border:1px solid var(--red);max-width:min(560px,94vw)}
 #deadBanner.on{display:block;animation:deadIn .2s ease both}
 @keyframes deadIn{from{opacity:0}to{opacity:1}}
-#deadTitle{font-size:clamp(28px,6vw,54px);font-weight:700;letter-spacing:.06em;color:var(--red);line-height:1}
-#deadCause{margin-top:6px;font-size:13px;font-weight:700;color:#ffc9ce;letter-spacing:.04em}
-#specRow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+#deadTitle{font-size:22px;font-weight:700;letter-spacing:.06em;color:var(--red);line-height:1}
+#deadCause{margin-top:3px;font-size:13px;font-weight:700;color:#ffc9ce;letter-spacing:.04em}
+#specRow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;flex-wrap:wrap}
 #specName{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--cyan);min-width:130px;
   background:var(--well);border:1px solid var(--line);border-radius:6px;padding:8px 12px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
@@ -162,7 +262,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   background:var(--violet);border:1px solid var(--violet);transition:filter .12s}
 .specBtn:hover{filter:brightness(1.16)}
 .specBtn:active{filter:brightness(.85)}
-#deadSub{margin-top:9px;font-size:12px;color:var(--dim);font-family:var(--mono)}
+#deadSub{margin-top:7px;font-size:11.5px;color:var(--dim);font-family:var(--mono)}
 #deadBanner.spec{background:rgba(11,6,32,.92);border-color:var(--cyan)}
 #deadBanner.spec #deadTitle{color:var(--cyan)}
 #deadBanner.spec #deadCause{color:#bfefff}
@@ -185,40 +285,384 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 #scoreboard .card{width:min(520px,92vw)}
 .resrow{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:6px;background:var(--well);border:1px solid var(--line);margin-bottom:6px;animation:rin .25s ease both}
 @keyframes rin{from{opacity:0}to{opacity:1}}
-.resrow.me{border-color:var(--cyan);background:rgba(34,224,255,.08)}
+.resrow.me{border-color:var(--cyan);background:var(--me)}
 .medal{width:30px;height:30px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:12px;color:#0b0620;flex:0 0 auto}
 .resrow .nm{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pts{font-family:var(--mono);font-weight:700;color:var(--acid)}
 .tot{font-family:var(--mono);color:var(--cyan);font-size:13px;min-width:62px;text-align:right}
-.podgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:14px}
-.podcell{background:var(--well);border:1px solid var(--line);border-radius:6px;padding:11px 13px;display:flex;gap:9px;align-items:center;font-size:13.5px}
-.podcell b{font-family:var(--mono);color:var(--amber)}
+/* final standings: a low bar at the bottom, so the podium above it stays in view */
+#scr-podium>.card{margin:auto auto 0;width:min(980px,100%);padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center}
+/* the champion's name goes above the winners, not across them */
+#scr-podium.on~#announce{top:14%}
+#scr-podium h2{font-size:20px;margin:0;color:var(--amber)}
+#champLine{text-align:left;margin:0;font-size:13px}
+#scr-podium .btnrow{grid-column:2;grid-row:1/3;margin:0;flex-wrap:nowrap;gap:8px}
+#scr-podium .btnrow .btn{min-width:0;padding:10px 18px;font-size:14px;white-space:nowrap}
+.podgrid{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px;margin-top:10px}
+.podcell{background:var(--well);border:1px solid var(--line);border-radius:6px;padding:6px 9px;display:grid;grid-template-columns:1fr auto;gap:1px 6px;font-size:13px;min-width:0}
+.podcell b{font-family:var(--mono);color:var(--amber);font-size:12px}
+.podcell .pts{font-size:12px}
+.podcell .nm{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .btnrow .btn{flex:1;min-width:140px}
 @media(max-width:560px){.btnrow .btn{min-width:100%}}
 #touch{position:absolute;inset:0;display:none}
 #touch.on{display:block}
-#stick{position:absolute;left:20px;bottom:22px;width:132px;height:132px;border-radius:50%;background:rgba(11,6,32,.5);border:2px solid var(--line);pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:20px;bottom:22px;width:132px;height:132px;border-radius:50%;background:rgba(11,6,32,.5);border:2px solid var(--line)}
+#stick.run{border-color:var(--acid)}
 #nub{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:var(--violet)}
 #jumpBtn{position:absolute;right:22px;bottom:34px;width:92px;height:92px;border-radius:50%;pointer-events:auto;background:var(--acid);color:#12240a;font-weight:700;font-size:15px;border:2px solid var(--acid)}
 #jumpBtn:active{filter:brightness(.88)}
-#pauseTouch{position:absolute;right:22px;bottom:142px;width:60px;height:60px;border-radius:50%;pointer-events:auto;background:var(--surface);border:1px solid var(--line);color:var(--ink);font-size:16px}
-#specTouch{position:absolute;right:96px;bottom:142px;width:60px;height:60px;border-radius:50%;pointer-events:auto;background:rgba(34,224,255,.16);border:1px solid var(--cyan);color:var(--ink);font-size:12px;font-weight:700;display:none}
-#specTouch.on{display:block}
-#loader{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:var(--deep);transition:opacity .3s}
+#pauseTouch{position:absolute;right:8px;top:8px;width:46px;height:46px;border-radius:8px;pointer-events:auto;background:var(--surface);border:1px solid var(--line);color:var(--ink);font-size:15px;font-weight:700}
+#loader{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#08090b;transition:opacity .3s}
 #loader.gone{opacity:0;pointer-events:none}
-.spin{width:48px;height:48px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--magenta);animation:sp .9s linear infinite;margin:0 auto 16px}
+.spin{width:48px;height:48px;border-radius:50%;border:4px solid #30353e;border-top-color:#d2a45a;animation:sp .9s linear infinite;margin:0 auto 16px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .center{text-align:center}
-/* phones: keep the HUD panels, messages and touch buttons off each other */
-@media(pointer:coarse){
-  .hint{display:none}
-  #toasts{right:auto;left:50%;transform:translateX(-50%);bottom:12px;align-items:center;max-width:46vw}
-}
-@media(max-height:480px){#announce{top:54%}}
 @media(max-width:560px){
   .hudtop{width:calc(100vw - 24px);max-width:none}
   .sb{top:190px}
   .hudright{top:190px}
 }
-@media(pointer:coarse) and (max-width:560px){#toasts{bottom:216px;max-width:88vw}}
+/* shop: the list stands on the right, your bean on the left */
+#scr-shop>.card{margin:auto 0 auto auto;width:min(600px,60%)}
+.shopgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.shopgrid h3{margin:0;font-size:11px;letter-spacing:.12em;text-align:center}
+.shopitem{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:8px 4px 9px;border-radius:8px;background:var(--well);border:2px solid var(--line)}
+.shopitem img{width:min(108px,94%);aspect-ratio:1;display:block;pointer-events:none}
+.shopitem .nm{font-size:12.5px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shopitem .st{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--amber)}
+.shopitem .st.far{color:var(--dim)}
+.shopitem .st.far .coin{opacity:.55}
+.shopitem .st.mine{color:var(--dim)}
+.shopitem .st.worn{color:var(--acid)}
+.shopitem:hover{border-color:var(--dim)}
+.shopitem.on{border-color:var(--acid)}
+.shopitem.try{border-color:var(--amber);background:var(--panel)}
+#scr-shop .btnrow{flex-wrap:nowrap}
+#scr-shop .btnrow .btn{min-width:0;white-space:nowrap}
+#btnShopBuy{flex:3!important}
+#btnShopBuy .coin{margin:0;background:#7a4a00;border-color:#4d2f00}
+@media(max-width:760px) and (orientation:portrait){
+  #scr-shop>.card{margin:auto auto 0;width:100%;padding:12px}
+  .shopgrid{gap:6px;margin-top:8px}
+  .shopitem{padding:4px 2px 6px}
+  .shopitem img{width:min(84px,90%)}
+  .shopitem .nm{font-size:10.5px;letter-spacing:-.01em}
+  .shopitem .st{font-size:11px}
+  #scr-shop .btnrow{margin-top:10px}
+}
+.ontouch{display:none}
+/* ---------------- phones and tablets ----------------
+   .touchplay = in a round on a touch screen, .out = watching (both set on #ui) */
+@media(pointer:coarse){
+  canvas#gl,#touch,#touch *{touch-action:none}
+  input{-webkit-user-select:text;user-select:text}
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  /* clear of the notch, rounded corners and home bar */
+  #ui{top:env(safe-area-inset-top);right:env(safe-area-inset-right);left:env(safe-area-inset-left)}
+  #ui.touchplay{bottom:env(safe-area-inset-bottom)}
+  /* menus run on to the edge of the screen; only their end keeps clear of the home bar */
+  .screen{padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}
+  #muteBtn{background:var(--surface);border-color:var(--line);font-size:12px;padding:8px 12px}
+  #muteBtn.off{border-color:var(--red)}
+  .ontouch{display:flex}
+  .onkeys,.hint{display:none}
+  #muteBtn{min-width:0;white-space:nowrap}
+  #fsBtn[hidden]{display:none}
+  #netChip{overflow:hidden;text-overflow:ellipsis}
+  #setTabs{display:flex;margin:0 0 14px}
+  .setpane:not(.on),#scr-settings h2,#scr-settings h3{display:none}
+  input[type=range]{height:10px;border-radius:5px;margin:8px 0}
+  input[type=range]::-webkit-slider-thumb{width:28px;height:28px;border-radius:6px}
+  input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:6px}
+  /* over the top bar, where they hide no menu buttons */
+  .touchplay .hudtop,.touchplay .sb,.touchplay .hudright,.touchplay #deadBanner{zoom:var(--hud,1)}
+  /* only the newest message */
+  .toast:not(:last-child){display:none}
+  #toasts{left:50%;right:auto;top:8px;bottom:auto;transform:translateX(-50%);width:max-content;max-width:92vw;align-items:center;z-index:2}
+  .touchplay #toasts{top:auto;bottom:150px}
+  .touchplay #topbar{padding:0}
+  .touchplay #topbar>:not(#fpsChip){display:none}
+  .touchplay #fpsChip{position:absolute;right:8px;top:110px;padding:3px 7px;font-size:10px}
+  .touchplay .hudtop{top:8px;padding:3px 10px 4px;min-width:0;width:auto;left:8px;right:56px;transform:none;max-width:none}
+  .touchplay #hMode,.touchplay #hTimer{display:inline-block;vertical-align:middle;line-height:1.2}
+  .touchplay #hMode{font-size:10.5px;letter-spacing:.06em;margin-right:8px}
+  .touchplay #hTimer{font-size:18px}
+  .touchplay #hSub{font-size:11px;line-height:1.25}
+  .touchplay #hHolder{font-size:11.5px;margin-top:0}
+  .touchplay #hFuse{margin-top:3px;height:4px}
+  .touchplay .sb{top:82px;left:8px;width:104px;padding:3px 7px}
+  .touchplay .sb h5,.touchplay #hRole{display:none}
+  .touchplay .sbrow{font-size:10.5px;line-height:13px;padding:1px 0;gap:5px}
+  .touchplay .sbrow .d{width:7px;height:7px}
+  .touchplay .hudright{top:82px;right:8px}
+  .touchplay .hudright .chip{padding:3px 7px;font-size:10px}
+  #pauseTouch{width:40px;height:40px;font-size:13px}
+  #stick{width:116px;height:116px;left:18px;bottom:18px}
+  #nub{width:48px;height:48px;margin:-24px 0 0 -24px}
+  #jumpBtn{width:80px;height:80px;right:20px;bottom:28px;font-size:13px}
+  #crosshair{width:16px;height:16px;margin:-8px 0 0 -8px}
+  .toast{font-size:12px;padding:6px 10px}
+  #announce{font-size:clamp(20px,6vw,40px)}
+  .touchplay #chatwrap{left:8px;bottom:150px}
+  .touchplay #deadBanner{top:auto;bottom:12px;transform:translateX(-50%);animation:none;width:max-content;max-width:96vw;padding:10px 14px}
+  .touchplay #deadTitle{font-size:18px}
+  .touchplay #deadCause{margin-top:2px;font-size:12px}
+  .touchplay #deadSub{margin-top:6px;font-size:10.5px}
+  .touchplay #specRow{flex-wrap:nowrap;margin-top:8px;gap:8px}
+  .touchplay #specName{min-width:0;width:140px;font-size:13px;padding:10px 8px}
+  .touchplay .specBtn{padding:12px 13px;white-space:nowrap}
+  .touchplay.out #stick,.touchplay.out #jumpBtn{display:none}
+  /* LAST MAN STANDING: fire above jump, the rest round them, the map where the scores were */
+  .touchplay.royale .sb{display:none}
+  .touchplay.royale #royMap{left:8px;right:auto;top:82px;width:104px;height:104px}
+  .touchplay.royale:not(.out) #fireBtn{display:block;position:absolute;right:20px;bottom:120px;width:78px;height:78px;border-radius:50%;pointer-events:auto;background:var(--red);color:#fff;font-weight:700;font-size:13px}
+  #fireBtn:active{filter:brightness(.85)}
+  .touchplay.royale:not(.out) .royBtn.on{display:block;position:absolute;width:52px;height:52px;border-radius:50%;pointer-events:auto;background:var(--violet);color:#fff;font-weight:700;font-size:11px;right:110px;bottom:134px}
+  .touchplay.royale:not(.out) #gunBtn.on{bottom:74px}
+  .touchplay.royale:not(.out) #duckBtn.on{right:170px;bottom:44px;font-size:9.5px}
+  .touchplay.royale #duckBtn.held{background:var(--cyan);color:#06222a}
+  .touchplay.royale:not(.out) #healBtn.on{bottom:14px;background:var(--acid);color:#12240a}
+  .touchplay.royale #roy.on{bottom:206px;width:210px}
+  .touchplay.royale:not(.out) #toasts{bottom:290px}
+  .touchplay.royale.out #roy.on{display:none}
+  .touchplay #royTip{font-size:12px;margin-bottom:3px}
+  .touchplay #royBusy{margin-bottom:3px}
+  .touchplay #royKit{padding:3px 9px;gap:8px;font-size:11px}
+  .touchplay #royGun{font-size:11.5px}.touchplay #royAmmo{font-size:12.5px}.touchplay #royOther{font-size:0}
+  .touchplay .royLife{padding:4px 9px}.touchplay #royHp{height:8px}.touchplay #royHpN{font-size:12px}
+}
+/* held upright */
+@media(pointer:coarse) and (max-width:560px){
+  .brandmark{display:none}
+  #topbar{padding:8px;gap:8px}
+  .screen{padding:54px 8px 8px}
+  .card{padding:14px}
+  h2{font-size:21px}
+  h1.title{font-size:46px}
+  .menu-card .sub{margin-top:6px}
+  .menu-card .foot{display:none}
+  .modechips{margin:12px 0 10px;gap:6px}
+  .mchip{flex-direction:row;justify-content:center;gap:8px;padding:8px 4px 6px;font-size:11px;letter-spacing:.03em}
+  .mchip svg{width:32px;height:24px;flex:0 0 auto}
+  .menu-grid{gap:8px}
+  .menu-grid .btn:nth-child(1){font-size:16px;padding:16px 10px}
+  .menu-grid .btn:nth-child(n+5){grid-column:span 2;padding:12px 2px;font-size:13px}
+  .btnrow{margin-top:12px;gap:8px}
+  .btnrow .btn{min-width:0;padding-left:8px;padding-right:8px}
+  .seg button{padding:10px 2px;font-size:clamp(10.5px,3.1vw,12.5px)}
+  .gfxgrid{grid-template-columns:1fr 1fr;gap:0 10px}
+  .gfxgrid .field:nth-child(-n+4){grid-column:1/-1;margin-bottom:12px}
+  .howcard{padding:12px}
+  .resrow{padding:9px 10px;gap:9px}
+  .tot{min-width:0}
+  /* one frame around the lobby, not two; START stays in reach */
+  #scr-lobby>.card{padding:0;background:none;border:none}
+  .cols{gap:8px}
+  .pane{padding:14px;background:var(--card)}
+  .roster{max-height:none}
+  .row{padding:7px 10px}
+  #scr-lobby .btnrow,#scr-settings .btnrow,#scr-howto .btnrow{position:sticky;bottom:calc(-12px - env(safe-area-inset-bottom));padding:6px 0 calc(12px + env(safe-area-inset-bottom));margin-bottom:-14px;background:var(--card);z-index:1}
+  /* players two by two, a row with a KICK button in full width */
+  .roster{display:grid;grid-template-columns:1fr 1fr;padding:0;overflow:visible}
+  .roster>*{min-width:0}
+  #randList>.row{grid-column:1/-1}
+  #scr-lobby .row{gap:6px;padding:7px 8px}
+  #scr-lobby .row .nm{font-size:12.5px}
+  #scr-lobby .row .tag{font-size:8.5px;padding:2px 5px}
+  /* KICK becomes a cross */
+  #scr-lobby .row .btn.sm{padding:3px 8px;font-size:0;margin:-3px -3px -3px 0}
+  #scr-lobby .row .btn.sm:after{content:'\2715';font-size:13px}
+  .codebox{padding:7px 8px 7px 12px;margin:6px 0 8px}
+  #lobbyHint,#privacyWrap{margin-bottom:8px!important}
+  #codeWrap[style*="flex"]+#lobbyHint{display:none}
+  /* name and colour share a line, without headings */
+  #scr-lobby .pane:last-child{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:0 10px;align-content:start;align-items:center}
+  #scr-lobby .pane:last-child h3,#scr-lobby .pane:last-child>.field>.lbl{display:none}
+  #scr-lobby .pane:last-child>.field{margin-bottom:7px}
+  #hostSettings,#guestSettings{grid-column:1/-1}
+  #myName{padding:4px 9px}
+  .swatches{gap:4px;flex-wrap:nowrap}
+  .sw{flex:1;width:auto;min-width:0;height:28px}
+  #hostSettings .field{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+  #hostSettings .field>.lbl{flex:0 0 76px;margin:0;font-size:9.5px;letter-spacing:.08em}
+  #coinRateTag{float:none;display:block;margin-top:3px;font-size:10px;white-space:normal}
+  #hostSettings .field>div{flex:1;min-width:0}
+  #hostSettings .seg button{padding:8px 2px;font-size:11px}
+  #hostSettings .stepper .val{padding:4px;font-size:15px}
+  #hostSettings .stepper button{width:42px;height:32px}
+  #hostSettings .rotline{gap:3px;font-size:9px}
+  #hostSettings .rotpill{padding:2px 5px}
+  #hostSettings .field>.btn{margin:0!important;padding:8px 10px;font-size:0}
+  #hostSettings .field>.btn:after{content:'SHUFFLE';font-size:10.5px}
+}
+@media(max-width:560px){
+  /* the buttons get their own line under the names */
+  #scr-podium>.card{grid-template-columns:minmax(0,1fr);padding:10px}
+  #scr-podium .btnrow{grid-column:1;grid-row:auto;margin-top:8px}
+  #scr-podium .btnrow .btn{flex:1;min-width:0;padding:11px 6px;font-size:13px}
+  .podgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:8px}
+  .podcell{padding:4px 7px;font-size:11.5px}
+}
+/* held sideways: a phone browser with its bars showing leaves under 300 px of height */
+@media(pointer:coarse) and (max-height:500px) and (orientation:landscape){
+  .touchplay .hudtop{left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100% - 250px)}
+  .touchplay .sb{top:8px}
+  .touchplay.royale #royMap{top:8px}
+  .touchplay.royale .hudtop{max-width:calc(100% - 270px)}
+  .touchplay.royale:not(.out) #toasts{bottom:98px}
+  .touchplay.royale #roy.on{bottom:6px}
+  .touchplay .hudright{top:54px}
+  .touchplay #fpsChip{top:80px}
+  /* one line along the bottom edge */
+  .touchplay #deadBanner.on{display:flex;align-items:center;gap:14px;bottom:4px;padding:5px 6px 5px 14px}
+  .touchplay #deadTitle{font-size:13px;white-space:nowrap}
+  .touchplay #deadCause{font-size:11.5px;margin:0;white-space:nowrap}
+  .touchplay #deadSub{display:none}
+  .touchplay #specRow{margin:0;gap:5px}
+  .touchplay #specName{width:120px;font-size:12px;padding:8px 6px}
+  .touchplay .specBtn{padding:8px 11px;font-size:12px}
+  .touchplay #toasts{bottom:6px;max-width:44vw}
+  .touchplay.out #toasts{left:auto;right:8px;transform:none;max-width:24vw;align-items:flex-end}
+  .touchplay #chatwrap{left:150px;bottom:70px;width:34vw}
+  #announce{top:47%;font-size:min(5vw,11vh)}
+  .brandmark{font-size:11px}
+  #topbar{padding:5px 12px}
+  #topbar .btn,#topbar .chip{padding:6px 10px;font-size:11px}
+  .screen{padding:40px 10px 8px}
+  .card{padding:12px 14px}
+  h2{font-size:19px;margin-bottom:2px}
+  .btn{padding:9px 14px;font-size:14px}
+  .btnrow{margin-top:10px;gap:8px}
+  .btnrow .btn{min-width:110px}
+  .lbl{margin-bottom:5px}
+  .field{margin-bottom:9px}
+  input[type=text]{padding:8px 11px}
+
+  /* main menu: name and games on the left, buttons on the right */
+  .menu-card{width:min(700px,100%);display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);grid-template-rows:1fr auto;gap:12px 18px;align-items:center}
+  h1.title{font-size:min(52px,7.4vw);align-self:center}
+  .menu-card .sub,.menu-card .foot{display:none}
+  .modechips{grid-template-columns:1fr 1fr;gap:6px;margin:0;align-self:end}
+  .mchip{flex-direction:row;justify-content:flex-start;gap:6px;padding:7px 5px 6px 6px;font-size:9.5px;letter-spacing:0;text-align:left;min-width:0}
+  .mchip svg{width:28px;height:21px;flex:0 0 auto}
+  .menu-grid{grid-column:2;grid-row:1/3;grid-template-columns:1fr 1fr;gap:7px;margin:0;max-width:none;width:100%}
+  .menu-grid .btn,.menu-grid .btn:nth-child(n+5){grid-column:auto;padding:10px 6px;font-size:13px}
+  .menu-grid .btn:nth-child(1){grid-column:1/-1}
+  .menu-grid .btn:nth-child(1){padding:12px 6px;font-size:15px}
+
+  /* lobby: code and start, players, and all settings side by side, nothing to scroll for */
+  #scr-lobby{padding-left:5px;padding-right:5px}
+  #scr-lobby>.card{padding:0;background:none;border:none}
+  .cols{grid-template-columns:1.12fr 1fr;gap:8px}
+  .pane{padding:10px 12px;background:var(--card)}
+  #scr-lobby h2{font-size:16px}
+  #scr-lobby h3{font-size:10px;margin-bottom:6px}
+  #scr-lobby .pane:first-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);grid-template-rows:repeat(5,auto) 1fr;gap:0 12px;align-items:start}
+  #scr-lobby .pane:first-child>*{grid-column:1}
+  #scr-lobby .pane:first-child>h3{grid-column:2;grid-row:1;align-self:center}
+  #scr-lobby .pane:first-child>.roster{grid-column:2;grid-row:2/8;max-height:none;gap:4px;padding:0;overflow:visible}
+  .row{padding:4px 8px;gap:6px;border-radius:5px}
+  .row .nm{font-size:12px}
+  .row .dot{width:9px;height:9px}
+  .tag{font-size:8.5px;padding:2px 5px}
+  .row .btn.sm{padding:5px 8px;font-size:10px}
+  #scr-lobby .row{padding:3px 8px}
+  #scr-lobby .row .btn.sm{padding:1px 7px;font-size:0}
+  #scr-lobby .row .btn.sm:after{content:'\2715';font-size:12px}
+  .codebox{padding:5px 6px 5px 10px;margin:4px 0 7px;gap:6px}
+  .codebox .code{font-size:20px;letter-spacing:.14em}
+  .codebox .btn{padding:7px 9px;font-size:11px}
+  #codeWrap[style*="flex"]+#lobbyHint{display:none}
+  #lobbyHint{font-size:10.5px;line-height:1.4;margin:0 0 7px!important}
+  #privacyWrap{margin:0 0 7px!important}
+  #privacyWrap .btn{padding:7px 4px;font-size:11px}
+  #scr-lobby .btnrow{margin:0;flex-wrap:nowrap;gap:6px}
+  #scr-lobby .btnrow .btn{min-width:0;padding:10px 4px;font-size:12px}
+  #scr-lobby .btnrow .btn.a{flex:1.7}
+  #startWait{margin-top:6px!important}
+  #startWait .notice{font-size:10.5px}
+  /* name and colour share a line, without headings */
+  #scr-lobby .pane:last-child{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:0 10px;align-content:start;align-items:center}
+  #scr-lobby .pane:last-child h3,#scr-lobby .pane:last-child>.field>.lbl{display:none}
+  #scr-lobby .pane:last-child>.field{margin-bottom:7px}
+  #hostSettings,#guestSettings{grid-column:1/-1}
+  #myName{padding:4px 9px}
+  .swatches{gap:4px;flex-wrap:nowrap}
+  .sw{flex:1;width:auto;min-width:0;height:28px}
+  #hostSettings .field{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+  #hostSettings .field>.lbl{flex:0 0 76px;margin:0;font-size:9.5px;letter-spacing:.08em}
+  #coinRateTag{float:none;display:block;margin-top:3px;font-size:10px;white-space:normal}
+  #hostSettings .field>div{flex:1;min-width:0}
+  #hostSettings .seg button{padding:8px 2px;font-size:11px}
+  #hostSettings .stepper .val{padding:4px;font-size:15px}
+  #hostSettings .stepper button{width:42px;height:32px}
+  #hostSettings .rotline{gap:3px;font-size:9px}
+  #hostSettings .rotpill{padding:2px 5px}
+  #hostSettings .field>.btn{margin:0!important;padding:8px 10px;font-size:0}
+  #hostSettings .field>.btn:after{content:'SHUFFLE';font-size:10.5px}
+  #hostSettings .field{margin-bottom:5px}
+  #hostSettings .seg{padding:2px}
+  #hostSettings .seg button{padding:6px 2px}
+  #hostSettings .stepper button{height:28px}
+  #hostSettings .stepper .val{padding:2px}
+  #hostSettings .rotline{font-size:8px;gap:2px}
+  #hostSettings .rotpill{padding:1px 4px}
+  #hostSettings .field:last-child{margin-bottom:0}
+
+  /* the closing button stays in reach on the long pages */
+  #scr-howto .btnrow{position:sticky;bottom:calc(-12px - env(safe-area-inset-bottom));padding:6px 0 calc(12px + env(safe-area-inset-bottom));margin-bottom:-12px;background:var(--card);z-index:1}
+  /* DONE beside the tabs, so the graphics fit without scrolling */
+  #scr-settings>.card{width:min(780px,100%);display:grid;grid-template-columns:1fr auto;gap:0 10px}
+  #setTabs{margin:0 0 8px}
+  #scr-settings .setpane{grid-column:1/-1}
+  #scr-settings .btnrow{grid-column:2;grid-row:1;margin:0 0 8px}
+  #scr-settings .sub{margin:0 0 6px;font-size:12px}
+  .setpane>.field{display:flex;align-items:center;gap:12px}
+  .setpane>.field .lbl{margin:0}
+  .setpane>.field .seg{flex:1}
+  .gfxgrid{grid-template-columns:repeat(12,1fr);gap:0 10px}
+  .gfxgrid .field{grid-column:span 2}
+  .gfxgrid .field:nth-child(-n+4){grid-column:span 3;margin-bottom:8px}
+  .gfxgrid .lbl{font-size:9px;letter-spacing:.02em;white-space:nowrap}
+  #scr-settings .seg button{padding:7px 2px;font-size:11px}
+  #scr-pause #pauseNote{margin:0 0 6px!important;font-size:12px}
+  #scr-pause .btnrow{margin-top:6px}
+  #scr-pause .btn.sm{padding:8px 10px;font-size:12px}
+  #scr-shop>.card{width:min(520px,66%);padding:8px 10px}
+  #scr-shop h2{display:none}
+  .shopgrid{gap:5px;margin-top:0}
+  .shopgrid h3{font-size:9px}
+  .shopitem{padding:2px 2px 4px;gap:0}
+  .shopitem img{width:58px}
+  .shopitem .nm{font-size:10.5px}
+  .shopitem .st{font-size:10px}
+  #scr-shop .btnrow{margin-top:7px}
+  #scr-shop .btnrow .btn{padding:8px 10px;font-size:12px}
+  /* join pages: both fields on one line */
+  #scr-join .card{width:min(640px,100%)!important;display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  #scr-join .card>*{grid-column:1/-1}
+  #scr-join .card>.field{grid-column:auto}
+  #scr-join .sub,#scr-random .sub{margin:0 0 8px!important;font-size:12px}
+  #joinCode{font-size:19px!important;padding:5px 10px}
+  #joinCode,#joinName{height:40px}
+  #scr-join .btnrow{margin-top:2px}
+  #scr-join .notice{font-size:11px;line-height:1.45;margin-top:8px}
+  /* results and standings two by two */
+  #scr-results .card{width:min(700px,100%)!important}
+  #scr-results .sub{margin:0 0 8px!important}
+  #resRows{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:row;gap:5px 8px}
+  #resNext{margin-top:8px!important}
+  .resrow{padding:5px 9px;margin:0;gap:8px;font-size:13px}
+  .medal{width:24px;height:24px;font-size:11px}
+  .tot{min-width:0}
+  #scr-podium{padding-bottom:calc(4px + env(safe-area-inset-bottom))!important}
+  #scr-podium>.card{padding:7px 9px}
+  #scr-podium h2{font-size:14px}
+  #champLine{font-size:11px;margin:0}
+  #scr-podium .btnrow .btn{padding:8px 12px;font-size:12px}
+  .podgrid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin-top:6px}
+  .podcell{padding:3px 6px;font-size:10.5px}
+  .podcell b,.podcell .pts{font-size:10px}
+}

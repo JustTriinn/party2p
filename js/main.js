@@ -7,20 +7,22 @@ import {PAL} from './constants.js';
 import {NET} from './net.js';
 import {groundAt,obstacles,lavaPlatforms} from './world.js';
 import {stepPlayer} from './sim.js';
+import {map} from './royale-map.js';
 import {startMatch} from './match.js';
 import {$} from './utils.js';
 import {A} from './audio.js';
 import {startLoop} from './loop.js';
+import {showCoins} from './coins.js';
 import './input.js';
 
 bindUI();
 buildArena('tag');makeBeans();
 $('myName').value=S.name;$('joinName').value=S.name;
-showScreen('menu');onResize();
+showCoins();showScreen('menu');onResize();
 startLoop();
 setTimeout(function(){var l=$('loader');l.classList.add('gone');setTimeout(function(){l.remove();},600);},260);
 if(window.__noPeer||typeof Peer==='undefined')toast('PeerJS unavailable — solo practice still works',PAL.amber);
 addEventListener('pointerdown',function(){A.init();A.resume();},{once:true});
 
 /* debug/testing handle (harmless in production) */
-window.__p2p={G,S,CAM,NET,players,groundAt,get obstacles(){return obstacles;},lavaPlatforms,stepPlayer,startMatch};
+window.__p2p={G,S,CAM,NET,players,groundAt,get obstacles(){return obstacles;},lavaPlatforms,stepPlayer,startMatch,get island(){return map;}};

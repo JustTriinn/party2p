@@ -3,8 +3,10 @@ import {PAL,PCOLS,BOTNAMES,SPD} from './constants.js';
 import {clamp,lerp,angLerp,now,pick,lin} from './utils.js';
 import {scene} from './renderer.js';
 import {GEO,mesh} from './assets.js';
-import {G,players,beans,mkPlayer,setPos,inRound} from './state.js';
+import {G,ME,players,beans,mkPlayer,setPos,inRound} from './state.js';
 import {groundAt} from './world.js';
+import {royaleAvatar} from './royale-look.js';
+import {dress,poseWear} from './wear.js';
 
 export const AGEO={
   capsule:new THREE.CapsuleGeometry(.5,.5,10,22),
@@ -13,6 +15,7 @@ export const AGEO={
   ring:new THREE.TorusGeometry(.5,.12,12,30)
 };
 var CREAM='#d9cfc4';
+export const SHOP_ID='SHOP';   /* the bean that tries on clothes, see shop.js */
 /* Pull player colours toward a softer, less saturated tone for avatar bodies. */
 var softened={};
 export function soft(hex){return softened[hex]||(softened[hex]=soften(hex,.82));}
@@ -31,7 +34,7 @@ function soften(hex,s){
    so characters keep their colour and shading without picking up a neon halo.
    Lit ones also get a soft sky-coloured rim that lifts them off the scenery. */
 var matCache={};
-function noBloom(m,rim){
+export function noBloom(m,rim){
   m.onBeforeCompile=function(sh){
     sh.fragmentShader=sh.fragmentShader.replace('#include <output_fragment>',
       '#include <output_fragment>\n'+(rim?'  gl_FragColor.rgb+=diffuseColor.rgb*vec3(.75,.85,1.0)*pow(1.0-abs(dot(normalize(vViewPosition),normal)),3.0)*.55;\n':'')+
@@ -129,7 +132,8 @@ export function buildAvatar(p){
   p.root=r;p.parts={body:body,head:head,f1:f1,f2:f2,arms:arms,eyes:eyes,blink:Math.random()*4,
     up:up,neck:hd,ant:an,
     /* animation state, see pose() */
-    phase:Math.random()*6.28,seed:Math.random()*6.28,v:0,vy:0,air:0,fall:0,sq:0,sqV:0,ax:0,az:0,avx:0,avz:0};p.shadow=sh;p.tagSprite=spr;
+    phase:Math.random()*6.28,seed:Math.random()*6.28,slide:0,v:0,dir:1,vy:0,air:0,fall:0,sq:0,sqV:0,ax:0,az:0,avx:0,avz:0};p.shadow=sh;p.tagSprite=spr;
+  dress(p.parts,r,p.wear);
 }
 export function destroyAvatar(p){
   if(p.root){scene.remove(p.root);p.root.traverse(function(o){if(o.isSprite){o.material.map.dispose();o.material.dispose();}});p.root=null;}
@@ -146,7 +150,9 @@ export function refreshName(p){
    by the ground the bean really covers on screen, so the feet keep pace at any
    speed, online players included, and stop when it stops. */
 function pose(p,dt,vx,vy,vz,turn,airborne,carry){
-  var a=p.parts,i;
+  var a=p.parts,i,yr=p.ryaw*Math.PI/180;
+  /* walking backwards: the steps and the lean run the other way */
+  a.dir+=((vx*Math.sin(yr)+vz*Math.cos(yr)<-.4*Math.hypot(vx,vz)-.05?-1:1)-a.dir)*(1-Math.exp(-dt*12));
   a.v+=(Math.min(Math.hypot(vx,vz),10)-a.v)*(1-Math.exp(-dt*14));
   a.vy+=(clamp(vy,-14,14)-a.vy)*(1-Math.exp(-dt*20));
   if(airborne)a.fall=Math.min(a.fall,a.vy);
@@ -156,7 +162,7 @@ function pose(p,dt,vx,vy,vz,turn,airborne,carry){
   a.sqV+=(-190*a.sq-15*a.sqV)*dt;a.sq=clamp(a.sq+a.sqV*dt,-.28,.2);
 
   var w=clamp(a.v/SPD,0,1.35),run=clamp((a.v-SPD)/1.4,0,1),gait=clamp(w*1.7,0,1)*(1-a.air),air=a.air;
-  a.phase=(a.phase+dt*(a.v>.15?5+a.v*1.35:0))%(Math.PI*2);
+  a.phase=(a.phase+dt*a.dir*(a.v>.15?5+a.v*1.35:0)+Math.PI*2)%(Math.PI*2);
   var ph=a.phase,s=Math.sin(ph),c=Math.cos(ph),hop=Math.abs(s),rest=1-clamp(w*3,0,1);
   var breath=Math.sin(now()*2.3+a.seed)*rest*(1-air);
 
@@ -172,9 +178,13 @@ function pose(p,dt,vx,vy,vz,turn,airborne,carry){
   /* torso: bounce off each step, waddle over the standing foot, twist against
      the legs, lean into speed and turns */
   var bank=clamp(turn/50,-1,1)*.16*clamp(w,0,1);
-  a.up.position.set(s*.045*gait,HIP+hop*(.085+.035*run)*gait+air*.03,0);
-  a.up.rotation.set((.09*w+.13*run)*(1-air)+clamp(-a.vy*.018,-.16,.14)*air,c*.2*gait,-s*.13*gait-bank);
+  /* crouched the body sinks between the feet; sliding, it leans back behind them */
+  var low=p.low||0;a.slide+=((p.cr===2?1:0)-a.slide)*(1-Math.exp(-dt*14));
+  for(i=0;i<2;i++){foot=i?a.f2:a.f1;foot.position.z+=low*(i?-.1:.12)+a.slide*(i?.42:.5);foot.rotation.x-=a.slide*.6;}
+  a.up.position.set(s*.045*gait,HIP-low*.12+hop*(.085+.035*run)*gait*(1-low*.6)+air*.03,-a.slide*.1);
+  a.up.rotation.set(low*.22-a.slide*.75+(.09*w+.13*run)*a.dir*(1-air)+clamp(-a.vy*.018,-.16,.14)*air,c*.2*gait,-s*.13*gait-bank);
   var st=1+a.sq+(hop-.55)*.09*gait+breath*.014+clamp(Math.abs(a.vy)*.014,0,.1)*air,wide=1/Math.sqrt(st);
+  st*=1-low*.3;wide*=1+low*.08;
   a.up.scale.set(wide,st,wide);
 
   /* head stays level while the body works, with a small nod per step */
@@ -193,23 +203,32 @@ function pose(p,dt,vx,vy,vz,turn,airborne,carry){
     arm.rotation.x=carry?-1.3+hop*.12*gait:swing;
     arm.rotation.z=sx*(carry?-.22:.42+.16*gait+air*1.75+flap+breath*.05);
   }
+  poseWear(a,dt);
 }
 export function avatarUpdate(p,dt){
   if(!p.root)return;
-  var k=clamp(dt*14,0,1),ox=p.rx,oy=p.ry,oz=p.rz,turn=((p.yaw-p.ryaw+540)%360+360)%360-180;
+  /* tighter in the race, where what you ride and dodge is drawn without any delay */
+  var race=G.mode==='race'&&inRound();
+  if(race&&Math.hypot(p.x-p.rx,p.z-p.rz)>7){p.rx=p.x;p.ry=p.y;p.rz=p.z;}
+  var k=clamp(dt*(race?40:14),0,1),ox=p.rx,oy=p.ry,oz=p.rz,turn=((p.yaw-p.ryaw+540)%360+360)%360-180;
   p.rx=lerp(p.rx,p.x,k);p.ry=lerp(p.ry,p.y,k);p.rz=lerp(p.rz,p.z,k);
   p.ryaw=angLerp(p.ryaw,p.yaw,k);
-  var fpHide=(p.id===G.camTarget&&inRound());
-  var hidden=fpHide||p.spec||(!p.alive&&['countdown','play','results'].indexOf(G.phase)>=0);
+  var fpHide=(p.id===ME&&p.id===G.camTarget&&inRound());
+  var roy=G.mode==='royale'&&p.r?royaleAvatar(p):null;
+  var hidden=fpHide||(G.screen==='shop'&&p.id!==SHOP_ID)||(roy&&roy.hide)||p.spec||(!p.alive&&['countdown','play','results'].indexOf(G.phase)>=0);
   if(hidden){p.root.visible=false;p.shadow.visible=false;return;}
   p.root.visible=true;
   p.root.position.set(p.rx,p.ry,p.rz);p.root.rotation.y=p.ryaw*Math.PI/180;
+  /* knocked over by a bar: a full somersault */
+  p.spin=p.tum>0?(p.spin||0)+dt*11:0;
+  p.root.rotation.x=lerp(p.root.rotation.x,p.spin,p.spin?1:clamp(dt*14,0,1));
+  if(p.spin)p.root.position.y+=.8*(1-Math.cos(p.spin));
   var ground=G.phase==='podium'?p.ry:groundAt(G.mode,p.rx,p.ry,p.rz);
   var hot=(G.mode==='tag'&&G.holder===p.id&&G.phase==='play');
   /* RED LIGHT, on red: a bean that stopped holds its pose, mid-step */
   var statue=G.mode==='freeze'&&G.phase==='play'&&G.ph===2&&p.speed<.9;
   if(!statue)pose(p,dt,(p.rx-ox)/Math.max(dt,.001),(p.ry-oy)/Math.max(dt,.001),(p.rz-oz)/Math.max(dt,.001),turn,
-    ground===null||p.ry-ground>.3,hot);
+    ground===null||p.ry-ground>.3,hot||!!(roy&&roy.armed));
   /* blink every few seconds: eyes and catchlights squash shut for a moment */
   if(!statue)p.parts.blink-=dt;
   if(p.parts.blink<0)p.parts.blink=2.4+Math.random()*3;

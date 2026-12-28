@@ -2,14 +2,14 @@
 import {PCOLS,MKEYS,NT,LAVA_START} from './constants.js';
 import {now} from './utils.js';
 
-export const S={name:'Player'+((Math.random()*90+10)|0),col:PCOLS[0],bots:5,rounds:4,diff:'classic',tempo:1,
-  order:MKEYS.slice(),sens:1,fov:75,invert:0,listed:true};
+export const S={name:'Player'+((Math.random()*90+10)|0),col:PCOLS[0],bots:5,rounds:6,diff:'classic',tempo:1,
+  order:MKEYS.slice(),wear:'',sens:1,fov:75,invert:0,listed:true};
 export const G={phase:'menu',screen:'menu',mode:'tag',order:[],ridx:0,timer:0,cd:0,countN:99,reT:0,ending:0,
   paused:false,solo:true,tiles:new Array(NT).fill(true),tileW:{},sudden:false,sudT:0,
   ph:0,phT:0,graceT:0,holder:null,prevHolder:null,passCd:0,backT:0,tt:20,fuse:20,reholder:0,finishN:0,
-  lavaH:LAVA_START,lavaTarget:LAVA_START,lavaRise:.14,deadCause:'',camTarget:null,spectateId:null,lavaSeed:0,
-  starters:0,snapT:0,psT:0,lastHost:0,joinT:0};
-export const CAM={yaw:0,pitch:0,syaw:0,spitch:18,sdist:19,fx:0,fy:2.2,fz:0,sfx:0,sfy:2.2,sfz:0,shake:0,fov:75};
+  lavaH:LAVA_START,lavaTarget:LAVA_START,lavaRise:.14,deadCause:'',camTarget:null,spectateId:null,lavaSeed:0,raceT:0,raceErr:0,
+  starters:0,zt:0,snapT:0,psT:0,lastHost:0,joinT:0};
+export const CAM={yaw:0,pitch:0,syaw:0,spitch:18,sdist:19,fx:0,fy:2.2,fz:0,sfx:0,sfy:2.2,sfz:0,shake:0,fov:75,cover:0};
 export let ME='H';
 export function setME(v){ME=v;}
 export const players=new Map(),beans=[],keys=Object.create(null);
@@ -24,23 +24,40 @@ export const CID=(function(){
     try{localStorage.setItem('party2p.cid',v);}catch(e){}}
   return v;
 })();
-export const IN={dragging:false,lastPX:0,lastPY:0,dragDX:0,dragDY:0,locked:false,lockAt:0,lastMX:0,lastMY:0,dtGlobal:0};
-export const touch={active:false,mx:0,my:0,jump:false,lookId:null};
+export const IN={dragging:false,lastPX:0,lastPY:0,dragDX:0,dragDY:0,locked:false,lockAt:0,lastMX:0,lastMY:0,dtGlobal:0,fire:false};
+/* sprint: stick pushed to its rim; jumpT: seconds a tap still counts, so one just
+   before landing is not lost; jumpHeld: finger still on the button */
+export const touch={active:false,mx:0,my:0,sprint:false,jumpT:0,jumpHeld:false,fire:false,crouch:false,moveId:null,lookId:null};
+export function sprinting(){return !!keys['shift']||touch.sprint;}
 
 export function mkPlayer(id,name,col,bot,host){
-  return {id:id,name:name,col:col,bot:!!bot,host:!!host,ready:!!bot,score:0,spec:false,alive:true,finished:false,place:0,
+  return {id:id,name:name,col:col,wear:'',bot:!!bot,host:!!host,ready:!!bot,score:0,spec:false,alive:true,finished:false,place:0,
     x:0,y:0,z:0,rx:0,ry:0,rz:0,yaw:0,ryaw:0,vx:0,vz:0,vy:0,speed:0,grounded:true,wasGround:true,
-    tx:0,ty:0,tz:0,tyaw:0,last:now(),aiT:0,ax:0,az:0,aiFail:0,ak:-1,ak2:-1,cpZ:0,rsec:-2,route:null,ri:0,root:null,parts:null,shadow:null,tagSprite:null};
+    tx:0,ty:0,tz:0,tyaw:0,last:now(),aiT:0,ax:0,az:0,aiFail:0,ak:-1,ak2:-1,cpZ:0,rsec:-2,route:null,ri:0,r:null,rb:null,hid:false,cr:0,low:0,slT:0,slCd:0,slArm:false,slx:0,slz:0,root:null,parts:null,shadow:null,tagSprite:null};
 }
+/* crouching: p.cr is 0 standing, 1 crouched, 2 sliding; p.low follows it smoothly
+   from 0 to 1, and is how far eyes and head have come down (times LOW metres) */
+export const LOW=.6;
+export function canCrouch(){return G.mode==='royale';}
+export function standUp(p){p.cr=p.low=p.slT=p.slCd=0;p.slArm=false;}
 export function me(){return players.get(ME);}
 export function aliveList(){return Array.from(players.values()).filter(function(p){return p.alive&&!p.spec;});}
 export function partList(){return Array.from(players.values()).filter(function(p){return !p.spec;});}
+/* Who won the match, from the final rows ([id, score], best first): every real player on the
+   top score shares the win (Josh, 2026-12-28). A bot wins only with no real player beside it. */
+export function winners(rows){
+  var ids=rows.filter(function(r){var p=players.get(r[0]);return p&&!p.bot&&r[1]===rows[0][1];}).map(function(r){return r[0];});
+  return ids.length||!rows.length?ids:[rows[0][0]];
+}
 /* Human guests who have not pressed READY. Bots are ready on creation and the
    host is implicitly ready, so neither can hold up the start. */
 export function waitingPlayers(){
   return Array.from(players.values()).filter(function(p){return !p.host&&!p.bot&&!p.ready;});
 }
 export function setPos(p,x,y,z){p.x=p.rx=p.tx=x;p.y=p.ry=p.ty=y;p.z=p.rz=p.tz=z;}
+/* modes you have to finish: the first one home starts the LAST_CALL countdown, and
+   whoever has not finished when it runs out gets DNF and no points */
+export function mustFinish(){return G.mode==='race'||G.mode==='lava';}
 /* counting down or playing */
 export function inRound(){return G.phase==='countdown'||G.phase==='play';}
 export function isOut(){var p=me();return !!p&&(!p.alive||p.spec)&&inRound();}

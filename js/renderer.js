@@ -11,7 +11,12 @@ if(window.__noThree || typeof THREE==='undefined'){
 export const canvas=$('gl');
 export const renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:false,powerPreference:'high-performance'});
 let resScale=1;
-export function applyPixelRatio(){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75)*resScale);}
+/* 1.75 pixels per point is plenty on a large screen, but looks coarse on a phone, which
+   packs in three. Small screens may go sharper, up to about 2.4 million pixels in all. */
+export function applyPixelRatio(){
+  var most=Math.max(1.75,Math.sqrt(2.4e6/Math.max(1,innerWidth*innerHeight)));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,most)*resScale);
+}
 applyPixelRatio();
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;

@@ -11,6 +11,10 @@ import {sea} from './decor.js';
 import {burst} from './confetti.js';
 import {A} from './audio.js';
 import {G} from './state.js';
+import {surfaceAt,SEA} from './royale-map.js';
+import {raceGround,loadRace} from './race.js';
+import {buildRace,clearRace} from './race-look.js';
+import {buildRoyale,clearRoyale} from './royale-look.js';
 
 /* scratch objects local to this module */
 var _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_v=new THREE.Vector3(),_s=new THREE.Vector3(),_c=new THREE.Color();
@@ -105,6 +109,8 @@ var shaftGeo=(function(){
 var drumGeo=new THREE.CylinderGeometry(.5,.5,1,56);
 var ringGeo=new THREE.RingGeometry(.42,.5,56),lavaDiscGeo=new THREE.CircleGeometry(.5,72);
 export function destroyWorld(){
+  clearRace();
+  clearRoyale();
   scene.remove(worldGroup);
   worldGroup.traverse(function(o){
     if(o.isInstancedMesh){
@@ -159,6 +165,8 @@ export function groundAt(mode,x,y,z,prevY){
     /* footprint support: straddling two tiles keeps you up if EITHER is alive */
     return tileStay(x,z)<0?null:0;
   }
+  if(mode==='royale')return surfaceAt(x,y,z,prevY);
+  if(mode==='race')return raceGround(x,y,z,prevY);
   if(mode==='tag'||mode==='lava'||mode==='freeze'){
     best=null;
     for(i=0;i<obstacles.length;i++){o=obstacles[i];
@@ -596,7 +604,8 @@ function buildPodiumStage(){
       blending:THREE.AdditiveBlending,depthWrite:false,fog:false,side:THREE.DoubleSide}),b[0],b[1]+4.5,0,2.2,9,2.2,worldGroup);
     sh.userData.own=true;
   });
-  for(var i=0;i<10;i++){var a=(i+.5)/10*Math.PI*2;lantern(Math.sin(a)*9.1,Math.cos(a)*9.1,.9,i%2?MAP.gold:MAP.coral);}
+  /* no lanterns on the camera's side: they would pass in front of the winners */
+  for(var i=0;i<10;i++){var a=(i+.5)/10*Math.PI*2;if(Math.cos(a)<-.5)continue;lantern(Math.sin(a)*9.1,Math.cos(a)*9.1,.9,i%2?MAP.gold:MAP.coral);}
 }
 export function buildArena(mode,seed){
   destroyWorld();
@@ -649,9 +658,13 @@ export function buildArena(mode,seed){
     updatePadColors();
   }else if(mode==='podium'){
     buildPodiumStage();
-  }
+  }else if(mode==='race'){
+    loadRace(seed).forEach(function(o){obstacles.push(o);});
+    buildRace(worldGroup,batcher());
+  }else if(mode==='royale')buildRoyale(seed,worldGroup,batcher());
   /* the lava field replaces the sea in the two volcano modes */
   sea.visible=mode!=='lava'&&mode!=='tile';
+  sea.position.y=mode==='royale'?SEA:-12;
   setLighting(mode);
 }
 var HOT=lin(PAL.red);

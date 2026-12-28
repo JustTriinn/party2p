@@ -1,13 +1,17 @@
 /* party2p — sim module (split from the original single-file build) */
-import {PAL,DIFFS,GRID,NT,GOAL_Z,PASS_CD,BACK_BLOCK,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,TILE_FALL} from './constants.js';
+import {PAL,DIFFS,GRID,NT,GOAL_Z,BLAST,PASS_CD,BACK_BLOCK,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,LAVA_START,TILE_FALL} from './constants.js';
 import {clamp,rnd,pick,$} from './utils.js';
-import {G,S,CAM,players,me,aliveList,setPos,keys,touch,ME,inRound} from './state.js';
+import {G,S,CAM,players,me,aliveList,setPos,keys,touch,sprinting,ME,inRound,canCrouch} from './state.js';
 import {tileIJ,tileXZ,tileStay,groundAt,obstacles,course} from './world.js';
 import {netEvent} from './net.js';
 import {TRACK_Z0,TRACK_Z1,SEC_N,sectionAt,checkpointZ} from './course.js';
+import {raceStep,raceHost,LAST_CALL} from './race.js';
+import {dashBot} from './race-bots.js';
 import {burst} from './confetti.js';
 import {eliminate,checkEnd,endRound} from './match.js';
 import {A} from './audio.js';
+import {royaleHost,royaleStep,royalePace} from './royale.js';
+import {royaleBot,botsTick} from './royale-bots.js';
 
 export function issuePotato(id){
   /* share the clock between the potatoes still to come, so that a round ends
@@ -16,6 +20,18 @@ export function issuePotato(id){
   G.holder=id;G.fuse=G.tt;G.prevHolder=null;G.backT=0;G.passCd=1.0;
   netEvent('tag',{id:id,fresh:true,tt:+G.tt.toFixed(1)});
 }
+/* The burst takes the holder and everyone within BLAST. The holder places last of
+   them, then nearest to farthest. Somebody has to win, so if it would take the
+   whole field, whoever stood farthest away survives. */
+function potatoBlast(h){
+  function dist(q){return Math.hypot(q.x-h.x,q.y-h.y,q.z-h.z);}
+  var rest=aliveList().filter(function(q){return q!==h;});
+  var hit=rest.filter(function(q){return dist(q)<BLAST;}).sort(function(a,b){return dist(a)-dist(b);});
+  var spared=hit.length&&hit.length===rest.length?hit.pop():null;
+  netEvent('boom',{pos:[h.x,h.y,h.z],spared:spared&&spared.id});
+  eliminate(h,'boom');hit.forEach(function(q){eliminate(q,'blast');});
+}
+function lavaSummit(){return obstacles.find(function(o){return o.kind==='summit';});}
 export function hostModes(dt){
   var d=DIFFS[S.diff],i;
   if(G.mode==='tile'){
@@ -69,29 +85,35 @@ export function hostModes(dt){
               var old=h.id;
               G.holder=p.id;G.prevHolder=old;G.passCd=PASS_CD;G.backT=BACK_BLOCK;
               netEvent('tag',{id:p.id,from:old,fresh:false});
+              h=p; /* passed on the very last tick: it goes off with the new holder */
               break;
             }}
         }
         G.fuse-=dt;
-        if(G.fuse<=0){netEvent('boom',{pos:[h.x,h.y,h.z]});eliminate(h,'boom');}
+        if(G.fuse<=0)potatoBlast(h);
       }else{G.holder=null;G.reholder=.6;}
     }
     aliveList().forEach(function(p){if(p.y<-11)eliminate(p,'fell');});
   }else if(G.mode==='lava'){
     G.lavaH+=G.lavaRise*dt;G.lavaTarget=G.lavaH;
-    /* first to stand on the summit wins, and the round ends */
-    if(!G.finishN&&!(G.ending>0)){
-      var su=obstacles.find(function(o){return o.kind==='summit';});
-      var w=su&&aliveList().find(function(p){
-        return p.grounded&&Math.abs(p.y-su.h)<.1&&Math.abs(p.x-su.x)<su.w/2+.3&&Math.abs(p.z-su.z)<su.d/2+.3;});
-      if(w){G.finishN=1;w.finished=true;w.place=1;G.ending=1.6;netEvent('finish',{id:w.id,place:1});}
-    }
+    /* standing on the summit is finishing. The first one wins and starts the same
+       countdown as in MAD DASH */
+    var su=lavaSummit();
+    if(su&&!(G.ending>0))aliveList().forEach(function(p){
+      if(p.finished||!p.grounded||Math.abs(p.y-su.h)>.1||Math.abs(p.x-su.x)>su.w/2+.3||Math.abs(p.z-su.z)>su.d/2+.3)return;
+      p.finished=true;p.place=++G.finishN;
+      p.time=(G.lavaH-LAVA_START)/G.lavaRise; /* the lava is the clock: G.timer gets cut short */
+      netEvent('finish',{id:p.id,place:p.place,time:+p.time.toFixed(1)});
+      if(G.finishN===1)G.timer=Math.min(G.timer,LAST_CALL);
+    });
     aliveList().forEach(function(p){
       if(p.finished)return;
       if(p.y<G.lavaH+.15)eliminate(p,'lava');
       else if(p.y<-14)eliminate(p,'fell');
     });
   }
+  else if(G.mode==='royale')royaleHost(dt);
+  else if(G.mode==='race')raceHost(function(p){netEvent('finish',{id:p.id,place:p.place,time:+p.time.toFixed(1)});});
   checkEnd();
   if(G.ending>0){G.ending-=dt;if(G.ending<=0)endRound();}
 }
@@ -545,6 +567,7 @@ function potatoBotWish(p,d){
   if(prey&&bd<2.6&&prey.y>p.y+.5)return [(prey.x-p.x)/bd,(prey.z-p.z)/bd,p.grounded];
   if(p.aiT>0)return [p.ax,p.az,false];
   p.aiT=d.br*rnd(.3,.8);
+  var late=G.fuse<3.5; /* about to burst: get clear of the blast first of all */
   var tx=0,tz=0,sign=0; /* what to run to (1) or from (-1) */
   if(prey){var lead=Math.min(.45,bd/9);tx=prey.x+prey.vx*lead;tz=prey.z+prey.vz*lead;sign=1;}
   else if(h&&!mine){tx=h.x+h.vx*.25;tz=h.z+h.vz*.25;if(Math.hypot(tx-p.x,tz-p.z)<9)sign=-1;}
@@ -556,7 +579,7 @@ function potatoBotWish(p,d){
     var x=p.x+ux*free*.8,z=p.z+uz*free*.8,v;
     /* chasing: never step past the prey */
     if(sign>0){var s=Math.min(free*.8,bd);v=-Math.hypot(tx-p.x-ux*s,tz-p.z-uz*s);if(free<2&&bd>1.6)v-=1.5;}
-    else if(sign<0)v=Math.hypot(tx-x,tz-z)*1.3-Math.max(0,Math.max(Math.abs(x),Math.abs(z))-8)*.45;
+    else if(sign<0){var far=Math.hypot(tx-x,tz-z);v=far*1.3-Math.max(0,Math.max(Math.abs(x),Math.abs(z))-8)*(late?.15:.45)-(late?Math.max(0,BLAST+1-far)*1.5:0);}
     else v=-Math.hypot(x,z)*.12+rnd(0,1.2); /* safe for now: wander */
     if(sl>.1)v+=(ux*p.ax+uz*p.az)*(sign?.45:1.6); /* no dithering between equals */
     v+=rnd(0,d.br);
@@ -591,9 +614,13 @@ export function botWish(p,dt){
   return [0,0,false];
 }
 export function stepPlayer(p,dt,wx,wz,jump,speed){
+  if(G.mode==='race'){raceStep(p,dt,wx,wz,jump,speed);return;}
   var k=clamp(dt*12,0,1),i,o,px,pz;
   p.vx+=(wx*speed-p.vx)*k;p.vz+=(wz*speed-p.vz)*k;
   p.x+=p.vx*dt;p.z+=p.vz*dt;
+  if(G.mode==='royale'){
+    royaleStep(p,dt,jump);p.speed=Math.hypot(p.vx,p.vz);return;
+  }
   if(G.mode==='tag'){
     for(i=0;i<obstacles.length;i++){
       o=obstacles[i];
@@ -606,6 +633,12 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
     p.x=clamp(p.x,-13.2,13.2);p.z=clamp(p.z,-13.2,13.2);
   }else if(G.mode==='lava'){
     p.x=clamp(p.x,-LAVA_LIMIT,LAVA_LIMIT);p.z=clamp(p.z,-LAVA_LIMIT,LAVA_LIMIT);
+    /* finished: nobody falls off the summit again while the others climb */
+    var su=p.finished&&lavaSummit();
+    if(su){
+      p.x=clamp(p.x,su.x-su.w/2,su.x+su.w/2);p.z=clamp(p.z,su.z-su.d/2,su.z+su.d/2);
+      if(p.y<su.h){p.y=su.h;p.vy=0;}
+    }
     /* pads are one-way platforms from below (you can jump up through them),
        but solid at the sides: push out when the body overlaps a slab while
        standing or falling, so you can't walk/clip through pad edges */
@@ -652,6 +685,29 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
   p.speed=Math.hypot(p.vx,p.vz);
   if(p.speed>.3)p.yaw=Math.atan2(p.vx,p.vz)*180/Math.PI;
 }
+/* ---- crouch and slide ----
+   Crouching at a run turns into a slide: a burst of speed in a straight line that
+   runs out into a crouch. A jump ends it. want = crouch is held, run = at a sprint,
+   wx/wz = where to. Returns the speed as a share of the walking speed, or 0 to leave
+   it as it is; while sliding, the direction is p.slx, p.slz. */
+const SLIDE_T=.75,SLIDE_CD=1.1;
+export function crouchStep(p,dt,want,run,wx,wz,jump){
+  p.slCd-=dt;
+  if(!want){p.cr=0;p.slT=0;p.slArm=true;return 0;}
+  if(p.slT>0){
+    p.slT-=dt;
+    if(jump&&p.grounded)p.slT=0;
+    if(p.slT>0)return .75+1.15*p.slT/SLIDE_T;
+  }else if(p.slArm&&p.grounded){       /* pressed in the air: slides on landing */
+    p.slArm=false;
+    if(run&&p.slCd<=0&&(wx||wz)){
+      var l=Math.hypot(wx,wz);p.slx=wx/l;p.slz=wz/l;p.slT=SLIDE_T;p.slCd=SLIDE_T+SLIDE_CD;p.cr=2;
+      return 1.9;
+    }
+  }
+  p.cr=1;
+  return p.grounded?.5:0;
+}
 export function typing(){
   var a=document.activeElement;
   return a===$('chatin')||a===$('myName')||a===$('joinCode')||a===$('joinName');
@@ -659,22 +715,34 @@ export function typing(){
 export function simMe(dt){
   var p=me();
   if(!p||!inRound()||!p.alive||p.spec)return;
-  var wx=0,wz=0,jump=false;
+  var wx=0,wz=0,jump=false,crouch=false;
   if(G.phase==='play'&&!typing()&&!G.paused){
     var yr=CAM.yaw*Math.PI/180,fx=Math.sin(yr),fz=Math.cos(yr),rx=-fz,rz=fx;
     if(keys['w']){wx+=fx;wz+=fz;} if(keys['s']){wx-=fx;wz-=fz;}
     if(keys['d']){wx+=rx;wz+=rz;} if(keys['a']){wx-=rx;wz-=rz;}
     if(touch.active){wx+=fx*(-touch.my)+rx*touch.mx;wz+=fz*(-touch.my)+rz*touch.mx;}
     var l=Math.hypot(wx,wz);if(l>0){wx/=l;wz/=l;}
-    jump=!!keys[' ']||touch.jump;touch.jump=false;
+    jump=!!keys[' ']||touch.jumpHeld||touch.jumpT>0;
+    crouch=!!keys['c']||touch.crouch;
   }
+  touch.jumpT=Math.max(0,touch.jumpT-dt);
   var spd=(G.mode==='tag'&&G.holder===p.id)?HOLDSPD:SPD;
-  if(keys['shift'])spd*=1.18;
+  if(sprinting())spd*=1.18;
   if(G.mode==='freeze'&&p.finished)spd*=.7;
+  if(canCrouch()){
+    var slid=p.cr===2,c=crouchStep(p,dt,crouch,sprinting()&&p.speed>SPD*.9,wx,wz,jump);
+    if(c)spd=SPD*c;
+    if(p.cr===2){wx=p.slx;wz=p.slz;}
+    /* on a phone it is a tap, not a hold: up again after a slide or with a jump */
+    if(touch.crouch&&((slid&&p.cr!==2)||(jump&&p.grounded)))touch.crouch=false;
+  }
+  if(G.mode==='royale')spd*=royalePace(p);
   stepPlayer(p,dt,wx,wz,jump,spd);
+  if(!G.paused)p.yaw=CAM.yaw; /* the body faces where you look, standing still or not */
 }
 var lavaAcc=0;
 export function simBots(dt){
+  if(G.mode==='race'){dashBots(dt);return;}
   if(G.mode!=='lava'){stepBots(dt);return;}
   /* The height and length of a jump shift with the timestep, so a hop rehearsed
      at one frame rate can miss at another. Lava bots always move in LAVA_STEP
@@ -682,10 +750,23 @@ export function simBots(dt){
   lavaAcc=Math.min(lavaAcc+dt,.25);
   while(lavaAcc>=LAVA_STEP-1e-9){lavaAcc-=LAVA_STEP;stepBots(LAVA_STEP);}
 }
+/* short steps, like raceStep's own, so the bots are as sure-footed at any frame rate */
+function dashBots(dt){
+  var n=Math.max(1,Math.ceil(dt*60-.01)),h=dt/n;
+  players.forEach(function(p){
+    if(!p.bot||p.spec)return;
+    for(var i=1;i<=n;i++){
+      var t=G.raceT-dt+h*i,w=dashBot(p,h,t);
+      raceStep(p,h,w[0],w[1],w[2],DIFFS[S.diff].dash.speed,t);
+    }
+  });
+}
 function stepBots(dt){
   var d=DIFFS[S.diff];
+  botsTick();
   players.forEach(function(p){
     if(!p.bot||!p.alive||p.spec||G.phase!=='play')return;
+    if(G.mode==='royale'){royaleBot(p,dt);return;}
     var w=botWish(p,dt);
     stepPlayer(p,dt,w[0],w[1],w[2],d.bs*(G.holder===p.id?1.18:1));
   });

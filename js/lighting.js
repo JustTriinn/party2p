@@ -21,7 +21,7 @@ function capture(floor,strength){
 }
 var env={};
 /* follow = the arena is longer than the shadow map, so it slides along with the view */
-var follow=false,tz=0,volcano='';
+var follow='',tx=0,tz=0,volcano='';
 export function setLighting(mode){
   var lava=mode==='lava'||mode==='tile',k=lava?'lava':'day';
   if(!env[k])env[k]=lava?capture('#ff7a2e',.75):capture('#c7a88e',.62);
@@ -31,19 +31,25 @@ export function setLighting(mode){
   hemi.intensity=lava?.34:.28;
   key.color.copy(lin(lava?'#ffc18a':'#ffd09a'));key.intensity=lava?2.3:2.75;
   scene.fog.color.copy(lin(lava?'#d98a6a':MAP.haze));
-  var r=mode==='lava'||mode==='freeze'?34:mode==='tile'?GRID*TILE*.75+3:21,c=key.shadow.camera;
+  var r=mode==='race'?54:mode==='royale'?40:mode==='lava'||mode==='freeze'?34:mode==='tile'?GRID*TILE*.75+3:21,c=key.shadow.camera;
   c.left=-r;c.right=r;c.top=r;c.bottom=-r;c.near=1;c.far=150;c.updateProjectionMatrix();
-  follow=mode==='freeze';tz=mode==='freeze'?TRACK_Z0+10:0;
+  follow=mode==='freeze'||mode==='royale'?mode:'';tx=0;tz=mode==='freeze'?TRACK_Z0+10:0;
   aim(mode==='lava'?8:0);
 }
 function aim(y){
-  key.target.position.set(0,y,tz);
+  key.target.position.set(tx,y,tz);
   key.position.copy(SUN).multiplyScalar(70).add(key.target.position);
 }
 export function updateLighting(){
   embers.visible=!!(volcano&&embers.userData.on);
   if(embers.visible){embers.material.uniforms.uBase.value=volcano==='lava'?G.lavaH:-7;embers.material.uniforms.uPx.value=renderer.domElement.height;}
   if(!follow)return;
+  if(follow==='royale'){
+    /* centred a little ahead of where you look; coarse steps for the same reason as below */
+    var e=camera.matrixWorld.elements,x=Math.round((camera.position.x-e[8]*22)/4)*4,q=Math.round((camera.position.z-e[10]*22)/4)*4;
+    if(x!==tx||q!==tz){tx=x;tz=q;aim(2);}
+    return;
+  }
   /* whole-metre steps keep shadow edges from crawling as the view moves */
   var z=Math.max(TRACK_Z0+10,Math.round(camera.position.z/4)*4+10);
   if(z!==tz){tz=z;aim(0);}
