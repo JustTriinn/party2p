@@ -12,6 +12,7 @@ import {burst} from './confetti.js';
 import {A} from './audio.js';
 import {G} from './state.js';
 import {surfaceAt,SEA} from './royale-map.js';
+import {loadTag,tagMap,tagGround,TOP} from './potato-map.js';
 import {raceGround,loadRace} from './race.js';
 import {buildRace,clearRace} from './race-look.js';
 import {buildRoyale,clearRoyale} from './royale-look.js';
@@ -176,16 +177,15 @@ export function groundAt(mode,x,y,z,prevY){
   }
   if(mode==='royale')return surfaceAt(x,y,z,prevY);
   if(mode==='race')return raceGround(x,y,z,prevY);
-  if(mode==='tag'||mode==='lava'||mode==='freeze'){
+  if(mode==='tag')return tagGround(x,y,z,prevY);
+  if(mode==='lava'||mode==='freeze'){
     best=null;
     for(i=0;i<obstacles.length;i++){o=obstacles[i];
       /* swept landing: prevY>=top && y<=top catches fast falls that would
          otherwise tunnel straight through the pad in a single frame */
       if(Math.abs(x-o.x)<o.w/2+.28&&Math.abs(z-o.z)<o.d/2+.28&&
          (y>=o.h-.34||(prevY!=null&&prevY>=o.h&&y<=o.h))){if(best===null||o.h>best)best=o.h;}}
-    if(best!==null)return best;
-    if(mode==='tag')return (Math.abs(x)<=13.6&&Math.abs(z)<=13.6)?0:null;
-    return null;
+    return best;
   }
   return 0;
 }
@@ -560,31 +560,102 @@ export function trackFx(dt){
   statueBeam.visible=statueBeam.material.opacity>.004;
   statueBeam.rotation.set(.1,Math.PI+Math.sin(uTime.value*1.5)*.05,0);
 }
-function buildTag(){
-  island(0,29,29);
-  mesh(GEO.box,stone(MAP.paving,{tile:1.75}),0,-.25,0,28,.5,28,worldGroup).receiveShadow=true;
+/* ---- Hot Potato: the layout is potato-map.js; without a seed, the menu's court ---- */
+var glyphGeo=new THREE.PlaneGeometry(1,1);
+function buildTag(seed){
+  var m=loadTag(seed),h=m.seed?m.half+.3:14,b=batcher(),hues=[MAP.gold,MAP.sky,MAP.teal];
+  var sand=stone('#d8c7ad',{tile:1.4}),wallM=stone(MAP.wall,{tile:1.3}),wood=stone('#a8703f',{tile:2}),dark=stone('#6d4528',{tile:2});
+  island(0,2*h+1,2*h+1);
+  mesh(GEO.box,stone(MAP.paving,{tile:1.75}),0,-.25,0,2*h,.5,2*h,worldGroup).receiveShadow=true;
   /* centre court */
-  decal(GEO.circle,paint('#234f57',.75),0,0,7,7,0,.012);
-  decal(discRing,paint(MAP.gold,.95),0,0,7.4,7.4,0,.02);
-  decal(bandGeo,paint('#f2ece0',.7),0,0,4.4,4.4,0,.02);
-  decal(bandGeo,paint('#2f6f78',.6),0,0,18,18,0,.016);
-  for(var k=0;k<4;k++){
-    var a=k*Math.PI/2;
-    decal(chevronGeo,paint(MAP.gold,.9),Math.sin(a)*1.35,Math.cos(a)*1.35,1.1,1.1,a+Math.PI,.022);
+  var k=m.seed?m.half/14:1;
+  if(!m.seed){
+    decal(GEO.circle,paint('#234f57',.75),0,0,7,7,0,.012);
+    decal(discRing,paint(MAP.gold,.95),0,0,7.4,7.4,0,.02);
+    decal(bandGeo,paint('#f2ece0',.7),0,0,4.4,4.4,0,.02);
+    for(var c=0;c<4;c++){
+      var a=c*Math.PI/2;
+      decal(chevronGeo,paint(MAP.gold,.9),Math.sin(a)*1.35,Math.cos(a)*1.35,1.1,1.1,a+Math.PI,.022);
+    }
   }
-  [[-7,-5,2.4,2.4,1.6,MAP.gold],[7,-6,2.4,2.4,1.6,MAP.sky],[-6,7,2.4,2.4,1.6,MAP.sky],
-    [6,6,2.4,2.4,1.6,MAP.gold],[0,-9,3.4,1.6,1.2,MAP.teal],[0,9,3.4,1.6,1.2,MAP.teal]].forEach(function(o){
-    var m=mesh(GEO.rbox,stone(BLOCK[o[5]],{tile:1.2,trim:o[5],glow:.45}),o[0],o[4]/2,o[1],o[2],o[4],o[3],worldGroup);
-    m.castShadow=true;m.receiveShadow=true;obstacles.push({x:o[0],z:o[1],w:o[2],d:o[3],h:o[4]});
-    contact(o[0],o[1],o[2],o[3]);
+  decal(bandGeo,paint('#2f6f78',.6),0,0,18*k,18*k,0,.016);
+  m.crates.forEach(function(o){
+    var hue=hues[o.hue];
+    b.add(GEO.rbox,stone(BLOCK[hue],{tile:1.2,trim:hue,glow:.45}),o.x,o.y1/2,o.z,o.w,o.y1,o.d,2);
+    contact(o.x,o.z,o.w,o.d);
   });
-  [[0,-14,28.6,.6],[0,14,28.6,.6],[-14,0,.6,28.6],[14,0,.6,28.6]].forEach(function(w){
-    var m=mesh(GEO.box,stone(MAP.wall,{tile:1.6}),w[0],.8,w[1],w[2],1.6,w[3],worldGroup);
-    m.castShadow=true;m.receiveShadow=true;
-    mesh(GEO.box,stone('#d8c7ad',{tile:1.6}),w[0],1.66,w[1],w[2]+.2,.16,w[3]+.2,worldGroup);
+  function add(geo,mat,o,grow,y0,y1,sh){
+    b.add(geo,mat,o.x,(y0+y1)/2,o.z,o.w+grow,y1-y0,o.d+grow,sh==null?2:sh);
+  }
+  m.walls.forEach(function(o){
+    add(GEO.box,wallM,o,0,0,.86);add(GEO.box,sand,o,.12,.86,1);contact(o.x,o.z,o.w,o.d);
   });
-  [-14,14].forEach(function(x){[-14,14].forEach(function(z){lantern(x,z,2.7,MAP.gold);});});
+  /* ---- stairs ---- */
+  m.ramps.forEach(function(r){
+    r.steps.forEach(function(o,i){add(GEO.box,i%2?sand:stone('#c9b596',{tile:1.4}),o,0,0,o.y1);});
+    contact(r.x,r.z,r.w,r.d);
+  });
+  /* ---- towers: solid, or a deck on four legs ---- */
+  m.towers.forEach(function(t){
+    var hue=hues[t.hue],top=t.parts[0],body=stone(BLOCK[hue],{tile:1.3});
+    if(t.open)t.parts.slice(1).forEach(function(o){add(GEO.box,body,o,0,0,o.y1);add(GEO.box,sand,o,.16,0,.25);});
+    else{add(GEO.box,body,top,0,0,TOP-.3);contact(top.x,top.z,top.w,top.d);}
+    add(GEO.box,stone('#d8c7ad',{tile:1.4,trim:hue,glow:.5}),top,.1,TOP-.3,TOP);
+  });
+  /* ---- the bridge: planks on two beams, splintered where it broke ---- */
+  m.bridges.forEach(function(g,n){
+    var rng=mulberry32(m.seed+n*97+5),mid=0;
+    function put(mat,u,y,v,lu,ly,lv,tilt,roll){
+      /* u runs along the bridge */
+      var q=mesh(GEO.rbox,mat,g.alongX?u:v,y,g.alongX?v:u,g.alongX?lu:lv,ly,g.alongX?lv:lu,worldGroup);
+      if(g.alongX)q.rotation.set(roll,0,tilt);else q.rotation.set(-tilt,0,roll);
+      q.castShadow=q.receiveShadow=true;
+    }
+    g.parts.forEach(function(o,i){
+      var len=g.alongX?o.w:o.d,u0=(g.alongX?o.x:o.z)-len/2,v=g.alongX?o.z:o.x,end=i?u0:u0+len,out=i?-1:1,k=Math.max(1,Math.round(len/.42)),w=len/k;
+      for(var j=0;j<k;j++){
+        var u=u0+(j+.5)*w,o2={x:g.alongX?u:v,z:g.alongX?v:u,w:g.alongX?w-.05:1.96-rng()*.12,d:g.alongX?1.96-rng()*.12:w-.05};
+        add(GEO.rbox,wood,o2,0,TOP-.13,TOP);
+      }
+      [-1,1].forEach(function(s){
+        var beam=len+.25+rng()*.3,bu=i?u0+len-beam/2:u0+beam/2;
+        b.add(GEO.box,dark,g.alongX?bu:v+s*.8,TOP-.21,g.alongX?v+s*.8:bu,g.alongX?beam:.16,.17,g.alongX?.16:beam,2);
+        /* a snapped plank hanging off the end, and a post */
+        if(rng()<.85)put(wood,end+out*(.12+rng()*.1),TOP-.36-rng()*.12,v+s*(.35+rng()*.35),.7,.1,.34,-out*(.9+rng()*.5),(rng()-.5)*.5);
+        put(dark,end-out*.18,TOP+.3,v+s*.93,.13,.95,.13,-out*(.08+rng()*.18),(rng()-.5)*.3);
+      });
+      mid+=(end+out*1.2)/2;
+    });
+    /* what fell down lies below, flat enough to walk over */
+    var v0=g.alongX?g.parts[0].z:g.parts[0].x;
+    for(var f=0;f<4;f++){
+      var p=mesh(GEO.rbox,wood,g.alongX?mid+(rng()-.5)*2.6:v0+(rng()-.5)*2,.05+f*.012,g.alongX?v0+(rng()-.5)*2:mid+(rng()-.5)*2.6,1.3+rng()*.5,.09,.36,worldGroup);
+      p.rotation.y=rng()*3.1;p.castShadow=p.receiveShadow=true;
+    }
+  });
+  /* ---- tunnels ---- */
+  m.tunnels.forEach(function(t){
+    t.parts.forEach(function(o){
+      if(o.kind==='roof'){
+        add(GEO.box,sand,o,.16,TOP-.3,TOP);
+      }else{add(GEO.box,wallM,o,0,0,TOP-.1);add(GEO.box,sand,o,.1,0,.22);}   /* up into the roof, or light leaks in */
+    });
+    /* lamps along the ceiling: it is dark in there */
+    t.lamps.forEach(function(o){
+      b.add(GEO.rbox,glow(MAP.gold),o.x,TOP-.34,o.z,.7,.07,.7);
+      decal(glyphGeo,haloFloor(),o.x,o.z,3.4,3.4,0,.03);
+    });
+  });
+  [[0,-h],[0,h],[-h,0],[h,0]].forEach(function(w){
+    var o={x:w[0],z:w[1],w:w[0]?.6:2*h+.6,d:w[0]?2*h+.6:.6};
+    add(GEO.box,stone(MAP.wall,{tile:1.6}),o,0,0,1.6);add(GEO.box,stone('#d8c7ad',{tile:1.6}),o,.2,1.58,1.74);
+  });
+  [-h,h].forEach(function(x){[-h,h].forEach(function(z){lantern(x,z,2.7,MAP.gold);});});
+  b.flush();
 }
+/* the pool of light under a tunnel lamp */
+var floorGlow=null;
+function haloFloor(){return floorGlow||(floorGlow=haloMat(MAP.gold,.32));}
 /* darker body colours behind each block's bright trim */
 var BLOCK={};BLOCK[MAP.gold]='#c98a3c';BLOCK[MAP.sky]='#3f8fb0';BLOCK[MAP.teal]='#23917f';
 function numberTex(n){
@@ -643,7 +714,7 @@ export function buildArena(mode,seed){
   }else if(mode==='freeze'){
     buildRedLight(seed);
   }else if(mode==='tag'){
-    buildTag();
+    buildTag(seed);
   }else if(mode==='lava'){
     var plats=lavaPlatforms(seed);
     buildLavaPads(plats);

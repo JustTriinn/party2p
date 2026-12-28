@@ -23,7 +23,7 @@ export const MAP={
 export const MODES={
   tile:{name:'TNT RUN',col:PAL.amber,time:75,tag:'Every tile you touch falls a moment later — keep moving'},
   freeze:{name:'RED LIGHT',col:PAL.red,time:100,tag:'Run on green — freeze on red'},
-  tag:{name:'HOT POTATO',col:PAL.magenta,time:95,tag:'Pass the potato before it bursts — and stay out of its blast ring'},
+  tag:{name:'HOT POTATO',col:PAL.magenta,time:95,tag:'Pass the potato before it bursts — throw rocks to stun, stay out of its blast ring'},
   lava:{name:'FLOOR IS LAVA',col:PAL.orange,time:85,last:15,tag:'A new parkour tower each round — reach the summit, first one up wins'},
   race:{name:'MAD DASH',col:PAL.cyan,time:150,last:30,tag:'Race to the finish — fall in and you start over'},
   /* no clock: the zone closes completely after about two and a half minutes. time is only a backstop */
@@ -36,11 +36,12 @@ export const MKEYS=['tile','freeze','tag','lava','race','royale'];
 /* tnt = TNT Run bots: slip = chance a jump over a hole falls short, sloppy = how
    badly they misjudge where to go, stall = chance to use up a tile when floor is scarce */
 /* roy = LAST MAN STANDING bots, see royale-bots.js */
+/* rock = rocks thrown by Hot Potato bots: wait = seconds they take to aim, off = degrees they miss by */
 /* dash = MAD DASH bots, see race-bots.js */
 export const DIFFS={
-  chill:{bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rise:.125,slip:.13,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
-  classic:{bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rise:.175,slip:.085,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
-  chaos:{bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rise:.24,slip:.045,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
+  chill:{bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rock:{wait:1.1,off:9},rise:.125,slip:.13,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
+  classic:{bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rock:{wait:.7,off:5.5},rise:.175,slip:.085,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
+  chaos:{bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rock:{wait:.4,off:3},rise:.24,slip:.045,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
 };
 /* What happens when two players run into each other, see bump.js. They are solid in
    every mode; hit 0 means nothing more than that.
@@ -71,7 +72,8 @@ export const TILE_FALL=1.5;   /* seconds from the first step on a TNT Run tile u
 /* PASS_CD = seconds before the new holder can pass the potato on, PASS_CD_FEW the
    same with three beans or fewer left */
 /* BLAST = metres around the holder that go out with them when the potato bursts */
-export const BLAST=3.2,PASS_CD=2.8,PASS_CD_FEW=1.4,LAVA_LIMIT=20,LAVA_START=-1.5;
+/* CHAOS_FUSE = seconds longer that each potato cooks on the big map of a Chaos lobby (Josh, 2026-12-29) */
+export const CHAOS_FUSE=3,BLAST=3.2,PASS_CD=2.8,PASS_CD_FEW=1.4,LAVA_LIMIT=20,LAVA_START=-1.5;
 export const QUICK=['GG!','LOL','RUN!!'];
 export const CAUSE_TEXT={fell:'Fell into the void',moved:'Moved on red light',boom:'Held the potato too long',blast:'Caught in the potato blast',lava:'Sank into the lava',
   zone:'Caught outside the zone',shot:'Shot',punch:'Knocked out'};

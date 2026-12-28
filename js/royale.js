@@ -17,17 +17,19 @@ import {A} from './audio.js';
 import {map,loadMap,heightAt,surfaceAt,pushOut,bushAt,rayWorld,clearLine,zoneAt,zoneBite,WADE} from './royale-map.js';
 import {tracer,showItems,punchSwing} from './royale-look.js';
 import {flashHurt,flashHit} from './royale-hud.js';
-import {botHurt,botsHear} from './royale-bots.js';
+import {botHurt,botPunch,botsHear} from './royale-bots.js';
 
 /* dmg per bullet (pel bullets a shot), rate = seconds between shots.
    Damage by distance, see power(): `close` times dmg within pb metres, back to plain
    dmg at pe, then from near to far it drops to `fall` of it.
    Spread in degrees, see spreadOf(): spr/aim = from the hip and aimed, standing still;
    mv/mva = added to those at walking pace; heat = added per shot, wears off.
-   kick = how many degrees a shot throws the view up; zoom = field of view */
+   kick = how many degrees a shot throws the view up; push = m/s that each pellet knocks
+   whoever it hits back with (they slide about push/6 metres, see bump.js), which also
+   throws off their aim, see aimPunch(); zoom = field of view */
 export const GUNS={
   pistol: {name:'PISTOL', dmg:19,head:1.6,rate:.24,mag:12,res:24,rel:1.2,spr:1.0,aim:.35,mv:1.5,mva:.9,heat:.35,pel:1,close:1.15,pb:4,pe:9,near:14,far:42,fall:.4,zoom:58,kick:1.5,auto:false},
-  shotgun:{name:'SHOTGUN',dmg:11,head:1.3,rate:.85,mag:5, res:10,rel:2.0,spr:4.2,aim:3.0,mv:1.4,mva:1.0,heat:0,  pel:8,close:1.1, pb:3,pe:7,near:7, far:20,fall:.15,zoom:60,kick:4.6,auto:false},
+  shotgun:{name:'SHOTGUN',dmg:8, head:1.3,rate:.85,mag:5, res:10,rel:2.0,spr:4.2,aim:3.0,mv:1.4,mva:1.0,heat:0,  pel:8,close:1.1, pb:3,pe:7,near:7, far:20,fall:.15,zoom:60,kick:4.6,push:4.4,auto:false},
   rifle:  {name:'RIFLE',  dmg:14,head:1.5,rate:.12,mag:30,res:60,rel:1.8,spr:1.7,aim:.5, mv:2.4,mva:1.4,heat:.22,pel:1,close:1.15,pb:5,pe:11,near:22,far:65,fall:.5,zoom:50,kick:.8,auto:true},
   sniper: {name:'SNIPER', dmg:40,head:1.875,rate:1.25,mag:4,res:8, rel:2.4,spr:3.0,aim:.03,mv:4.0,mva:2.6,heat:0, pel:1,close:2.55,pb:4,pe:8,near:45,far:110,fall:.75,zoom:20,kick:6,auto:false}
 };
@@ -79,7 +81,10 @@ export function takeSnap(s){
 /* stepPlayer has already moved it, from (ox,oz) */
 export function royaleStep(p,dt,jump,ox,oz){
   if(!map)return;
-  pushOut(p);
+  /* a hard knock at a low frame rate could skip over a wall: take it in short steps */
+  var mx=p.x-ox,mz=p.z-oz,n=Math.max(1,Math.ceil(Math.hypot(mx,mz)/.3));
+  p.x=ox;p.z=oz;
+  for(var i=0;i<n;i++){p.x+=mx/n;p.z+=mz/n;pushOut(p);}
   if(heightAt(p.x,p.z)<WADE){              /* too deep: slide along the shore */
     if(heightAt(p.x,oz)>=WADE)p.z=oz;
     else if(heightAt(ox,p.z)>=WADE)p.x=ox;
@@ -182,7 +187,7 @@ function landShot(p,shot,hits){
     }else if(dist>FIST.reach+2)return;
     /* bots go easier on each other, so that there is someone left to meet */
     if(p.bot)dmg*=DIFFS[S.diff].roy.dmg*(q.bot?.25:1);
-    hurt(q,dmg,p,head>0,shot.g?'shot':'punch');
+    hurt(q,dmg,p,head>0,shot.g?'shot':'punch',g&&g.push?g.push*(body+head):0);
   });
 }
 /* sound, tracers and the giveaway: whoever fires from a bush shows for a while */
@@ -203,11 +208,18 @@ function slideFx(p){
   burst(p.x,p.y+.1,p.z,7,'#cdbfa6',1.8,1.6);
   if(p.id===ME||p.id===G.camTarget)A.sfx('slide');
 }
-/* host only */
-export function hurt(q,dmg,by,head,cause){
+/* host only. push = m/s to knock q back with, away from by */
+export function hurt(q,dmg,by,head,cause,push){
   if(G.ending>0||!q.alive||!q.r||G.phase!=='play')return;
   q.r.hp-=dmg;q.r.hurtT=0;
-  if(cause!=='zone')netEvent('hurt',{id:q.id,by:by?by.id:null,a:Math.round(dmg),hp:Math.max(0,Math.ceil(q.r.hp)),hd:head?1:0});
+  if(cause!=='zone'){
+    var d={id:q.id,by:by?by.id:null,a:Math.round(dmg),hp:Math.max(0,Math.ceil(q.r.hp)),hd:head?1:0};
+    if(push&&by){
+      var dx=q.x-by.x,dz=q.z-by.z,l=Math.hypot(dx,dz);
+      if(l>.01)d.push=[+(dx/l*push).toFixed(2),+(dz/l*push).toFixed(2)];
+    }
+    netEvent('hurt',d);
+  }
   if(by&&q.bot)botHurt(q,by);
   if(q.r.hp>0)return;
   if(by&&by.r)by.r.kills++;
@@ -367,10 +379,19 @@ function recoilStep(dt){
   if(rec.wait<=0&&rec.owe>0){var b=Math.min(rec.owe,(rec.owe*7+.5)*dt);CAM.pitch-=b;rec.owe-=b;}
   rec.last=CAM.pitch;
 }
+/* Hit by a shotgun: my view is thrown up, to a side and askew. Like recoil, the upward
+   part mostly comes back by itself. hard = 32 for a full blast, less for fewer pellets. */
+export var tilt=0;
+function aimPunch(hard){
+  var side=Math.random()<.5?-1:1;
+  rec.up+=hard*.45;rec.side+=side*hard*rnd(.25,.4);rec.wait=.22;
+  tilt=side*hard*.4;CAM.shake=Math.max(CAM.shake,hard*.03);
+}
 var trigger=false;
 /* my own gun, on any client */
 export function royaleMe(dt){
-  var p=me();if(!p||!p.r||!p.alive||p.spec){rec.up=rec.side=rec.owe=0;rec.last=null;return;}
+  var p=me();if(!p||!p.r||!p.alive||p.spec){rec.up=rec.side=rec.owe=tilt=0;rec.last=null;return;}
+  tilt=Math.abs(tilt)<.05?0:tilt*Math.exp(-5*dt);
   recoilStep(dt);
   if(NET.role!=='host')kitTime(p,dt);
   p.r.g=heldGun(p)?heldGun(p).g:null;
@@ -444,6 +465,14 @@ export function royaleEvent(d){
     case 'hurt':
       if(!p||!p.r)return;
       p.r.hp=d.hp;
+      /* knocked back, on the machine that moves this player */
+      if(d.push&&(p.id===ME||(p.bot&&NET.role==='host'))){
+        p.kx=clamp(p.kx+(+d.push[0]||0),-40,40);p.kz=clamp(p.kz+(+d.push[1]||0),-40,40);
+        var hard=Math.min(40,Math.hypot(+d.push[0]||0,+d.push[1]||0));
+        if(hard>10&&p.grounded){p.vy=hard*.14;p.grounded=false;}   /* off their feet for a moment */
+        var share=hard/(GUNS.shotgun.push*GUNS.shotgun.pel);       /* 1 for a full blast */
+        if(p.id===ME)aimPunch(32*share);else botPunch(p,share);
+      }
       if(d.id===ME){flashHurt(players.get(d.by),d.a);CAM.shake=Math.max(CAM.shake,Math.min(.35,d.a/120));A.sfx('hurt');}
       else if(d.by===ME)A.sfx(d.hd?'headshot':'hit');
       break;

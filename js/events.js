@@ -13,6 +13,7 @@ import {timeText} from './race.js';
 import {newMatch,payRound,payMatch} from './coins.js';
 import {takeBump} from './bump.js';
 import {royaleEvent} from './royale.js';
+import {rockEvent} from './rocks.js';
 
 export function handleEvent(d){
   var p;
@@ -103,6 +104,7 @@ export function handleEvent(d){
     case 'roster':mergeRoster(d.roster);refreshLobby();if(G.phase==='lobby')lobbyAvatars();break;
     case 'set':takeSettings(d.settings);refreshLobby();break;
     case 'shot':case 'hurt':case 'drop':case 'take':case 'inv':if(G.mode==='royale')royaleEvent(d);break;
+    case 'grab':case 'toss':case 'stun':rockEvent(d);break;
     case 'bump':takeBump(d);break;
     case 'chat':chatLine(d.n,d.m);A.sfx('click');break;
     case 'sys':toast(d.msg,d.col||PAL.ink);if(d.ann)announce(d.msg,d.col||PAL.red,'warn');break;

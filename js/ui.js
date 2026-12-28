@@ -12,6 +12,7 @@ import {resolveSpectate,spectateList} from './spectate.js';
 import {raceOrder,raceLeft,timeText,tookSwim} from './race.js';
 import {roundCoins,matchCoins,newMatch,rateText,winBonus,COIN_TIE} from './coins.js';
 import {shopLeft} from './shop.js';
+import {hasRock} from './rocks.js';
 import {royaleHud} from './royale-hud.js';
 
 export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',setBack:'menu',setPane:'paneGame',shopBack:'menu'};
@@ -279,11 +280,14 @@ export function updateDeadBanner(p){
 function ordinal(n){return n+(n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th');}
 var HINTS={
   all:'WASD move · SPACE jump · SHIFT sprint · MOUSE look · WHEEL fov · Q/E spectate · ENTER chat · TAB scores · P pause',
+  tag:'WASD move · SPACE jump · SHIFT sprint · walk over a rock to take it, CLICK or F throws it · MOUSE look · ENTER chat · TAB scores · P pause',
   royale:'CLICK shoot · RIGHT CLICK aim · R reload · Q or WHEEL switch gun · E swap for gun on the ground · F heal · C crouch, or slide at a sprint · WASD · SPACE · SHIFT · P pause'
 };
 export function updateHUD(){
   var m=MODES[G.mode],roy=royaleHud(IN.dtGlobal);
-  setText($('hint'),roy?HINTS.royale:HINTS.all);
+  setText($('hint'),roy?HINTS.royale:G.mode==='tag'?HINTS.tag:HINTS.all);
+  var rock=hasRock();
+  $('ui').classList.toggle('rocky',rock);setText($('fireBtn'),rock?'THROW':'FIRE');
   setText($('hMode'),'ROUND '+(G.ridx+1)+'/'+Math.max(1,G.order.length)+' · '+m.name);
   setStyle($('hMode'),'color',m.col);
   var t=Math.max(0,G.timer),tEl=$('hTimer');
@@ -316,9 +320,10 @@ export function updateHUD(){
     var mine=h.id===ME;
     setText($('hHolder'),(mine?'You have':h.name+' has')+' the potato · '+Math.max(0,Math.ceil(G.fuse))+'s');
     if(!out){
-      var prev=G.backT>0&&players.get(G.prevHolder);
       sub=!mine?(p&&Math.hypot(h.x-p.x,h.y-p.y,h.z-p.z)<BLAST?'IN THE BLAST RING — get away from ':'Keep away from ')+h.name:G.passCd>0?'You can pass in '+G.passCd.toFixed(1)+'s':
-        'Touch someone to pass it'+(prev&&prev.alive?' (not back to '+prev.name+' yet)':'');
+        'Touch someone to pass it';
+      if(p&&p.stunT>0)sub='Stunned!';
+      else if(rock)sub+=' · '+(isTouch()?'THROW':'CLICK')+' to throw your rock';
     }
     setStyle($('hFuse').firstChild,'transform','scaleX('+clamp(G.fuse/Math.max(1,G.tt),0,1).toFixed(3)+')');
   }else setText($('hHolder'),'');

@@ -3,7 +3,7 @@ import {PAL,PCOLS,BOTNAMES,SPD} from './constants.js';
 import {clamp,lerp,angLerp,now,pick,lin} from './utils.js';
 import {scene} from './renderer.js';
 import {GEO,mesh} from './assets.js';
-import {G,ME,players,beans,mkPlayer,setPos,inRound} from './state.js';
+import {G,ME,players,beans,mkPlayer,setPos,inRound,firstPerson} from './state.js';
 import {groundAt} from './world.js';
 import {royaleAvatar} from './royale-look.js';
 import {dress,poseWear} from './wear.js';
@@ -213,16 +213,20 @@ export function avatarUpdate(p,dt){
   var k=clamp(dt*(race?40:14),0,1),ox=p.rx,oy=p.ry,oz=p.rz,turn=((p.yaw-p.ryaw+540)%360+360)%360-180;
   p.rx=lerp(p.rx,p.x,k);p.ry=lerp(p.ry,p.y,k);p.rz=lerp(p.rz,p.z,k);
   p.ryaw=angLerp(p.ryaw,p.yaw,k);
-  var fpHide=(p.id===ME&&p.id===G.camTarget&&inRound());
+  var fpHide=firstPerson(p);
   var roy=G.mode==='royale'&&p.r?royaleAvatar(p):null;
   var hidden=fpHide||(G.screen==='shop'&&p.id!==SHOP_ID)||(roy&&roy.hide)||p.spec||(!p.alive&&['countdown','play','results'].indexOf(G.phase)>=0);
   if(hidden){p.root.visible=false;p.shadow.visible=false;return;}
   p.root.visible=true;
+  /* no name across the view when you see yourself, or where royaleAvatar says it gives someone away */
+  p.tagSprite.visible=!(p.id===ME&&p.id===G.camTarget&&inRound())&&!(roy&&roy.noName);
   p.root.position.set(p.rx,p.ry,p.rz);p.root.rotation.y=p.ryaw*Math.PI/180;
   /* knocked over by a bar: a full somersault */
   p.spin=p.tum>0?(p.spin||0)+dt*11:0;
   p.root.rotation.x=lerp(p.root.rotation.x,p.spin,p.spin?1:clamp(dt*14,0,1));
   if(p.spin)p.root.position.y+=.8*(1-Math.cos(p.spin));
+  /* hit by a rock: reels about on its feet */
+  p.root.rotation.z=p.stunT>0?Math.sin(now()*19)*.26:lerp(p.root.rotation.z,0,clamp(dt*14,0,1));
   var ground=G.phase==='podium'?p.ry:groundAt(G.mode,p.rx,p.ry,p.rz);
   var hot=(G.mode==='tag'&&G.holder===p.id&&G.phase==='play');
   /* RED LIGHT, on red: a bean that stopped holds its pose, mid-step */

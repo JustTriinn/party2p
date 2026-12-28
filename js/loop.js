@@ -19,6 +19,7 @@ import {resolveSpectate} from './spectate.js';
 import {shopTick} from './shop.js';
 import {royaleMe,royaleTick,royaleSnap} from './royale.js';
 import {raceClock} from './race.js';
+import {rocksTick,rocksDraw,rockMask} from './rocks.js';
 import {raceFx} from './race-look.js';
 import {royaleFx} from './royale-look.js';
 import {musicUpdate} from './music.js';
@@ -79,7 +80,7 @@ function tick(dt){
     }else if(NET.role==='guest'&&G.cd<-.6)G.phase='play';
   }else if(G.phase==='play'&&!soloPause){
     if(G.mode==='race')raceClock(gdt);
-    simMe(gdt);
+    simMe(gdt);rocksTick(gdt);
     if(G.mode==='royale'){royaleTick(gdt);royaleMe(gdt);}
     if(NET.role==='host'){
       G.timer-=gdt;simBots(gdt);hostModes(gdt);
@@ -87,12 +88,12 @@ function tick(dt){
       if(G.snapT<=0&&NET.conns.size){
         G.snapT=1/15;
         var ps=partList().map(function(p){
-          var fl=(p.alive?1:0)|(p.finished?2:0)|(G.holder===p.id?4:0)|(clamp(Math.round(p.speed),0,31)<<3)|(p.tum>0?256:0)|(p.cr<<9);
+          var fl=(p.alive?1:0)|(p.finished?2:0)|(G.holder===p.id?4:0)|(clamp(Math.round(p.speed),0,31)<<3)|(p.tum>0?256:0)|(p.cr<<9)|(p.rock?2048:0);
           return [p.id,+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2),+p.yaw.toFixed(1),fl];
         });
         var st={};
         if(G.mode==='freeze')st.ph=G.ph;
-        if(G.mode==='tag'){st.h=G.holder;st.et=+G.fuse.toFixed(1);st.pc=+G.passCd.toFixed(2);}
+        if(G.mode==='tag'){st.h=G.holder;st.et=+G.fuse.toFixed(1);st.pc=+G.passCd.toFixed(2);st.rk=rockMask();}
         if(G.mode==='tile')st.sd=G.sudden;
         if(G.mode==='race')st.rt=+G.raceT.toFixed(3);
         if(G.mode==='royale')st.ry=royaleSnap();
@@ -163,7 +164,7 @@ function tick(dt){
     if(beaconRing){beaconRing.material.opacity=.26+Math.sin(now()*2.4+1)*.14;beaconRing.rotation.z+=dt*.5;}
     if(Math.random()<dt*10)burst(rnd(-15,15),G.lavaH+.1,rnd(-15,15),3,PAL.orange,1.6,3.2);
   }else lavaLight.intensity=0;
-  cameraUpdate(dt);potatoUpdate(dt);royaleFx(soloPause?0:gdt);raceFx();updateLighting();
+  cameraUpdate(dt);potatoUpdate(dt);rocksDraw();royaleFx(soloPause?0:gdt);raceFx();updateLighting();
   if(G.screen==='hud')updateHUD();
   else{setStyle($('vig'),'opacity',0);$('deadBanner').classList.remove('on');}
   musicUpdate();

@@ -280,8 +280,8 @@ export function royaleAvatar(p){
   var watching=!w||!w.alive||w.spec;         /* those who are out see everybody */
   var out=playing&&p.alive&&p.r.reveal>0&&p.hid&&!mine;
   var hide=playing&&!mine&&!watching&&hiddenFrom(p,w);
-  if(p.tagSprite)p.tagSprite.visible=!playing||watching;   /* a name over a wall would give anyone away */
-  if(!p.parts)return {hide:hide,armed:false};
+  var noName=playing&&!watching;             /* a name over a wall would give anyone away */
+  if(!p.parts)return {hide:hide,noName:noName,armed:false};
   var a=p.parts;
   if(out&&!a.rim){
     a.rim=new THREE.Mesh(kit().beanShape,K.rim);a.rim.renderOrder=8;p.root.add(a.rim);
@@ -293,7 +293,7 @@ export function royaleAvatar(p){
     if(!a.gun){a.gun=new THREE.Mesh(kit().guns.pistol,kit().std);a.gun.castShadow=true;a.gun.position.set(.2,.84,.42);a.gun.scale.setScalar(1.15);a.up.in.add(a.gun);}
     a.gun.visible=!!g;if(g)a.gun.geometry=kit().guns[g];
   }
-  return {hide:hide,armed:!!g};
+  return {hide:hide,noName:noName,armed:!!g};
 }
 /* ---- every frame, after the camera ---- */
 export function royaleFx(dt){

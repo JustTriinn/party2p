@@ -129,6 +129,11 @@ export function botHurt(p,by){
   b.lostT=0;b.last=[by.x,by.z];b.turnT=.8;   /* turns to where it came from */
   if(!b.tgt)b.seen=-.15;
 }
+/* hit by a shotgun: its aim is thrown off for about a second. k = 1 for a full blast */
+export function botPunch(p,k){
+  var b=p.rb;if(!b)return;
+  b.punch=Math.min(1.2,b.punch+k);b.yaw+=(Math.random()<.5?-1:1)*rnd(12,24)*k;b.restT=Math.max(b.restT,.35*k);
+}
 /* a gunshot carries: some come to look */
 export function botsHear(who){
   players.forEach(function(p){
@@ -184,8 +189,8 @@ export function botsTick(){planned=false;}
 export function royaleBot(p,dt){
   var r=p.r,D=DIFFS[S.diff],d=D.roy,b=p.rb;if(!r||!map)return;
   if(!b)b=p.rb={yaw:p.yaw,pitch:0,tgt:null,seen:0,lostT:9,last:null,sees:false,lookT:rnd(0,.3),goal:null,goalT:0,wait:0,
-    path:null,pathT:0,cutT:0,tx:0,tz:0,side:Math.random()<.5?-1:1,sideT:0,burst:0,restT:0,turnT:0,stuckT:0,sx:p.x,sz:p.z,hop:false,kind:'',duck:false,slideT:rnd(2,6)};
-  b.lookT-=dt;b.lostT+=dt;b.goalT-=dt;b.restT-=dt;b.turnT-=dt;b.sideT-=dt;
+    path:null,pathT:0,cutT:0,tx:0,tz:0,side:Math.random()<.5?-1:1,sideT:0,burst:0,restT:0,turnT:0,punch:0,stuckT:0,sx:p.x,sz:p.z,hop:false,kind:'',duck:false,slideT:rnd(2,6)};
+  b.lookT-=dt;b.lostT+=dt;b.goalT-=dt;b.restT-=dt;b.turnT-=dt;b.sideT-=dt;b.punch=Math.max(0,b.punch-dt);
   if(b.lookT<=0){b.lookT=rnd(.14,.26);look(p,b,d);}
   if(b.sees)b.seen+=dt;
   var t=b.tgt,s=heldGun(p),z=zoneAt(G.zt+3.5),out=Math.hypot(p.x-z.x,p.z-z.z)>Math.max(.5,z.r-1.5),dir=[0,0],pace=1,want=null,pitch=0;
@@ -222,7 +227,7 @@ export function royaleBot(p,dt){
     if(b.sees&&b.seen>d.react&&b.turnT<=.5){
       var off=Math.abs(((want-b.yaw+540)%360+360)%360-180);
       if(loaded&&off<14&&b.restT<=0){
-        var err=d.aim*(1+t.speed/9)*(1+1.4*Math.exp(-(b.seen-d.react)*1.4))*(tl<6?1.5:1);
+        var err=d.aim*(1+t.speed/9)*(1+1.4*Math.exp(-(b.seen-d.react)*1.4))*(tl<6?1.5:1)+9*b.punch;
         if(shoot(p,want,pitch,tl>10,err)){
           if(--b.burst<=0){b.burst=s.g==='rifle'?(rnd(4,8)|0):s.g==='pistol'?(rnd(2,5)|0):1;b.restT=s.g==='rifle'?rnd(.35,.8):s.g==='pistol'?rnd(.25,.6):rnd(.1,.4);}
           else b.restT=s.g==='pistol'?rnd(.05,.18):0;

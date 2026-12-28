@@ -1,5 +1,5 @@
 /* party2p — match module (split from the original single-file build) */
-import {PAL,MODES,MKEYS,DIFFS,PTS,BOTNAMES,PCOLS,MAXP,NT,GRID,setGrid,gridFor,LAVA_START} from './constants.js';
+import {PAL,MODES,MKEYS,DIFFS,PTS,BOTNAMES,PCOLS,MAXP,NT,GRID,setGrid,gridFor,LAVA_START,CHAOS_FUSE} from './constants.js';
 import {rnd,clamp} from './utils.js';
 import {S,G,CAM,players,me,aliveList,partList,mkPlayer,setPos,realPlayers,isChaos,waitingPlayers,winners,mustFinish} from './state.js';
 import {buildArena,tileXZ} from './world.js';
@@ -10,6 +10,9 @@ import {lavaNav} from './sim.js';
 import {loadMap,heightAt,islandSeed} from './royale-map.js';
 import {START,raceOrder} from './race.js';
 import {startRoyale} from './royale.js';
+import {tagSeed,loadTag,tagSpawn} from './potato-map.js';
+import {potatoNav} from './potato-nav.js';
+import {rocksReset} from './rocks.js';
 import {prepareBots} from './royale-bots.js';
 import {bumpReset} from './bump.js';
 import {showScreen,announce,toast} from './ui.js';
@@ -17,10 +20,15 @@ import {showScreen,announce,toast} from './ui.js';
 export function resetRound(mode){
   var d=DIFFS[S.diff];
   G.mode=mode;G.timer=MODES[mode].time;
-  if(mode==='tag')G.timer+=1.5*Math.max(0,partList().length-8);   /* more potatoes to get through */
+  /* more potatoes to get through, on a bigger map */
+  if(mode==='tag'){
+    var n=partList().length;
+    /* a burst often takes more than one, so not every bean needs a potato's worth of time */
+    if(n>8||isChaos())G.timer+=8+2.5*Math.max(0,n-8)+CHAOS_FUSE*.8*(n-1);
+  }
   G.tiles=new Array(NT).fill(true);G.tileW={};
   G.sudden=false;G.sudT=0;G.ph=0;G.phT=rnd(d.gr[0],d.gr[1]);G.graceT=d.grace;
-  G.holder=null;G.passCd=0;G.tt=d.tt;G.fuse=d.tt;G.reholder=0;G.finishN=0;G.raceT=-3.4;G.raceErr=0;G.ending=0;G.countN=99;
+  G.holder=null;G.passCd=0;G.tt=d.tt;G.fuse=d.tt;G.reholder=0;G.finishN=0;G.raceT=-3.4;G.raceErr=0;G.ending=0;G.countN=99;rocksReset();
   G.lavaH=LAVA_START;G.lavaTarget=LAVA_START;G.lavaRise=d.rise;G.deadCause='';G.spectateId=null;
   /* fresh random layout every round (seed is shared via the round event) */
   if(mode==='lava'||mode==='freeze'||mode==='race'||mode==='royale')G.lavaSeed=(Math.random()*4294967295)>>>0;
@@ -39,8 +47,7 @@ export function spawnsFor(mode,pl){
       var i=clamp(Math.round(GRID/2+Math.sin(a)*GRID/3),0,GRID-1),j=clamp(Math.round(GRID/2+Math.cos(a)*GRID/3),0,GRID-1);
       var c=tileXZ(i,j);out.set(p.id,[c[0],.1,c[1]]);
     }else if(mode==='freeze'){var f=line(k,9);out.set(p.id,[f[0],.1,SPAWN_Z+f[1]]);}
-    /* a big group starts outside the blocks, where there is room between them */
-    else if(mode==='tag'){var b=k/Math.max(1,n)*Math.PI*2,br=n>8?11.6:8;out.set(p.id,[Math.sin(b)*br,.1,Math.cos(b)*br]);}
+    else if(mode==='tag'){loadTag(G.lavaSeed);var b=tagSpawn(k,n);out.set(p.id,[b[0],.1,b[1]]);}
     /* on the island at the foot of the tower, which is 11 m wide */
     else if(mode==='lava'){var c2=k/Math.max(1,n)*Math.PI*2,lr=n>8?4.4:2.2;out.set(p.id,[Math.sin(c2)*lr,.6,Math.cos(c2)*lr]);}
     else if(mode==='race'){var g=line(k,8);out.set(p.id,[START.x-g[0],.1,START.z+g[1]]);}
@@ -65,13 +72,14 @@ export function applyRound(d){
     /* freeze: face +z (yaw 0) — the statue and goal are down the track,
        not behind the start line */
     p.yaw=p.ryaw=d.mode==='freeze'||d.mode==='race'?0:Math.atan2(-p.x,-p.z)*180/Math.PI;
-    p.aiT=0;p.aiFail=0;p.ak=-1;p.ak2=-1;p.cpZ=SPAWN_Z;p.rsec=-2;p.ride=null;p.rb=null;p.tum=0;p.falls=0;p.time=0;bumpReset(p);buildAvatar(p);
+    p.aiT=0;p.aiFail=0;p.ak=-1;p.ak2=-1;p.cpZ=SPAWN_Z;p.rsec=-2;p.ride=null;p.rb=null;p.pb=null;p.tum=0;p.falls=0;p.time=0;bumpReset(p);buildAvatar(p);
   });
   G.starters=partList().length;
   CAM.yaw=0;CAM.pitch=0;CAM.syaw=CAM.yaw;CAM.spitch=0;
   var m=me();if(m){CAM.fx=CAM.sfx=m.x;CAM.fy=CAM.sfy=m.y+1.62;CAM.fz=CAM.sfz=m.z;}
   /* plan the bots' routes now, not in the first frame of play: it takes a few ms */
   if(d.mode==='lava'&&NET.role==='host')lavaNav();
+  if(d.mode==='tag'&&NET.role==='host')potatoNav();
   if(d.mode==='royale'){startRoyale(G.lavaSeed);if(NET.role==='host')prepareBots();}
   G.phase='countdown';G.cd=3.4;G.paused=false;showScreen('hud');
   announce('ROUND '+(d.idx+1)+'/'+d.order.length+' · '+MODES[d.mode].name,MODES[d.mode].col);
@@ -87,6 +95,8 @@ export function beginRound(){
     G.lavaSeed=islandSeed(((Math.random()*4294967295)>>>0)||1,pl.length,isChaos());
     pl.sort(function(){return Math.random()-.5;});
   }
+  /* so does this arena, which is bigger in a Chaos lobby or a crowd (Josh, 2026-12-28) */
+  if(mode==='tag')G.lavaSeed=tagSeed((Math.random()*4294967295)>>>0,isChaos()||pl.length>8);
   /* nobody always starts in the corner, or in the second row */
   if(mode==='race'||(mode==='freeze'&&pl.length>8))pl.sort(function(){return Math.random()-.5;});
   var sp=spawnsFor(mode,pl);

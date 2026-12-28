@@ -7,7 +7,9 @@ import {burst,drizzle} from './confetti.js';
 import {typing} from './sim.js';
 import {obstacles} from './world.js';
 import {rayWorld} from './royale-map.js';
-import {aimZoom} from './royale.js';
+import {aimZoom,tilt} from './royale.js';
+import {stunView} from './rocks.js';
+import {tagRay} from './potato-map.js';
 import {shopCam} from './shop.js';
 
 /* The field of view is measured top to bottom, so an upright phone would see only a
@@ -31,6 +33,7 @@ var CHASE_DIST=5.2,CHASE_PITCH=-17,watched=null,lookT=0;
 function chaseRoom(yaw,pitch,dist){
   var dx=-Math.sin(yaw)*Math.cos(pitch)*dist,dy=-Math.sin(pitch)*dist,dz=-Math.cos(yaw)*Math.cos(pitch)*dist,room=1,pad=.25;
   if(G.mode==='royale')return Math.max(.8,rayWorld(CAM.sfx,CAM.sfy,CAM.sfz,dx/dist,dy/dist,dz/dist,dist+.3)-.3);
+  if(G.mode==='tag')return Math.max(1.2,tagRay(CAM.sfx,CAM.sfy,CAM.sfz,dx/dist,dy/dist,dz/dist,dist+.3)-.3);
   for(var i=0;i<obstacles.length;i++){
     var o=obstacles[i],bottom=G.mode==='lava'?o.h-1:G.mode==='race'?o.h-o.t:-1,t0=0,t1=1;
     for(var a=0;a<3&&t0<=t1;a++){
@@ -85,8 +88,17 @@ export function cameraUpdate(dt){
       var vx=Math.sin(yr)*Math.cos(pr),vy=Math.sin(pr),vz=Math.cos(yr)*Math.cos(pr);
       var sx=0,sy=0,sz=0;
       if(CAM.shake>0){var a=CAM.shake*.18;sx=rnd(-1,1)*a;sy=rnd(-1,1)*a;sz=rnd(-1,1)*a;CAM.shake=Math.max(0,CAM.shake-dt*2.6);}
+      var out=stunView(dt);
+      if(out>0){
+        /* stunned: pull back behind your own bean, as far as the walls allow */
+        var p2=lerp(pr,clamp(pr,-.7,-.12),out);
+        vx=Math.sin(yr)*Math.cos(p2);vy=Math.sin(p2);vz=Math.cos(yr)*Math.cos(p2);
+        var bx=-vx*4.4*out,by=-vy*4.4*out+.35*out,bz=-vz*4.4*out,bl=Math.hypot(bx,by,bz);
+        if(bl>.01){var far=Math.max(0,tagRay(ex,ey,ez,bx/bl,by/bl,bz/bl,bl+.25)-.25)/bl;ex+=bx*far;ey+=by*far;ez+=bz*far;}
+      }
       camera.position.set(ex+sx,ey+sy,ez+sz);
       camera.lookAt(ex+vx,ey+vy,ez+vz);
+      if(tilt&&G.mode==='royale')camera.rotateZ(tilt*Math.PI/180);   /* hit by a shotgun */
       var sprint=target.cr===2?2:(sprinting()&&target.speed>4&&!target.cr)?1:0;
       var zoom=aimZoom();
       CAM.fov=lerp(CAM.fov,zoom||S.fov+sprint*5,clamp(dt*(zoom?16:6),0,1));

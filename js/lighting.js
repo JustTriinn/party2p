@@ -10,6 +10,7 @@ import {TRACK_Z0} from './course.js';
 import {addSky,SUN} from './sky.js';
 import {embers} from './decor.js';
 import {G} from './state.js';
+import {tagMap} from './potato-map.js';
 
 function capture(floor,strength){
   var s=new THREE.Scene(),gen=new THREE.PMREMGenerator(renderer);
@@ -31,7 +32,7 @@ export function setLighting(mode){
   hemi.intensity=lava?.34:.28;
   key.color.copy(lin(lava?'#ffc18a':'#ffd09a'));key.intensity=lava?2.3:2.75;
   scene.fog.color.copy(lin(lava?'#d98a6a':MAP.haze));
-  var r=mode==='race'?54:mode==='royale'?40:mode==='lava'||mode==='freeze'?34:mode==='tile'?GRID*TILE*.75+3:21,c=key.shadow.camera;
+  var r=mode==='race'?54:mode==='royale'?40:mode==='lava'||mode==='freeze'?34:mode==='tile'?GRID*TILE*.75+3:mode==='tag'?tagMap.half*1.5+.5:21,c=key.shadow.camera;
   c.left=-r;c.right=r;c.top=r;c.bottom=-r;c.near=1;c.far=150;c.updateProjectionMatrix();
   follow=mode==='freeze'||mode==='royale'?mode:'';tx=0;tz=mode==='freeze'?TRACK_Z0+10:0;
   aim(mode==='lava'?8:0);

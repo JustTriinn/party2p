@@ -1,5 +1,5 @@
 /* party2p — sim module (split from the original single-file build) */
-import {PAL,MODES,DIFFS,GRID,NT,GOAL_Z,BLAST,PASS_CD,PASS_CD_FEW,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,LAVA_START,TILE_FALL} from './constants.js';
+import {PAL,MODES,DIFFS,GRID,NT,GOAL_Z,BLAST,CHAOS_FUSE,PASS_CD,PASS_CD_FEW,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,LAVA_START,TILE_FALL} from './constants.js';
 import {clamp,rnd,pick,$} from './utils.js';
 import {G,S,CAM,players,me,aliveList,setPos,keys,touch,sprinting,ME,inRound,canCrouch} from './state.js';
 import {tileIJ,tileXZ,tileStay,groundAt,obstacles,course} from './world.js';
@@ -13,11 +13,15 @@ import {eliminate,checkEnd,endRound} from './match.js';
 import {A} from './audio.js';
 import {royaleHost,royaleStep,royalePace} from './royale.js';
 import {royaleBot,botsTick} from './royale-bots.js';
+import {potatoBot} from './potato-nav.js';
+import {tagStep,tagClear,tagMap} from './potato-map.js';
 
 export function issuePotato(id){
   /* share the clock between the potatoes still to come, so that a round ends
      with one bean left instead of running out of time */
-  G.tt=clamp((G.timer-2)/Math.max(1,aliveList().length-1)-1,8,DIFFS[S.diff].tt);
+  var left=aliveList().length,more=tagMap.seed&1?CHAOS_FUSE:0;   /* the big map: further to run */
+  /* the last few only get as long as the clock allows, so that they finish in time */
+  G.tt=clamp((G.timer-2)/Math.max(1,left-1)-1,left>4?8+more:8,DIFFS[S.diff].tt+more);
   G.holder=id;G.giver=null;G.fuse=G.tt;G.passCd=1.0;
   netEvent('tag',{id:id,fresh:true,tt:+G.tt.toFixed(1)});
 }
@@ -81,7 +85,8 @@ export function hostModes(dt){
           var all=aliveList();
           for(i=0;i<all.length;i++){var p=all[i];
             if(p.id===h.id)continue;
-            if(Math.hypot(p.x-h.x,p.y-h.y,p.z-h.z)<1.35){
+            /* not through a tunnel wall; over a low one is fine */
+            if(Math.hypot(p.x-h.x,p.y-h.y,p.z-h.z)<1.35&&tagClear(h.x,h.y+1.25,h.z,p.x,p.y+1.25,p.z)){
               var old=h.id;
               G.holder=p.id;G.giver=old;G.passCd=all.length>3?PASS_CD:PASS_CD_FEW;
               netEvent('tag',{id:p.id,from:old,fresh:false,cd:G.passCd});
@@ -551,48 +556,6 @@ function redBotRun(p,mayJump){
   }
   return [dx,dz,jump];
 }
-/* ---- Hot Potato bots: look a short way ahead in 16 directions and take the best
-   one, so they run round blocks and slip out of corners. They look again every
-   d.br seconds, which is their reaction time.
-   p.ax/p.az = chosen direction, p.aiT = time to the next look ---- */
-function potatoBlocked(x,z,y){
-  if(Math.abs(x)>12.9||Math.abs(z)>12.9)return true;
-  return obstacles.some(function(o){return y<o.h-.25&&Math.abs(x-o.x)<o.w/2+.4&&Math.abs(z-o.z)<o.d/2+.4;});
-}
-function potatoBotWish(p,d){
-  var h=G.holder?players.get(G.holder):null,mine=h===p,prey=null,bd=1e9,bw=1e9;
-  /* until the potato can be passed on, leave the giver for last: two bots glued
-     together would both go out in the blast. After that anyone is fair game. */
-  if(mine)aliveList().forEach(function(q){
-    if(q===p)return;
-    var dd=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z),w=dd+(q.id===G.giver&&G.passCd>0?99:0);if(w<bw){bw=w;bd=dd;prey=q;}
-  });
-  /* arm's length: go straight in, and hop at anyone standing on a block */
-  if(prey&&bd<2.6&&prey.y>p.y+.5)return [(prey.x-p.x)/bd,(prey.z-p.z)/bd,p.grounded];
-  if(p.aiT>0)return [p.ax,p.az,false];
-  p.aiT=d.br*rnd(.3,.8);
-  var late=G.fuse<3.5; /* about to burst: get clear of the blast first of all */
-  var tx=0,tz=0,sign=0; /* what to run to (1) or from (-1) */
-  if(prey){var lead=Math.min(.45,bd/9);tx=prey.x+prey.vx*lead;tz=prey.z+prey.vz*lead;sign=1;}
-  else if(h&&!mine){tx=h.x+h.vx*.25;tz=h.z+h.vz*.25;if(Math.hypot(tx-p.x,tz-p.z)<9)sign=-1;}
-  var best=-1e9,bx=0,bz=0,sl=Math.hypot(p.ax,p.az);
-  for(var i=0;i<16;i++){
-    var a=i*Math.PI/8,ux=Math.sin(a),uz=Math.cos(a),free=0;
-    while(free<4&&!potatoBlocked(p.x+ux*(free+1)*.8,p.z+uz*(free+1)*.8,p.y))free++;
-    if(!free)continue;
-    var x=p.x+ux*free*.8,z=p.z+uz*free*.8,v;
-    /* chasing: never step past the prey */
-    if(sign>0){var s=Math.min(free*.8,bd);v=-Math.hypot(tx-p.x-ux*s,tz-p.z-uz*s);if(free<2&&bd>1.6)v-=1.5;}
-    else if(sign<0){var far=Math.hypot(tx-x,tz-z);v=far*1.3-Math.max(0,Math.max(Math.abs(x),Math.abs(z))-8)*(late?.15:.45)-(late?Math.max(0,BLAST+1-far)*1.5:0);}
-    else v=-Math.hypot(x,z)*.12+rnd(0,1.2); /* safe for now: wander */
-    if(sl>.1)v+=(ux*p.ax+uz*p.az)*(sign?.45:1.6); /* no dithering between equals */
-    v+=rnd(0,d.br);
-    if(v>best){best=v;bx=ux;bz=uz;}
-  }
-  if(!sign){bx*=.55;bz*=.55;p.aiT=rnd(.4,.9);}
-  p.ax=bx;p.az=bz;
-  return [bx,bz,sign<0&&bd>1&&Math.random()<.03];
-}
 export function botWish(p,dt){
   var d=DIFFS[S.diff];p.aiT-=dt;
   if(G.mode==='tile')return tileBotWish(p,dt);
@@ -613,7 +576,7 @@ export function botWish(p,dt){
     if(p.aiFail>0){p.aiFail-=dt;return [0,1,false];}
     return [0,0,false];
   }
-  if(G.mode==='tag')return potatoBotWish(p,d);
+  if(G.mode==='tag')return potatoBot(p,dt,d);
   if(G.mode==='lava')return lavaBotWish(p,d);
   return [0,0,false];
 }
@@ -626,17 +589,7 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
   if(G.mode==='royale'){
     royaleStep(p,dt,jump,ox,oz);p.speed=Math.hypot(p.vx,p.vz);return;
   }
-  if(G.mode==='tag'){
-    for(i=0;i<obstacles.length;i++){
-      o=obstacles[i];
-      if(p.y<o.h-.25&&Math.abs(p.x-o.x)<o.w/2+.32&&Math.abs(p.z-o.z)<o.d/2+.32){
-        px=o.w/2+.32-Math.abs(p.x-o.x);pz=o.d/2+.32-Math.abs(p.z-o.z);
-        if(px<pz)p.x=o.x+(p.x-o.x>=0?1:-1)*(o.w/2+.32);
-        else p.z=o.z+(p.z-o.z>=0?1:-1)*(o.d/2+.32);
-      }
-    }
-    p.x=clamp(p.x,-13.2,13.2);p.z=clamp(p.z,-13.2,13.2);
-  }else if(G.mode==='lava'){
+  if(G.mode==='lava'){
     p.x=clamp(p.x,-LAVA_LIMIT,LAVA_LIMIT);p.z=clamp(p.z,-LAVA_LIMIT,LAVA_LIMIT);
     /* finished: nobody falls off the summit again while the others climb */
     var su=p.finished&&lavaSummit();
@@ -669,14 +622,8 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
     }
     p.x=clamp(p.x,-5.6,5.6);p.z=clamp(p.z,TRACK_Z0+.6,TRACK_Z1-.6);
   }
-  var prevY=p.y;
-  p.vy-=GRAV*dt;p.y+=p.vy*dt;
-  var g=groundAt(G.mode,p.x,p.y,p.z,prevY);
-  p.wasGround=p.grounded;p.grounded=false;
-  /* only land on a surface we were above last frame — otherwise a player who is
-     already below a platform (falling through a crumbled tile / under a pad)
-     gets snapped back up onto it instead of continuing to fall */
-  if(g!==null&&p.y<=g+.001&&p.vy<=0&&prevY>=g-.05){p.y=g;p.vy=0;p.grounded=true;}
+  if(G.mode==='tag')tagStep(p,dt,GRAV);
+  else fall(p,dt);
   if(G.mode==='freeze'){
     if(p.grounded)p.cpZ=Math.max(p.cpZ,checkpointZ(p.z));
     else if(p.y<-9){ /* in the water: back to the last checkpoint */
@@ -690,14 +637,24 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
   p.speed=Math.hypot(p.vx,p.vz);
   if(p.speed>.3)p.yaw=Math.atan2(p.vx,p.vz)*180/Math.PI;
 }
+function fall(p,dt){
+  var prevY=p.y;
+  p.vy-=GRAV*dt;p.y+=p.vy*dt;
+  var g=groundAt(G.mode,p.x,p.y,p.z,prevY);
+  p.wasGround=p.grounded;p.grounded=false;
+  /* only land on a surface we were above last frame — otherwise a player who is
+     already below a platform (falling through a crumbled tile / under a pad)
+     gets snapped back up onto it instead of continuing to fall */
+  if(g!==null&&p.y<=g+.001&&p.vy<=0&&prevY>=g-.05){p.y=g;p.vy=0;p.grounded=true;}
+}
 /* ---- crouch and slide ----
    Crouching at a run turns into a slide: a burst of speed in a straight line that
    runs out into a crouch. A jump ends it. want = crouch is held, run = at a sprint,
    wx/wz = where to. Returns the speed as a share of the walking speed, or 0 to leave
    it as it is; while sliding, the direction is p.slx, p.slz. */
-const SLIDE_T=.75,SLIDE_CD=1.1;
+const SLIDE_T=.75,SLIDE_CD=.35;
 export function crouchStep(p,dt,want,run,wx,wz,jump){
-  p.slCd-=dt;
+  if(p.slT<=0)p.slCd-=dt;                /* the wait starts when the slide ends, however it ends */
   if(!want){p.cr=0;p.slT=0;p.slArm=true;return 0;}
   if(p.slT>0){
     p.slT-=dt;
@@ -706,7 +663,7 @@ export function crouchStep(p,dt,want,run,wx,wz,jump){
   }else if(p.slArm&&p.grounded){       /* pressed in the air: slides on landing */
     p.slArm=false;
     if(run&&p.slCd<=0&&(wx||wz)){
-      var l=Math.hypot(wx,wz);p.slx=wx/l;p.slz=wz/l;p.slT=SLIDE_T;p.slCd=SLIDE_T+SLIDE_CD;p.cr=2;
+      var l=Math.hypot(wx,wz);p.slx=wx/l;p.slz=wz/l;p.slT=SLIDE_T;p.slCd=SLIDE_CD;p.cr=2;
       return 1.9;
     }
   }
@@ -731,6 +688,7 @@ export function simMe(dt){
     crouch=!!keys['c']||touch.crouch;
   }
   touch.jumpT=Math.max(0,touch.jumpT-dt);
+  if(p.stunT>0){wx=wz=0;jump=false;}
   var spd=(G.mode==='tag'&&G.holder===p.id)?HOLDSPD:SPD;
   if(sprinting())spd*=1.18;
   if(G.mode==='freeze'&&p.finished)spd*=.7;
@@ -772,7 +730,7 @@ function stepBots(dt){
   players.forEach(function(p){
     if(!p.bot||!p.alive||p.spec||G.phase!=='play')return;
     if(G.mode==='royale'){royaleBot(p,dt);return;}
-    var w=botWish(p,dt);
+    var w=p.stunT>0?[0,0,false]:botWish(p,dt);
     stepPlayer(p,dt,w[0],w[1],w[2],d.bs*(G.holder===p.id?1.18:1));
   });
 }

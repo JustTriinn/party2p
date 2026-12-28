@@ -3,6 +3,7 @@ import {PAL,PCOLS,MAXP,MODES,DIFFS,LAVA_START,setGrid} from './constants.js';
 import {takeBump} from './bump.js';
 import {raceSnap} from './race.js';
 import {royaleState,restoreRoyale,royaleFromGuest,takeSnap} from './royale.js';
+import {rockFromGuest,takeRockMask} from './rocks.js';
 import {$,now,clamp} from './utils.js';
 import {S,G,players,me,ME,setME,mkPlayer,aliveList,partList,setPos,CID,inRound,realPlayers,isChaos} from './state.js';
 import {A} from './audio.js';
@@ -635,6 +636,7 @@ function hostData(conn,d){
     else if(d.k==='setcolor'){p.col=goodColour(d.c,p.col);refreshName(p);if(G.phase==='lobby')syncBots();broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
     else if(d.k==='setwear'){p.wear=goodWear(d.w);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
     else if(d.k==='shot'||d.k==='act')royaleFromGuest(p,d);
+    else if(d.k==='throw')rockFromGuest(p,d);
     else if(d.k==='bump'){d.by=p.id;takeBump(d);}
   }else if(d.t==='bye')removeGuest(conn);
 }
@@ -679,7 +681,7 @@ function guestData(d){
       var id=row[0];if(id===ME)return;
       var p=players.get(id);if(!p)return;
       p.tx=row[1];p.ty=row[2];p.tz=row[3];p.tyaw=row[4];
-      var fl=row[5];p.alive=!!(fl&1);p.finished=!!(fl&2);p.speed=fl>>3&31;p.tum=fl&256?.1:0;p.cr=(fl>>9)&3;
+      var fl=row[5];p.alive=!!(fl&1);p.finished=!!(fl&2);p.speed=fl>>3&31;p.tum=fl&256?.1:0;p.cr=(fl>>9)&3;p.rock=!!(fl&2048);
     });
     G.timer=d.tm;
     if(d.st){
@@ -687,6 +689,7 @@ function guestData(d){
       if(d.st.h!==undefined)G.holder=d.st.h;
       if(d.st.et!==undefined)G.fuse=d.st.et;
       if(d.st.pc!==undefined)G.passCd=d.st.pc;
+      if(d.st.rk!==undefined&&G.mode==='tag')takeRockMask(d.st.rk);
       if(d.st.sd!==undefined)G.sudden=d.st.sd;
       if(d.st.lh!==undefined)G.lavaTarget=d.st.lh;
       if(d.st.rt!==undefined)raceSnap(d.st.rt);

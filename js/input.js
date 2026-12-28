@@ -9,6 +9,7 @@ import {typing} from './sim.js';
 import {sendChat} from './events.js';
 import {cycleSpectate} from './spectate.js';
 import {UI,showScreen,isTouch} from './ui.js';
+import {hasRock} from './rocks.js';
 import {royaleAct,setAim,aiming} from './royale.js';
 import {toggleMute,applyName,doJoin,resume} from './wiring.js';
 
@@ -100,9 +101,9 @@ document.addEventListener('mousemove',function(e){if(IN.locked){IN.lastMX+=e.mov
 /* mouse buttons only count once the mouse is caught, so the click that catches it
    does not fire a shot */
 document.addEventListener('mousedown',function(e){
-  if(!IN.locked||!armed())return;
+  if(!IN.locked||!(armed()||hasRock()))return;
   if(e.button===0)IN.fire=true;
-  if(e.button===2)setAim(true);
+  if(e.button===2&&armed())setAim(true);
 });
 document.addEventListener('mouseup',function(e){if(e.button===0)IN.fire=false;if(e.button===2)setAim(false);});
 var wheelAt=0;
