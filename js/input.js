@@ -12,7 +12,7 @@ import {UI,showScreen,isTouch} from './ui.js';
 import {hasRock} from './rocks.js';
 import {givePress} from './give.js';
 import {royaleAct,setAim,aiming} from './royale.js';
-import {mouseEvent,mouseParts,mouseReset} from './mouse.js';
+import {mouseEvent,mouseParts,mouseReset,mouseLock} from './mouse.js';
 import {toggleMute,applyName,doJoin,resume} from './wiring.js';
 
 addEventListener('keydown',function(e){
@@ -69,7 +69,7 @@ canvas.addEventListener('pointerdown',function(e){
     else lookStart(e);
     return;
   }
-  if(!IN.locked&&e.button===0&&!isTouch()&&!isOut()&&canvas.requestPointerLock){try{canvas.requestPointerLock();}catch(err){}}
+  if(!IN.locked&&e.button===0&&!isTouch()&&!isOut())mouseLock();
   IN.dragging=true;IN.lastPX=e.clientX;IN.lastPY=e.clientY;
   if(canvas.setPointerCapture){try{canvas.setPointerCapture(e.pointerId);}catch(err){}}
 });

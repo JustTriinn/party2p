@@ -387,6 +387,8 @@ export var tilt=0;
 function aimPunch(hard){
   var side=Math.random()<.5?-1:1;
   rec.up+=hard*.45;rec.side+=side*hard*rnd(.25,.4);rec.wait=.22;
+  /* several at once must not spin the view around */
+  rec.up=Math.min(rec.up,20);rec.side=clamp(rec.side,-16,16);
   tilt=side*hard*.4;CAM.shake=Math.max(CAM.shake,hard*.03);
 }
 var trigger=false;

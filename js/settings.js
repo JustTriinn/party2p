@@ -8,7 +8,7 @@ const KEY='party2p.settings';
 var kept=1;   /* the volume that comes back when the sound is switched on again */
 
 function save(){
-  try{localStorage.setItem(KEY,JSON.stringify({volume:kept,muted:A.muted,fov:S.fov,sens:S.sens,invert:S.invert,view:S.view}));}catch(e){}
+  try{localStorage.setItem(KEY,JSON.stringify({volume:kept,muted:A.muted,fov:S.fov,sens:S.sens,invert:S.invert,view:S.view,raw:S.raw}));}catch(e){}
 }
 (function(){
   var d=null;
@@ -20,6 +20,7 @@ function save(){
   if(d.sens>=.1&&d.sens<=3)S.sens=+d.sens;
   S.invert=d.invert?1:0;
   S.view=d.view===1?1:0;
+  if(d.raw===0||d.raw===1)S.raw=d.raw;
 })();
 
 /* while the slider moves; all the way down is the same as muted */
@@ -30,5 +31,7 @@ export function setMuted(m){A.muted=m;A.apply();save();}
 export function setFov(v){S.fov=clamp(v,55,95);save();}
 export function setSens(v){S.sens=v;save();}
 export function setInvert(v){S.invert=v;save();}
+/* raw mouse input: 0 off, 1 on, 2 automatic, see mouse.js */
+export function setRaw(v){S.raw=v;save();}
 /* 0 first person, 1 third person */
 export function setView(v){S.view=v?1:0;save();}

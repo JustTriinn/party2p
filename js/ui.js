@@ -235,6 +235,7 @@ export function refreshSettings(){
   $('sensVal').textContent=S.sens.toFixed(2);$('fovVal').textContent=Math.round(S.fov);
   $('sensRange').value=S.sens;$('fovRange').value=S.fov;
   Array.prototype.forEach.call($('invSeg').children,function(b){b.classList.toggle('on',+b.dataset.i===S.invert);});
+  Array.prototype.forEach.call($('rawSeg').children,function(b){b.classList.toggle('on',+b.dataset.r===S.raw);});
   Array.prototype.forEach.call($('viewSeg').children,function(b){b.classList.toggle('on',+b.dataset.w===S.view);});
   Array.prototype.forEach.call($('setTabs').children,function(b){
     var on=b.dataset.pane===UI.setPane;b.classList.toggle('on',on);$(b.dataset.pane).classList.toggle('on',on);
