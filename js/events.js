@@ -13,6 +13,8 @@ import {timeText} from './race.js';
 import {newMatch,payRound,payMatch} from './coins.js';
 import {takeBump} from './bump.js';
 import {royaleEvent} from './royale.js';
+import {crazeEvent} from './craze.js';
+import {hillEvent} from './hill.js';
 import {rockEvent} from './rocks.js';
 
 export function handleEvent(d){
@@ -111,6 +113,8 @@ export function handleEvent(d){
     case 'set':takeSettings(d.settings);refreshLobby();break;
     case 'shot':case 'hurt':case 'drop':case 'take':case 'inv':if(G.mode==='royale')royaleEvent(d);break;
     case 'grab':case 'toss':case 'stun':rockEvent(d);break;
+    case 'craze':if(G.mode==='craze')crazeEvent(d);break;
+    case 'king':case 'shove':hillEvent(d);break;
     case 'bump':takeBump(d);break;
     case 'chat':chatLine(d.n,d.m);A.sfx('click');break;
     case 'sys':toast(d.msg,d.col||PAL.ink);if(d.ann)announce(d.msg,d.col||PAL.red,'warn');break;

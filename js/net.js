@@ -1,7 +1,8 @@
 /* party2p — net module (split from the original single-file build) */
-import {PAL,PCOLS,MAXP,MODES,DIFFS,LAVA_START,setGrid} from './constants.js';
+import {PAL,PCOLS,MAXP,MODES,MKEYS,DIFFS,LAVA_START,setGrid} from './constants.js';
 import {takeBump} from './bump.js';
 import {raceSnap} from './race.js';
+import {shoveFromGuest,hillSnap,takeHill} from './hill.js';
 import {royaleState,restoreRoyale,royaleFromGuest,takeSnap} from './royale.js';
 import {rockFromGuest,takeRockMask} from './rocks.js';
 import {giveFromGuest} from './give.js';
@@ -206,7 +207,7 @@ export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,or
 export function takeSettings(s){
   if(!s)return;
   if(Object.prototype.hasOwnProperty.call(DIFFS,s.diff))S.diff=s.diff;
-  if(s.rounds>=1&&s.rounds<=6)S.rounds=s.rounds|0;
+  if(s.rounds>=1&&s.rounds<=MKEYS.length)S.rounds=s.rounds|0;
   if(s.bots>=0&&s.bots<=MAXP)S.bots=s.bots|0;
   var o=Array.isArray(s.order)?s.order.filter(function(m){return Object.prototype.hasOwnProperty.call(MODES,m);}):[];
   if(o.length)S.order=o;
@@ -216,10 +217,10 @@ export function currentRoundState(){
   /* tw = tiles about to fall (index: seconds left), so a guest joining
      mid-round sees them go too */
   return {mode:G.mode,idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),tw:Object.assign({},G.tileW),ph:G.ph,holder:G.holder,
-    passCd:G.passCd,fuse:G.fuse,lavaH:G.lavaH,seed:G.lavaSeed,raceT:G.raceT,
+    passCd:G.passCd,fuse:G.fuse,lavaH:G.lavaH,seed:G.lavaSeed,raceT:G.raceT,cz:G.cz,
     timer:G.timer,tt:G.tt,alive:aliveList().map(function(p){return p.id;}),
     fin:partList().filter(function(p){return p.finished;}).map(function(p){return p.id;}),
-    sudden:G.sudden,roy:G.mode==='royale'?royaleState():null,
+    sudden:G.sudden,roy:G.mode==='royale'?royaleState():null,hl:G.mode==='hill'?hillSnap():null,
     spawns:partList().map(function(p){return [p.id,[p.x,p.y,p.z]];})};
 }
 export function broadcastRoster(){netBroadcast({t:'ev',k:'roster',roster:rosterRows()});refreshLobby();}
@@ -629,7 +630,7 @@ function hostData(conn,d){
     p.speed=d.s||0;p.yaw=p.tyaw=d.y||0;p.grounded=!!d.g;p.tum=d.k?.1:0;p.cr=clamp(d.c|0,0,2);
     /* m: heading of the movement, which is not where the player looks */
     var yr=(d.m==null?p.yaw:+d.m||0)*Math.PI/180;p.vx=Math.sin(yr)*p.speed;p.vz=Math.cos(yr)*p.speed;
-    if(p.y<-14&&p.alive&&G.phase==='play')eliminate(p,'fell');
+    if(p.y<-14&&G.mode!=='craze'&&p.alive&&G.phase==='play')eliminate(p,'fell');
   }else if(d.t==='ev'){
     if(d.k==='chat'){var m=String(d.m||'').slice(0,90);if(m){netBroadcast({t:'ev',k:'chat',n:p.name,m:m});handleEvent({k:'chat',n:p.name,m:m});}}
     else if(d.k==='ready'){p.ready=!!d.v;broadcastRoster();}
@@ -638,6 +639,7 @@ function hostData(conn,d){
     else if(d.k==='setwear'){p.wear=goodWear(d.w);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
     else if(d.k==='shot'||d.k==='act')royaleFromGuest(p,d);
     else if(d.k==='throw')rockFromGuest(p,d);
+    else if(d.k==='shove')shoveFromGuest(p,d);
     else if(d.k==='give')giveFromGuest(p,d);
     else if(d.k==='step')hopFromGuest(p,d);
     else if(d.k==='bump'){d.by=p.id;takeBump(d);}
@@ -659,7 +661,7 @@ function guestData(d){
       if(r.tw)Object.keys(r.tw).forEach(function(key){var k=+key;if(G.tiles[k])G.tileW[k]=r.tw[key];});
       G.passCd=r.passCd||0;
       G.fuse=r.fuse!=null?r.fuse:G.tt;G.lavaH=G.lavaTarget=(r.lavaH!=null?r.lavaH:LAVA_START);
-      G.timer=r.timer;G.tt=r.tt;if(r.raceT!=null)G.raceT=r.raceT;
+      G.timer=r.timer;G.tt=r.tt;if(r.raceT!=null)G.raceT=r.raceT;if(r.cz)G.cz=r.cz;
       buildArena(r.mode,G.lavaSeed);
       G.tiles.forEach(function(v,k){
         if(!v)setTileVisual(k,false,0);
@@ -671,6 +673,7 @@ function guestData(d){
         p.alive=r.alive.indexOf(p.id)>=0;p.finished=r.fin.indexOf(p.id)>=0;buildAvatar(p);
       });
       var m=me();if(m){m.spec=true;m.alive=false;}
+      if(r.hl)takeHill(r.hl);
       if(r.mode==='royale')restoreRoyale(r.roy);
       G.phase='play';G.spectateId=null;showScreen('hud');announce('SPECTATING · you play next round',PAL.cyan);
     }else{
@@ -695,6 +698,7 @@ function guestData(d){
       if(d.st.rk!==undefined&&G.mode==='tag')takeRockMask(d.st.rk);
       if(d.st.sd!==undefined)G.sudden=d.st.sd;
       if(d.st.lh!==undefined)G.lavaTarget=d.st.lh;
+      if(d.st.hl)takeHill(d.st.hl);
       if(d.st.rt!==undefined)raceSnap(d.st.rt);
       if(d.st.ry&&G.mode==='royale')takeSnap(d.st.ry);
     }

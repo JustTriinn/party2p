@@ -13,8 +13,10 @@ import {raceOrder,raceLeft,timeText,tookSwim} from './race.js';
 import {roundCoins,matchCoins,newMatch,rateText,winBonus,COIN_TIE} from './coins.js';
 import {shopLeft} from './shop.js';
 import {hasRock} from './rocks.js';
+import {hillHud,hillOrder,secs,shoveTip} from './hill.js';
 import {giveTo,hurry} from './give.js';
 import {tagUnder,blastHits} from './potato-map.js';
+import {crazeHud} from './craze.js';
 import {royaleHud} from './royale-hud.js';
 
 export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',setBack:'menu',setPane:'paneGame',shopBack:'menu'};
@@ -74,6 +76,7 @@ export function announce(text,col,sfx){
 export function roundTitle(){
   $('modeTitle').dataset.mode=G.mode;
   $('mtRound').textContent='ROUND '+(G.ridx+1)+'/'+G.order.length;$('mtName').textContent=MODES[G.mode].name;
+  $('mtBy').textContent=MODES[G.mode].by?'Suggested by '+MODES[G.mode].by:'';
 }
 export function toast(msg,col){
   var t=el('div','toast',msg);t.style.color=tone(col||PAL.ink);
@@ -224,11 +227,13 @@ export function refreshPause(){
   $('pauseNote').textContent=soloFreeze?'Solo session — the world is frozen while you are here.':'Online party keeps playing while this menu is open.';
   $('btnRestart').style.display=NET.role==='host'?'':'none';
 }
-/* the SOUND button and the volume slider show the same thing: muted is 0 */
+/* the SOUND button and the volume sliders (settings, lobby) show the same thing: muted is 0 */
 export function refreshSound(){
   var b=$('muteBtn'),v=A.muted?0:Math.round(A.volume*100);
   b.textContent=A.muted?'SOUND: OFF':'SOUND: ON';b.classList.toggle('off',A.muted);
-  $('volRange').value=v;$('volVal').textContent=v;
+  [['vol',v],['mus',Math.round(A.musicVol*100)],['sfx',Math.round(A.sfxVol*100)]].forEach(function(r){
+    [r[0],'lob'+r[0][0].toUpperCase()+r[0].slice(1)].forEach(function(id){$(id+'Range').value=r[1];$(id+'Val').textContent=r[1];});
+  });
 }
 export function refreshSettings(){
   refreshSound();
@@ -267,7 +272,7 @@ export function updateDeadBanner(p){
   if(!out){
     banner.classList.remove('on');
     /* in third person only where there is something to aim */
-    setStyle($('crosshair'),'opacity',p&&p.alive&&(!CAM.third||G.mode==='royale'||G.mode==='tag')?.9:0);
+    setStyle($('crosshair'),'opacity',p&&p.alive&&(!CAM.third||G.mode==='royale'||G.mode==='tag'||G.mode==='hill')?.9:0);
     return;
   }
   var dead=p&&!p.alive&&!p.spec;
@@ -290,14 +295,16 @@ function ordinal(n){return n+(n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10==
 var HINTS={
   all:'WASD move · SPACE jump · SHIFT sprint · MOUSE look · WHEEL fov · V camera · Q/E spectate · ENTER chat · TAB scores · P pause',
   tag:'WASD move · SPACE jump · SHIFT sprint · walk over a rock, CLICK or F throws it · E gives the potato · C crouch, hides your name · MOUSE look · V camera · ENTER chat · TAB scores · P pause',
+  hill:'WASD move · SPACE jump · SHIFT sprint · CLICK or F shoves · orange pads throw you up the hill · MOUSE look · V camera · ENTER chat · TAB scores · P pause',
   royale:'CLICK shoot · RIGHT CLICK aim · R reload · Q or WHEEL switch gun · E take gun on the ground · T scope · F heal · C crouch or slide · WASD · SPACE · SHIFT · V camera · P pause'
 };
 var calm=matchMedia('(prefers-reduced-motion:reduce)');
 export function updateHUD(){
   var m=MODES[G.mode],roy=royaleHud(IN.dtGlobal);
-  setText($('hint'),roy?HINTS.royale:G.mode==='tag'?HINTS.tag:HINTS.all);
+  setText($('hint'),roy?HINTS.royale:G.mode==='tag'?HINTS.tag:G.mode==='hill'?HINTS.hill:HINTS.all);
   var rock=hasRock();
-  $('ui').classList.toggle('rocky',rock);setText($('fireBtn'),rock?'THROW':'FIRE');
+  $('ui').classList.toggle('rocky',rock);setText($('fireBtn'),rock?'THROW':G.mode==='hill'?'SHOVE':'FIRE');
+  $('ui').classList.toggle('koth',G.mode==='hill');$('fireBtn').classList.toggle('wait',G.mode==='hill'&&!!me()&&me().shT>0);
   setText($('hMode'),'ROUND '+(G.ridx+1)+'/'+Math.max(1,G.order.length)+' · '+m.name);
   setStyle($('hMode'),'color',m.col);
   $('ui').classList.toggle('titled',G.phase==='countdown');
@@ -311,6 +318,7 @@ export function updateHUD(){
     var wp=players.get(G.camTarget)||p,height=wp?wp.y:0;
     sub='Lava '+G.lavaH.toFixed(1)+'m · '+(out?'watching':'you')+' '+height.toFixed(1)+'m · '+Math.max(0,height-G.lavaH).toFixed(1)+'m clearance';
   }
+  sub=crazeHud()||sub;
   if(roy)sub=roy.sub;
   var alive=aliveList().length+' alive';
   if(G.mode==='lava'){
@@ -325,6 +333,8 @@ export function updateHUD(){
       ordinal(order.indexOf(who)+1)+' of '+order.length+' · '+Math.ceil(raceLeft(who))+'m to go';
     if(tookSwim())announce('SPLASH! BACK TO THE START',PAL.red);
   }
+  var top=G.mode==='hill'?hillHud(p,out):null;
+  if(top){sub=top.sub;alive=top.top;}
   if(out)sub=(p&&!p.alive&&!p.spec)?'Eliminated · spectating':'Spectating · you join next round';
   var h=G.holder?players.get(G.holder):null;
   if(G.mode==='tag'&&h){
@@ -340,11 +350,12 @@ export function updateHUD(){
       else if(rock)sub+=' · '+(isTouch()?'THROW':'CLICK')+' to throw your rock';
     }
     setStyle($('hFuse').firstChild,'transform','scaleX('+clamp(G.fuse/Math.max(1,G.tt),0,1).toFixed(3)+')');
-  }else setText($('hHolder'),'');
-  $('hFuse').classList.toggle('on',G.mode==='tag'&&!!h);
+  }else setText($('hHolder'),top?top.holder:'');
+  if(top)setStyle($('hFuse').firstChild,'transform','scaleX('+top.bar.toFixed(3)+')');
+  $('hFuse').classList.toggle('on',!!top||(G.mode==='tag'&&!!h));
   /* the button that hands it over: there while you hold it, lit when someone is in reach */
   var got=giveTo(),hold=G.mode==='tag'&&G.phase==='play'&&!!h&&h.id===ME&&!out;
-  setText($('giveTip'),got?(isTouch()?'GIVE to ':'E — give to ')+got.name:'');
+  setText($('giveTip'),got?(isTouch()?'GIVE to ':'E — give to ')+got.name:shoveTip());
   /* held too long: the screen pulses twice a second, never fast enough to strobe, and the text
      grows. Steady for those who asked their device for less motion */
   var rush=out?0:hurry(),beat=calm.matches?.6:.5-.5*Math.cos((rush-1)*Math.PI*4);
@@ -359,7 +370,7 @@ export function updateHUD(){
   setText($('hRole'),NET.role==='host'?(NET.code?'HOST · '+NET.code:'SOLO HOST'):'GUEST · '+NET.code);
   var ranked=partList().sort(function(a,b){return b.score-a.score||a.bot-b.bot;}),box=$('sbRows');
   /* the corner list has room for the best ones, you, and whoever you watch; TAB shows all */
-  var room=isTouch()?8:15,list=ranked;
+  var room=isTouch()?8:15,list=top?hillOrder():ranked;
   if(list.length>room){
     var keep=list.filter(function(q){return q.id===ME||(out&&q.id===G.camTarget);}),n=room-keep.length;
     list=list.filter(function(q){return keep.indexOf(q)>=0||n-->0;});
@@ -374,7 +385,7 @@ export function updateHUD(){
     r.classList.toggle('watched',out&&q.id===G.camTarget);
     setStyle(r.children[0],'background',q.alive?q.col:PAL.line);
     setText(r.children[1],q.name+(q.id===ME?' •':''));
-    setText(r.children[2],q.score);
+    setText(r.children[2],top?secs(q):q.score);
   });
   if($('scoreboard').classList.contains('on')){
     var fs=$('fsRows');fs.innerHTML='';fs.classList.toggle('many',ranked.length>10);

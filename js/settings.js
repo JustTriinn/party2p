@@ -8,7 +8,7 @@ const KEY='party2p.settings';
 var kept=1;   /* the volume that comes back when the sound is switched on again */
 
 function save(){
-  try{localStorage.setItem(KEY,JSON.stringify({volume:kept,muted:A.muted,fov:S.fov,sens:S.sens,invert:S.invert,view:S.view,raw:S.raw}));}catch(e){}
+  try{localStorage.setItem(KEY,JSON.stringify({volume:kept,muted:A.muted,music:A.musicVol,sfx:A.sfxVol,fov:S.fov,sens:S.sens,invert:S.invert,view:S.view,raw:S.raw}));}catch(e){}
 }
 (function(){
   var d=null;
@@ -16,6 +16,8 @@ function save(){
   if(!d||typeof d!=='object')return;
   if(d.volume>0&&d.volume<=1)A.volume=kept=+d.volume;
   A.muted=d.muted===true;
+  if(d.music>=0&&d.music<=1&&d.music!==null)A.musicVol=+d.music;
+  if(d.sfx>=0&&d.sfx<=1&&d.sfx!==null)A.sfxVol=+d.sfx;
   if(d.fov>=55&&d.fov<=95)S.fov=+d.fov;
   if(d.sens>=.1&&d.sens<=3)S.sens=+d.sens;
   S.invert=d.invert?1:0;
@@ -27,6 +29,9 @@ function save(){
 export function setVolume(v){A.muted=v<=0;if(v>0)A.volume=Math.min(v,1);A.apply();}
 /* once it is let go: passing 1% on the way to 0 must not become the volume to return to */
 export function keepVolume(){if(A.muted)A.volume=kept;else kept=A.volume;save();}
+/* music and effects on their own, under the main volume; keepVolume saves them */
+export function setMusicVol(v){A.musicVol=clamp(v,0,1);A.apply();}
+export function setSfxVol(v){A.sfxVol=clamp(v,0,1);A.apply();}
 export function setMuted(m){A.muted=m;A.apply();save();}
 export function setFov(v){S.fov=clamp(v,55,95);save();}
 export function setSens(v){S.sens=v;save();}

@@ -10,6 +10,7 @@ import {sendChat} from './events.js';
 import {cycleSpectate} from './spectate.js';
 import {UI,showScreen,isTouch} from './ui.js';
 import {hasRock} from './rocks.js';
+import {hillOn} from './hill.js';
 import {givePress} from './give.js';
 import {royaleAct,setAim,aiming} from './royale.js';
 import {mouseEvent,mouseParts,mouseReset,mouseLock} from './mouse.js';
@@ -106,7 +107,7 @@ document.addEventListener('mousemove',function(e){if(IN.locked)mouseEvent(e);});
 /* mouse buttons only count once the mouse is caught, so the click that catches it
    does not fire a shot */
 document.addEventListener('mousedown',function(e){
-  if(!IN.locked||!(armed()||hasRock()))return;
+  if(!IN.locked||!(armed()||hasRock()||hillOn()))return;
   if(e.button===0)IN.fire=true;
   if(e.button===2&&armed())setAim(true);
 });

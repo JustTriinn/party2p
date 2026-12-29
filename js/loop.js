@@ -19,9 +19,13 @@ import {resolveSpectate} from './spectate.js';
 import {shopTick} from './shop.js';
 import {royaleMe,royaleTick,royaleSnap} from './royale.js';
 import {raceClock} from './race.js';
+import {hillTick,hillSnap} from './hill.js';
+import {hillFx} from './hill-look.js';
 import {giveTick} from './give.js';
 import {rocksTick,rocksDraw,rockMask} from './rocks.js';
 import {raceFx} from './race-look.js';
+import {crazeTick} from './craze.js';
+import {crazeFx} from './craze-look.js';
 import {royaleFx} from './royale-look.js';
 import {musicUpdate} from './music.js';
 
@@ -82,7 +86,8 @@ function tick(dt){
   }else if(G.phase==='play'&&!soloPause){
     if(G.mode==='race')raceClock(gdt);
     simMe(gdt);players.forEach(function(p){p.low=lerp(p.low,p.cr?1:0,clamp(gdt*13,0,1));});
-    rocksTick(gdt);giveTick(gdt);
+    rocksTick(gdt);giveTick(gdt);crazeTick(gdt);
+    if(G.mode==='hill')hillTick(gdt);
     if(G.mode==='royale'){royaleTick(gdt);royaleMe(gdt);}
     if(NET.role==='host'){
       G.timer-=gdt;simBots(gdt);hostModes(gdt);
@@ -98,6 +103,7 @@ function tick(dt){
         if(G.mode==='tag'){st.h=G.holder;st.et=+G.fuse.toFixed(1);st.pc=+G.passCd.toFixed(2);st.rk=rockMask();}
         if(G.mode==='tile')st.sd=G.sudden;
         if(G.mode==='race')st.rt=+G.raceT.toFixed(3);
+        if(G.mode==='hill')st.hl=hillSnap();
         if(G.mode==='royale')st.ry=royaleSnap();
         if(G.mode==='lava')st.lh=+G.lavaH.toFixed(2);
         netBroadcast({t:'snap',ps:ps,st:st,tm:+G.timer.toFixed(1)});
@@ -112,7 +118,7 @@ function tick(dt){
       var k=clamp(dt*12,0,1);
       players.forEach(function(q){
         if(q.id===ME)return;
-        if(G.mode==='race'&&Math.hypot(q.tx-q.x,q.tz-q.z)>7){q.x=q.tx;q.y=q.ty;q.z=q.tz;} /* back at the start */
+        if((G.mode==='race'||G.mode==='hill')&&Math.hypot(q.tx-q.x,q.tz-q.z)>7){q.x=q.tx;q.y=q.ty;q.z=q.tz;} /* back at the start */
         q.x=lerp(q.x,q.tx,k);q.y=lerp(q.y,q.ty,k);q.z=lerp(q.z,q.tz,k);
         q.yaw=angLerp(q.yaw,q.tyaw,k);
       });
@@ -166,7 +172,7 @@ function tick(dt){
     if(beaconRing){beaconRing.material.opacity=.26+Math.sin(now()*2.4+1)*.14;beaconRing.rotation.z+=dt*.5;}
     if(Math.random()<dt*10)burst(rnd(-15,15),G.lavaH+.1,rnd(-15,15),3,PAL.orange,1.6,3.2);
   }else lavaLight.intensity=0;
-  cameraUpdate(dt);potatoUpdate(dt);rocksDraw();royaleFx(soloPause?0:gdt);raceFx();updateLighting();
+  cameraUpdate(dt);potatoUpdate(dt);rocksDraw();royaleFx(soloPause?0:gdt);raceFx();crazeFx(soloPause?0:gdt);hillFx(dt);updateLighting();
   if(G.screen==='hud')updateHUD();
   else{setStyle($('vig'),'opacity',0);CAM.red=0;setStyle($('bumpRed'),'opacity',0);$('deadBanner').classList.remove('on');}
   musicUpdate();

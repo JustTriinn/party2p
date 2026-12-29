@@ -16,6 +16,10 @@ import {loadTag,tagMap,tagGround,TOP} from './potato-map.js';
 import {CRUST,SIDES} from './potato-dig.js';
 import {raceGround,loadRace} from './race.js';
 import {buildRace,clearRace} from './race-look.js';
+import {CRAZE_BLOCK} from './craze.js';
+import {buildCraze,clearCraze} from './craze-look.js';
+import {hillGround} from './hill-map.js';
+import {buildHill,clearHill} from './hill-look.js';
 import {buildRoyale,clearRoyale} from './royale-look.js';
 
 /* scratch objects local to this module */
@@ -121,6 +125,8 @@ var drumGeo=new THREE.CylinderGeometry(.5,.5,1,56);
 var ringGeo=new THREE.RingGeometry(.42,.5,56),lavaDiscGeo=new THREE.CircleGeometry(.5,72);
 export function destroyWorld(){
   clearRace();
+  clearCraze();
+  clearHill();
   clearRoyale();
   scene.remove(worldGroup);
   worldGroup.traverse(function(o){
@@ -167,6 +173,15 @@ export function tileStay(x,z){
 }
 export function groundAt(mode,x,y,z,prevY){
   var i,o,best;
+  if(mode==='craze'){
+    /* a narrow footprint: standing on the line between two squares must not count for both */
+    if(prevY!=null&&prevY<-.001)return null;
+    for(i=0;i<4;i++){
+      var at=tileIJ(x+(i>1?.12:-.12),z+(i%2?.12:-.12));
+      if(at&&G.tiles[at[0]*GRID+at[1]])return 0;
+    }
+    return null;
+  }
   if(mode==='tile'){
     /* One-way support: a tile only catches a player coming down onto it. Guests
        learn G.tiles from snapshots, which can lag the host's crumble event by a
@@ -178,6 +193,7 @@ export function groundAt(mode,x,y,z,prevY){
   }
   if(mode==='royale')return surfaceAt(x,y,z,prevY);
   if(mode==='race')return raceGround(x,y,z,prevY);
+  if(mode==='hill')return hillGround(x,y,z,prevY);
   if(mode==='tag')return tagGround(x,y,z,prevY);
   if(mode==='lava'||mode==='freeze'){
     best=null;
@@ -787,7 +803,12 @@ export function buildArena(mode,seed){
   }else if(mode==='race'){
     loadRace(seed).forEach(function(o){obstacles.push(o);});
     buildRace(worldGroup,batcher());
-  }else if(mode==='royale')buildRoyale(seed,worldGroup,batcher());
+  }else if(mode==='craze'){
+    var cb=batcher(),cw=CRAZE_BLOCK*2;
+    obstacles.push({x:0,z:0,w:cw,d:cw,h:4,kind:'block'});   /* the camera stays out of it */
+    buildCraze(worldGroup,cb);cb.flush();
+  }else if(mode==='hill')buildHill(seed,worldGroup,batcher());
+  else if(mode==='royale')buildRoyale(seed,worldGroup,batcher());
   /* the lava field replaces the sea in the two volcano modes */
   sea.visible=mode!=='lava'&&mode!=='tile';
   sea.position.y=mode==='royale'?SEA:-12;

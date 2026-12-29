@@ -8,6 +8,7 @@ import {clamp,lerp} from './utils.js';
 import {S,G,CAM,LOW,players} from './state.js';
 import {obstacles} from './world.js';
 import {rayWorld} from './royale-map.js';
+import {hillRay} from './hill-map.js';
 import {tagRay} from './potato-map.js';
 import {WATER} from './race.js';
 import {scopeView,aimZoom,rayBean,posOf} from './royale.js';
@@ -36,12 +37,12 @@ export function obstacleRay(ox,oy,oz,dx,dy,dz,max,pad){
   return best;
 }
 function cast(ox,oy,oz,dx,dy,dz,max){
-  return G.mode==='royale'?rayWorld(ox,oy,oz,dx,dy,dz,max):G.mode==='tag'?tagRay(ox,oy,oz,dx,dy,dz,max):obstacleRay(ox,oy,oz,dx,dy,dz,max,.02);
+  return G.mode==='hill'?hillRay(ox,oy,oz,dx,dy,dz,max):G.mode==='royale'?rayWorld(ox,oy,oz,dx,dy,dz,max):G.mode==='tag'?tagRay(ox,oy,oz,dx,dy,dz,max):obstacleRay(ox,oy,oz,dx,dy,dz,max,.02);
 }
 /* the share of the way from a to a+v that is free */
 function free(a,x,y,z){var l=Math.hypot(x,y,z);return l<.01?1:cast(a[0],a[1],a[2],x/l,y/l,z/l,l)/l;}
 /* the camera stays above the floor of TNT Run, the lava and the sea */
-function lowest(p){return G.mode==='tile'?(p.ry>-.3?.3:-1e3):G.mode==='lava'?G.lavaH+.4:G.mode==='race'?WATER+.6:-1e3;}
+function lowest(p){return G.mode==='tile'||G.mode==='craze'?(p.ry>-.3?.3:-1e3):G.mode==='lava'?G.lavaH+.4:G.mode==='race'?WATER+.6:-1e3;}
 
 /* Where the camera goes for player p, whose eyes are at e, looking along v (a unit vector,
    yr = its yaw in radians). Moves CAM.back and answers with the offset from the eyes. */

@@ -6,7 +6,12 @@ import {tileIJ,tileXZ,tileStay,groundAt,obstacles,course} from './world.js';
 import {NET,netEvent,netSend} from './net.js';
 import {TRACK_Z0,TRACK_Z1,SEC_N,sectionAt,checkpointZ} from './course.js';
 import {raceStep,raceHost} from './race.js';
+import {hillStep} from './hill-map.js';
+import {hillHost} from './hill.js';
+import {hillBot} from './hill-bots.js';
 import {dashBot} from './race-bots.js';
+import {crazeHost,crazeWall} from './craze.js';
+import {crazeBot} from './craze-bots.js';
 import {bumpMove,bumpReset} from './bump.js';
 import {burst} from './confetti.js';
 import {eliminate,checkEnd,endRound} from './match.js';
@@ -148,7 +153,9 @@ export function hostModes(dt){
       else if(p.y<-14)eliminate(p,'fell');
     });
   }
+  else if(G.mode==='craze')crazeHost();
   else if(G.mode==='royale')royaleHost(dt);
+  else if(G.mode==='hill')hillHost(dt);
   else if(G.mode==='race')raceHost(function(p){netEvent('finish',{id:p.id,place:p.place,time:+p.time.toFixed(1)});});
   checkEnd();
   if(G.ending>0){G.ending-=dt;if(G.ending<=0)endRound();}
@@ -609,10 +616,13 @@ export function botWish(p,dt){
   }
   if(G.mode==='tag')return potatoBot(p,dt,d);
   if(G.mode==='lava')return lavaBotWish(p,d);
+  if(G.mode==='craze')return crazeBot(p,dt);
+  if(G.mode==='hill')return hillBot(p,dt,d);
   return [0,0,false];
 }
 export function stepPlayer(p,dt,wx,wz,jump,speed){
   if(G.mode==='race'){raceStep(p,dt,wx,wz,jump,speed);return;}
+  if(G.mode==='hill'){hillStep(p,dt,wx,wz,jump,speed);return;}
   var k=clamp(dt*12,0,1),i,o,px,pz;
   /* on a lava pad you stop where you land: let go or turn back and your feet grip.
      Only for real players; bots plan their hops around the longer stop */
@@ -656,6 +666,7 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
     }
     p.x=clamp(p.x,-5.6,5.6);p.z=clamp(p.z,TRACK_Z0+.6,TRACK_Z1-.6);
   }
+  if(G.mode==='craze')crazeWall(p);
   if(G.mode==='tag')tagStep(p,dt,GRAV);
   else fall(p,dt);
   if(G.mode==='freeze'){

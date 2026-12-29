@@ -5,6 +5,7 @@ import {G,S,aliveList,mustFinish} from './state.js';
 import {clamp} from './utils.js';
 import {A} from './audio.js';
 import {potatoHeat} from './potato.js';
+import {hillOrder,HOLD} from './hill.js';
 import {MODES} from './constants.js';
 
 /* secs = length of the loop, exactly (beats*60/bpm); vol = loudness in the game */
@@ -15,6 +16,8 @@ const TRACKS={
   tag:{files:['tag'],secs:128*60/160,vol:.38},
   lava:{files:['lava'],secs:128*60/150,vol:.38},
   race:{files:['race'],secs:128*60/168,vol:.38},
+  craze:{files:['craze'],secs:128*60/124,vol:.4},
+  hill:{files:['hill'],secs:128*60/138,vol:.38},
   /* the second file is the full battle, laid over the first as the round heats up */
   royale:{files:['royale','royale-peak'],secs:128*60/144,vol:.4},
   podium:{files:['podium'],secs:64*60/108,vol:.45}
@@ -79,7 +82,9 @@ function rate(){
   if(G.phase!=='play')return 1;
   if(G.mode==='tag')return G.holder?1+Math.round(potatoHeat()*8)/8*.14:1;
   if(mustFinish())return G.finishN>0||G.timer<Math.min(30,MODES[G.mode].last)?1.1:1;
+  if(G.mode==='hill')return G.timer<20||hillOrder()[0]&&hillOrder()[0].held>=HOLD-5?1.1:1;
   if(G.mode==='tile')return G.sudden?1.08:1;
+  if(G.mode==='craze'&&G.cz)return 1+Math.min(12,G.cz.n)*.012;
   return 1;
 }
 /* how much of the battle layer is heard: never calm, all of it by the last three or the closing zone */
@@ -103,8 +108,8 @@ export function musicUpdate(){
   }
   if(next&&!A.muted)load(next);
   if(!cur)return;
-  /* RED LIGHT: the music all but stops on red. Between rounds and in the pause menu it steps back. */
-  var red=G.mode==='freeze'&&G.phase==='play'&&G.ph===2,back=G.phase==='results'||G.paused;
+  /* RED LIGHT: the music all but stops on red, and in COLOR CRAZE while the tiles are gone. Between rounds and in the pause menu it steps back. */
+  var red=G.phase==='play'&&(G.mode==='freeze'?G.ph===2:G.mode==='craze'&&!!G.cz&&G.cz.ph===2),back=G.phase==='results'||G.paused;
   glide('cut',filter.frequency,red?260:back?700:20000,red?.02:.12);
   glide('level',level.gain,red?.3:back?.7:1,red?.02:.12);
   var r=rate();if(last.rate!==r)cur.src.forEach(function(s){s.playbackRate.setTargetAtTime(r,A.ctx.currentTime,.25);});last.rate=r;

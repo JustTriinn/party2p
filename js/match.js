@@ -12,8 +12,11 @@ import {START,raceOrder} from './race.js';
 import {startRoyale} from './royale.js';
 import {tagSeed,loadTag,tagSpawn} from './potato-map.js';
 import {potatoNav} from './potato-nav.js';
+import {hillSeed,loadHill,hillSpawn} from './hill-map.js';
+import {hillReset,hillOrder,hillOver} from './hill.js';
 import {rocksReset} from './rocks.js';
 import {prepareBots} from './royale-bots.js';
+import {crazeGrid,crazeFirst,crazeStart} from './craze.js';
 import {bumpReset} from './bump.js';
 import {showScreen,roundTitle,toast} from './ui.js';
 
@@ -28,7 +31,7 @@ export function resetRound(mode){
   }
   G.tiles=new Array(NT).fill(true);G.tileW={};
   G.sudden=false;G.sudT=0;G.ph=0;G.phT=rnd(d.gr[0],d.gr[1]);G.graceT=d.grace;
-  G.holder=null;G.passCd=0;G.tt=d.tt;G.fuse=d.tt;G.reholder=0;G.finishN=0;G.raceT=-3.4;G.raceErr=0;G.ending=0;G.countN=99;rocksReset();
+  G.cz=null;G.holder=null;G.passCd=0;G.tt=d.tt;G.fuse=d.tt;G.reholder=0;G.finishN=0;G.raceT=-3.4;G.raceErr=0;G.ending=0;G.countN=99;rocksReset();hillReset();
   G.lavaH=LAVA_START;G.lavaTarget=LAVA_START;G.lavaRise=d.rise;G.deadCause='';G.spectateId=null;
   /* fresh random layout every round (seed is shared via the round event) */
   if(mode==='lava'||mode==='freeze'||mode==='race'||mode==='royale')G.lavaSeed=(Math.random()*4294967295)>>>0;
@@ -42,7 +45,7 @@ export function spawnsFor(mode,pl){
     return [c>1?width*((k-row*per)/(c-1)-.5)+(rows>1?width/per*(row-.5)*.5:0):0,((rows-1)/2-row)*1.5];
   }
   pl.forEach(function(p,k){
-    if(mode==='tile'){
+    if(mode==='tile'||mode==='craze'){
       var a=k/Math.max(1,n)*Math.PI*2;
       var i=clamp(Math.round(GRID/2+Math.sin(a)*GRID/3),0,GRID-1),j=clamp(Math.round(GRID/2+Math.cos(a)*GRID/3),0,GRID-1);
       var c=tileXZ(i,j);out.set(p.id,[c[0],.1,c[1]]);
@@ -51,6 +54,7 @@ export function spawnsFor(mode,pl){
     /* on the island at the foot of the tower, which is 11 m wide */
     else if(mode==='lava'){var c2=k/Math.max(1,n)*Math.PI*2,lr=n>8?4.4:2.2;out.set(p.id,[Math.sin(c2)*lr,.6,Math.cos(c2)*lr]);}
     else if(mode==='race'){var g=line(k,8);out.set(p.id,[START.x-g[0],.1,START.z+g[1]]);}
+    else if(mode==='hill'){loadHill(G.lavaSeed);out.set(p.id,hillSpawn(k,n));}
     else if(mode==='royale'){
       /* spread over the starting places */
       var ps=loadMap(G.lavaSeed).spawns,s=ps[Math.round(k*Math.max(1,ps.length/n))%ps.length],o=Math.floor(k/ps.length)*1.4;
@@ -64,6 +68,7 @@ export function applyRound(d){
   if(d.grid)setGrid(d.grid);
   G.ridx=d.idx;G.order=d.order;resetRound(d.mode);
   if(d.seed!==undefined)G.lavaSeed=d.seed; /* host's seed keeps every client on the same course */
+  if(d.cz)crazeStart(d.cz);
   buildArena(d.mode,G.lavaSeed);
   var spec=new Map((d.roster||[]).map(function(r){return [r.id,r.spec];})),sp=new Map(d.spawns);
   players.forEach(function(p){
@@ -76,7 +81,9 @@ export function applyRound(d){
   });
   G.starters=partList().length;touch.crouch=false;
   CAM.yaw=0;CAM.pitch=0;CAM.syaw=CAM.yaw;CAM.spitch=0;
+  if(d.mode==='craze'&&me())CAM.yaw=CAM.syaw=me().yaw;   /* look at the floor, not out to sea */
   var m=me();if(m){CAM.fx=CAM.sfx=m.x;CAM.fy=CAM.sfy=m.y+1.62;CAM.fz=CAM.sfz=m.z;}
+  if(m&&d.mode==='hill')CAM.yaw=CAM.syaw=m.yaw;   /* facing the hill */
   /* plan the bots' routes now, not in the first frame of play: it takes a few ms */
   if(d.mode==='lava'&&NET.role==='host')lavaNav();
   if(d.mode==='tag'&&NET.role==='host')potatoNav();
@@ -90,6 +97,7 @@ export function beginRound(){
   players.forEach(function(p){p.spec=false;});
   var pl=partList(),mode=G.order[G.ridx];
   if(mode==='tile')setGrid(gridFor(pl.length));   /* before the spawns, which depend on it */
+  if(mode==='craze')setGrid(crazeGrid(pl.length));
   /* this island decides where people start, so its seed is needed first */
   if(mode==='royale'){
     G.lavaSeed=islandSeed(((Math.random()*4294967295)>>>0)||1,pl.length,isChaos());
@@ -98,6 +106,7 @@ export function beginRound(){
   /* so does this arena, which is bigger in a Chaos lobby or a crowd, and has
      tunnels below with more than UNDER_MIN players and bots (Josh, 2026-12-28) */
   if(mode==='tag')G.lavaSeed=tagSeed((Math.random()*4294967295)>>>0,isChaos()||pl.length>8,pl.length);
+  if(mode==='hill'){G.lavaSeed=hillSeed((Math.random()*4294967295)>>>0,pl.length>8);pl.sort(function(){return Math.random()-.5;});}
   /* nobody always starts in the corner, or in the second row */
   if(mode==='race'||(mode==='freeze'&&pl.length>8))pl.sort(function(){return Math.random()-.5;});
   var sp=spawnsFor(mode,pl);
@@ -107,7 +116,7 @@ export function beginRound(){
      which lavaPlatforms() treats as "no seed" and answers with its own
      Math.random(). Result: each player climbed a different tower. Never 0. */
   if(mode==='lava'||mode==='freeze'||mode==='race')G.lavaSeed=((Math.random()*4294967295)>>>0)||1;
-  netEvent('round',{mode:mode,idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries()),seed:G.lavaSeed,grid:GRID});
+  netEvent('round',{mode:mode,idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries()),seed:G.lavaSeed,grid:GRID,cz:mode==='craze'?crazeFirst():undefined});
 }
 export function startMatch(force){
   if(NET.role!=='host')return;
@@ -135,12 +144,14 @@ export function checkEnd(){
   if(G.ending>0||G.phase!=='play')return;
   var a=aliveList();
   if(G.mode==='freeze'||mustFinish()){if(a.every(function(p){return p.finished;})||G.timer<=0)G.ending=1.1;}
+  else if(G.mode==='hill'){if(hillOver())G.ending=1.1;}
   /* last bean standing, unless there was only ever one: solo with 0 bots */
   else if(a.length<=(G.starters>1?1:0)||G.timer<=0)G.ending=1.1;
 }
 export function endRound(){
   var pl=partList(),ranked;
   if(G.mode==='race')ranked=raceOrder();
+  else if(G.mode==='hill')ranked=hillOrder();
   else if(G.mode==='freeze'){
     ranked=pl.filter(function(p){return p.finished;}).sort(function(a,b){return a.place-b.place;})
       .concat(pl.filter(function(p){return !p.finished&&p.alive;}).sort(function(a,b){return b.z-a.z;}))
@@ -153,7 +164,7 @@ export function endRound(){
     if(!p.place)p.place=i+1;
     /* MAD DASH and Floor is Lava: no finish, no points */
     var dnf=mustFinish()&&!p.finished,pts=dnf?0:PTS[p.place]||1;p.score+=pts;
-    return [p.id,p.place,pts,p.score,mustFinish()?(dnf?-1:+p.time.toFixed(1)):null];
+    return [p.id,p.place,pts,p.score,mustFinish()?(dnf?-1:+p.time.toFixed(1)):G.mode==='hill'?+(p.held||0).toFixed(1):null];
   }).sort(function(a,b){return a[1]-b[1];});
   netEvent('roundend',{rows:rows,nxt:G.ridx+1<G.order.length});
 }

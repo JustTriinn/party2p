@@ -1,13 +1,13 @@
 /* party2p — coins: what a player earns, and where it is kept.
    Every mode ends in the same roundend and podium events, so a new mode pays out by itself.
    Each browser counts only its own player's coins; nothing about them is sent to others. */
-import {MANY_BOTS} from './constants.js';
+import {MANY_BOTS,MKEYS} from './constants.js';
 import {S,G,players,winners} from './state.js';
 import {$} from './utils.js';
 
 export const COIN_PLACE={1:25,2:15,3:10},COIN_REST=5,COIN_WIN=50,COIN_TIE=25;
 /* Those amounts are for the baseline (Josh, 2026-12-28): Classic with four real players, here
-   with all six modes. Harder pays more: Chill takes off half, Chaos adds half (both Josh's). One mode over and over pays .5
+   with every mode in it. Harder pays more: Chill takes off half, Chaos adds half (both Josh's). One mode over and over pays .5
    of it. Each other real player adds .15. The first seven bots add .08
    each and every bot after them takes off BOT_CUT (Josh, 2026-12-28: lower after 7 bots, and
    steeply): 1.6 with seven friends.
@@ -24,7 +24,7 @@ function rates(order,ids){
   var bots=ids.filter(function(id){var p=players.get(id);return p&&p.bot;}).length;
   var real=ids.length-bots-1;
   var few=Math.min(bots,MANY_BOTS),more=bots-few;
-  var match=(1+(DIFF_PAY[S.diff]||0))*(.5+.1*(modes-1));
+  var match=(1+(DIFF_PAY[S.diff]||0))*(.5+.5*(modes-1)/(MKEYS.length-1));
   if(!real){match*=1+SOLO.up*few-SOLO.down*more;return {all:match*SOLO.base,bonus:match,solo:true};}
   match*=Math.max(LEAST,.55+.15*real+.08*few-BOT_CUT*more);
   return {all:match,bonus:match,solo:false};

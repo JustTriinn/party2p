@@ -11,7 +11,7 @@ import {UI,showScreen,fitScreen,isTouch,refreshLobby,refreshSound,refreshSetting
 import {watchParties,pickRandom,refreshListing} from './lobby.js';
 import {renderer,camera,Post,applyPixelRatio} from './renderer.js';
 import {setPreset,setOption} from './graphics.js';
-import {setVolume,keepVolume,setMuted,setFov,setSens,setInvert,setView,setRaw} from './settings.js';
+import {setVolume,keepVolume,setMusicVol,setSfxVol,setMuted,setFov,setSens,setInvert,setView,setRaw} from './settings.js';
 import {openShop,closeShop} from './shop.js';
 
 export function applyName(){
@@ -103,8 +103,8 @@ export function bindUI(){
     if(on)before=S.bots;
     S.bots=on?CHAOS_BOTS:Math.min(before,MANY_BOTS-1);moreBots(0);refreshListing();
   };});
-  click('roundsMinus',function(){S.rounds=clamp(S.rounds-1,1,6);broadcastSettings();});
-  click('roundsPlus',function(){S.rounds=clamp(S.rounds+1,1,6);broadcastSettings();});
+  click('roundsMinus',function(){S.rounds=clamp(S.rounds-1,1,MKEYS.length);broadcastSettings();});
+  click('roundsPlus',function(){S.rounds=clamp(S.rounds+1,1,MKEYS.length);broadcastSettings();});
   click('btnShuffle',function(){S.order=MKEYS.slice().sort(function(){return Math.random()-.5;});broadcastSettings();});
   Array.prototype.forEach.call($('diffSeg').children,function(b){b.onclick=function(){A.sfx('click');S.diff=b.dataset.d;broadcastSettings();};});
   click('btnReady',function(){var p=me();if(!p)return;p.ready=!p.ready;netSend(NET.hostConn,{t:'ev',k:'ready',v:p.ready});refreshLobby();});
@@ -133,8 +133,12 @@ export function bindUI(){
   $('brightRange').oninput=function(e){setOption('bright',+e.target.value);refreshGraphics();};
   $('specPrev').onclick=function(e){e.stopPropagation();A.init();A.resume();cycleSpectate(-1);};
   $('specNext').onclick=function(e){e.stopPropagation();A.init();A.resume();cycleSpectate(1);};
-  $('volRange').oninput=function(e){A.init();A.resume();setVolume(e.target.value/100);refreshSound();};
-  $('volRange').onchange=function(){keepVolume();A.sfx('click');};
+  /* the same three sliders in the settings and in the lobby */
+  [['vol',setVolume],['mus',setMusicVol],['sfx',setSfxVol],['lobVol',setVolume],['lobMus',setMusicVol],['lobSfx',setSfxVol]].forEach(function(r){
+    var s=$(r[0]+'Range');
+    s.oninput=function(){A.init();A.resume();r[1](s.value/100);refreshSound();};
+    s.onchange=function(){keepVolume();if(r[1]!==setMusicVol)A.sfx('click');};
+  });
   $('sensRange').oninput=function(e){setSens(+e.target.value);$('sensVal').textContent=S.sens.toFixed(2);};
   $('fovRange').oninput=function(e){setFov(+e.target.value);$('fovVal').textContent=Math.round(S.fov);};
   Array.prototype.forEach.call($('invSeg').children,function(b){b.onclick=function(){A.sfx('click');setInvert(+b.dataset.i);refreshSettings();};});

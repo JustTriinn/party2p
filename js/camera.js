@@ -8,6 +8,7 @@ import {typing} from './sim.js';
 import {rayWorld} from './royale-map.js';
 import {aimZoom,tilt} from './royale.js';
 import {stunView} from './rocks.js';
+import {hillRay} from './hill-map.js';
 import {tagRay} from './potato-map.js';
 import {shopCam} from './shop.js';
 import {obstacleRay,viewOffset} from './view.js';
@@ -33,6 +34,7 @@ var CHASE_DIST=5.2,CHASE_PITCH=-17,watched=null,lookT=0;
 function chaseRoom(yaw,pitch,dist){
   var dx=-Math.sin(yaw)*Math.cos(pitch)*dist,dy=-Math.sin(pitch)*dist,dz=-Math.cos(yaw)*Math.cos(pitch)*dist;
   if(G.mode==='royale')return Math.max(.8,rayWorld(CAM.sfx,CAM.sfy,CAM.sfz,dx/dist,dy/dist,dz/dist,dist+.3)-.3);
+  if(G.mode==='hill')return Math.max(1.2,hillRay(CAM.sfx,CAM.sfy,CAM.sfz,dx/dist,dy/dist,dz/dist,dist+.3)-.3);
   if(G.mode==='tag')return Math.max(1.2,tagRay(CAM.sfx,CAM.sfy,CAM.sfz,dx/dist,dy/dist,dz/dist,dist+.3)-.3);
   return Math.max(1.5,obstacleRay(CAM.sfx,CAM.sfy,CAM.sfz,dx/dist,dy/dist,dz/dist,dist,.25));
 }

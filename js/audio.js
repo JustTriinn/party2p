@@ -1,18 +1,24 @@
 /* party2p — audio module: sound effects and the output they share with music.js */
 
-export const A={ctx:null,master:null,music:null,sfxBus:null,muted:false,volume:1,
+export const A={ctx:null,master:null,music:null,sfxBus:null,muted:false,volume:1,musicVol:1,sfxVol:1,
   init:function(){
     if(this.ctx)return;
     var AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
     this.ctx=new AC();
     this.master=this.ctx.createGain(); this.master.gain.value=this.level(); this.master.connect(this.ctx.destination);
-    this.music=this.ctx.createGain(); this.music.gain.value=1; this.music.connect(this.master);
-    this.sfxBus=this.ctx.createGain(); this.sfxBus.gain.value=.5; this.sfxBus.connect(this.master);
+    this.music=this.ctx.createGain(); this.music.gain.value=this.musicVol*this.musicVol; this.music.connect(this.master);
+    this.sfxBus=this.ctx.createGain(); this.sfxBus.gain.value=.5*this.sfxVol*this.sfxVol; this.sfxBus.connect(this.master);
   },
   resume:function(){ if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume(); },
   /* squared, so half way along the slider also sounds like half */
   level:function(){ return this.muted?0:this.volume*this.volume; },
-  apply:function(){ if(this.master)this.master.gain.setTargetAtTime(this.level(),this.ctx.currentTime,.02); },
+  apply:function(){
+    if(!this.master)return;
+    var t=this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(this.level(),t,.02);
+    this.music.gain.setTargetAtTime(this.musicVol*this.musicVol,t,.02);
+    this.sfxBus.gain.setTargetAtTime(.5*this.sfxVol*this.sfxVol,t,.02);
+  },
   tone:function(f,d,type,slide,decay,gain){
     if(!this.ctx||this.muted)return;
     var t=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain();

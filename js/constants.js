@@ -26,10 +26,12 @@ export const MODES={
   tag:{name:'HOT POTATO',col:PAL.magenta,time:95,tag:'Pass the potato before it bursts — throw rocks to stun, stay out of its blast ring'},
   lava:{name:'FLOOR IS LAVA',col:PAL.orange,time:85,last:15,tag:'A new parkour tower each round — reach the summit, first one up wins'},
   race:{name:'MAD DASH',col:PAL.cyan,time:150,last:60,tag:'Race to the finish — fall in and you start over'},
+  craze:{name:'COLOR CRAZE',col:PAL.violet,time:180,by:'Tiss',tag:'A color is called — get to its square before the others drop'},
+  hill:{name:'KING OF THE HILL',col:'#ffc83c',time:120,tag:'Take the hilltop and keep it — first to hold the crown for 25 seconds wins'},
   /* no clock: the zone closes completely after about two and a half minutes. time is only a backstop */
   royale:{name:'LAST MAN STANDING',col:PAL.acid,time:900,tag:'Find a gun, stay inside the zone — last one alive wins'}
 };
-export const MKEYS=['tile','freeze','tag','lava','race','royale'];
+export const MKEYS=['tile','freeze','tag','lava','race','craze','hill','royale'];
 /* fail = chance per second of red that a RED LIGHT bot twitches and is caught
    slip = chance a Floor is Lava bot falls short on any one jump; rest = longest
    pause (s) it takes on a pad before the next jump */
@@ -39,11 +41,14 @@ export const MKEYS=['tile','freeze','tag','lava','race','royale'];
 /* rock = rocks thrown by Hot Potato bots: wait = seconds they take to aim, off = degrees they miss by */
 /* give = seconds someone must be in reach before a Hot Potato bot hands it over from a distance */
 /* dash = MAD DASH bots, see race-bots.js */
+/* craze = COLOR CRAZE: run = seconds to reach the first called color, less = seconds less on
+   each floor after it; the rest is for its bots, see craze-bots.js */
+/* hill = KING OF THE HILL bots, see hill-bots.js */
 /* tempo = how fast the whole game runs, for everyone in it (it used to be its own setting) */
 export const DIFFS={
-  chill:{tempo:.85,bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rock:{wait:1.1,off:9},give:.9,rise:.125,slip:.13,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
-  classic:{tempo:1,bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rock:{wait:.7,off:5.5},give:.55,rise:.175,slip:.085,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
-  chaos:{tempo:1.18,bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rock:{wait:.4,off:3},give:.3,rise:.24,slip:.045,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
+  chill:{tempo:.85,bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rock:{wait:1.1,off:9},give:.9,rise:.125,slip:.13,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},craze:{run:5.4,less:.34,see:.8,slip:.1,leap:.3},hill:{react:1,off:26,push:.82,pace:1.1,pads:.2},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
+  classic:{tempo:1,bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rock:{wait:.7,off:5.5},give:.55,rise:.175,slip:.085,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},craze:{run:4.6,less:.31,see:.55,slip:.06,leap:.6},hill:{react:.6,off:14,push:.95,pace:1.2,pads:.4},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
+  chaos:{tempo:1.18,bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rock:{wait:.4,off:3},give:.3,rise:.24,slip:.045,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},craze:{run:3.9,less:.26,see:.4,slip:.03,leap:.9},hill:{react:.32,off:7,push:1.08,pace:1.16,pads:.6},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
 };
 /* What happens when two players run into each other, see bump.js. They are solid in
    every mode; hit 0 means nothing more than that.
@@ -58,6 +63,8 @@ export const BUMP={
   tag:{hit:0,run:0,min:2,fade:6,up:0},
   lava:{hit:0,run:0,min:2,fade:6,up:0},
   race:{hit:9,run:.5,min:.5,fade:4.5,up:3.6},
+  craze:{hit:3,run:0,min:2.5,fade:6,up:0},
+  hill:{hit:2.5,run:.5,min:3.2,fade:3.2,up:0},
   royale:{hit:0,run:0,min:2,fade:6,up:0}
 };
 export const BOTNAMES=['Ziggy','Nova','Momo','Pixel','Biscuit','Turbo','Waffle','Kiwi','Boop','Sunny','Trix','Gizmo',
@@ -91,5 +98,5 @@ export const HURRY_HELD=5,HURRY_LEFT=0;
 export const LAST_FAST=4,LAST_PACE=1.1,LAST_SEEN=3;
 export const UNDER_MIN=5,CHAOS_FUSE=3,CHAOS_HOLD=1.1,BLAST=3.2,PASS_CD=2.8,PASS_CD_FEW=1.4,LAVA_LIMIT=20,LAVA_START=-1.5;
 export const QUICK=['GG!','LOL','RUN!!'];
-export const CAUSE_TEXT={fell:'Fell into the void',moved:'Moved on red light',boom:'Held the potato too long',blast:'Caught in the potato blast',lava:'Sank into the lava',
+export const CAUSE_TEXT={fell:'Fell into the void',moved:'Moved on red light',color:'Stood on the wrong color',boom:'Held the potato too long',blast:'Caught in the potato blast',lava:'Sank into the lava',
   zone:'Caught outside the zone',shot:'Shot',punch:'Knocked out'};

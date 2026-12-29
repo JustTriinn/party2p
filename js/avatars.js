@@ -211,7 +211,7 @@ export function avatarUpdate(p,dt){
   if(!p.root)return;
   /* tighter in the race, where what you ride and dodge is drawn without any delay */
   var race=G.mode==='race'&&inRound();
-  if(race&&Math.hypot(p.x-p.rx,p.z-p.rz)>7){p.rx=p.x;p.ry=p.y;p.rz=p.z;}
+  if((race||G.mode==='hill')&&Math.hypot(p.x-p.rx,p.z-p.rz)>7){p.rx=p.x;p.ry=p.y;p.rz=p.z;}
   var k=clamp(dt*(race?40:14),0,1),ox=p.rx,oy=p.ry,oz=p.rz,turn=((p.yaw-p.ryaw+540)%360+360)%360-180;
   p.rx=lerp(p.rx,p.x,k);p.ry=lerp(p.ry,p.y,k);p.rz=lerp(p.rz,p.z,k);
   p.ryaw=angLerp(p.ryaw,p.yaw,k);
@@ -239,7 +239,7 @@ export function avatarUpdate(p,dt){
   /* RED LIGHT, on red: a bean that stopped holds its pose, mid-step */
   var statue=G.mode==='freeze'&&G.phase==='play'&&G.ph===2&&p.speed<.9;
   if(!statue)pose(p,dt,(p.rx-ox)/Math.max(dt,.001),(p.ry-oy)/Math.max(dt,.001),(p.rz-oz)/Math.max(dt,.001),turn,
-    ground===null||p.ry-ground>.3,hot||!!(roy&&roy.armed));
+    ground===null||p.ry-ground>.3,hot||!!(roy&&roy.armed)||(G.mode==='hill'&&p.shA>0));
   /* blink every few seconds: eyes and catchlights squash shut for a moment */
   if(!statue)p.parts.blink-=dt;
   if(p.parts.blink<0)p.parts.blink=2.4+Math.random()*3;
