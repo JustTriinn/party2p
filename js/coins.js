@@ -6,16 +6,15 @@ import {S,G,players,winners} from './state.js';
 import {$} from './utils.js';
 
 export const COIN_PLACE={1:25,2:15,3:10},COIN_REST=5,COIN_WIN=50,COIN_TIE=25;
-/* Those amounts are for the baseline (Josh, 2026-12-28): Classic with four real players, here at
-   normal tempo with all six modes. Harder and faster pays more: Chill and Calm together take
-   off half, Chaos and Frantic together add half (both Josh's). One mode over and over pays .5
+/* Those amounts are for the baseline (Josh, 2026-12-28): Classic with four real players, here
+   with all six modes. Harder pays more: Chill takes off half, Chaos adds half (both Josh's). One mode over and over pays .5
    of it. Each other real player adds .15. The first seven bots add .08
    each and every bot after them takes off BOT_CUT (Josh, 2026-12-28: lower after 7 bots, and
    steeply): 1.6 with seven friends.
    With bots and no other real player a match has a lower base, SOLO.base of those amounts, and
    the bots add a bonus to that: SOLO.up each for the first seven, then SOLO.down less for each
    one after. It must stay a bonus with fourteen, because a minus looked like losing coins (Josh). */
-var DIFF_PAY={chill:-.25,classic:0,chaos:.25},CALM_PAY=-.25,FRANTIC_PAY=.25,BOT_CUT=.1,LEAST=.1,
+var DIFF_PAY={chill:-.5,classic:0,chaos:.5},BOT_CUT=.1,LEAST=.1,
   SOLO={base:.4,up:.18,down:.175};
 /* order: the modes of the match. ids: everyone who plays, you included.
    all: times the amounts above. bonus: the same counted from the base for this kind of match */
@@ -25,7 +24,7 @@ function rates(order,ids){
   var bots=ids.filter(function(id){var p=players.get(id);return p&&p.bot;}).length;
   var real=ids.length-bots-1;
   var few=Math.min(bots,MANY_BOTS),more=bots-few;
-  var match=(1+(DIFF_PAY[S.diff]||0)+(S.tempo>1?FRANTIC_PAY:S.tempo<1?CALM_PAY:0))*(.5+.1*(modes-1));
+  var match=(1+(DIFF_PAY[S.diff]||0))*(.5+.1*(modes-1));
   if(!real){match*=1+SOLO.up*few-SOLO.down*more;return {all:match*SOLO.base,bonus:match,solo:true};}
   match*=Math.max(LEAST,.55+.15*real+.08*few-BOT_CUT*more);
   return {all:match,bonus:match,solo:false};

@@ -1,5 +1,5 @@
 /* party2p — loop module (split from the original single-file build) */
-import {PAL} from './constants.js';
+import {PAL,DIFFS} from './constants.js';
 import {now,clamp,lerp,angLerp,rnd,pick,$,setText,setStyle} from './utils.js';
 import {S,G,CAM,players,me,aliveList,partList,beans,IN,ME,CID,inRound} from './state.js';
 import {NET,netSend,netBroadcast,netEvent,netShutdown,joinStatus,removeGuest} from './net.js';
@@ -34,7 +34,7 @@ export function frame(){
   Post.render();
 }
 function tick(dt){
-  var soloPause=G.paused&&NET.role==='host'&&NET.conns.size===0,gdt=dt*S.tempo;
+  var soloPause=G.paused&&NET.role==='host'&&NET.conns.size===0,gdt=dt*DIFFS[S.diff].tempo;
   if(NET.role==='guest'){
     /* netShutdown() flips role to 'off', so this branch only runs while a peer id is
        reserved and an attempt is really in flight — never after a handled failure. */
@@ -81,7 +81,7 @@ function tick(dt){
     }else if(NET.role==='guest'&&G.cd<-.6)G.phase='play';
   }else if(G.phase==='play'&&!soloPause){
     if(G.mode==='race')raceClock(gdt);
-    simMe(gdt);rocksTick(gdt);giveTick();
+    simMe(gdt);rocksTick(gdt);giveTick(gdt);
     if(G.mode==='royale'){royaleTick(gdt);royaleMe(gdt);}
     if(NET.role==='host'){
       G.timer-=gdt;simBots(gdt);hostModes(gdt);

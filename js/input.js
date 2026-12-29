@@ -12,6 +12,7 @@ import {UI,showScreen,isTouch} from './ui.js';
 import {hasRock} from './rocks.js';
 import {givePress} from './give.js';
 import {royaleAct,setAim,aiming} from './royale.js';
+import {mouseEvent,mouseParts,mouseReset} from './mouse.js';
 import {toggleMute,applyName,doJoin,resume} from './wiring.js';
 
 addEventListener('keydown',function(e){
@@ -73,7 +74,7 @@ canvas.addEventListener('pointerdown',function(e){
   if(canvas.setPointerCapture){try{canvas.setPointerCapture(e.pointerId);}catch(err){}}
 });
 canvas.addEventListener('pointermove',function(e){
-  if(IN.locked)return;
+  if(IN.locked){mouseParts(e);return;}
   if(e.pointerType==='touch'){
     if(e.pointerId===touch.moveId)stickMove(e);else lookMove(e);
     return;
@@ -95,12 +96,13 @@ addEventListener('pointerup',pointerEnd);
 addEventListener('pointercancel',pointerEnd);
 document.addEventListener('pointerlockchange',function(){
   var was=IN.locked;IN.locked=document.pointerLockElement===canvas;
+  mouseReset();
   if(IN.locked)IN.lockAt=now();
   else if(was&&now()-IN.lockAt>.5&&G.screen==='hud'&&inRound()&&!G.paused&&!isTouch()&&!isOut()){
     G.paused=true;showScreen('pause');
   }
 });
-document.addEventListener('mousemove',function(e){if(IN.locked){IN.lastMX+=e.movementX||0;IN.lastMY+=e.movementY||0;}});
+document.addEventListener('mousemove',function(e){if(IN.locked)mouseEvent(e);});
 /* mouse buttons only count once the mouse is caught, so the click that catches it
    does not fire a shot */
 document.addEventListener('mousedown',function(e){

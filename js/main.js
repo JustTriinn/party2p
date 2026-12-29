@@ -15,6 +15,7 @@ import {A} from './audio.js';
 import {startLoop} from './loop.js';
 import {showCoins} from './coins.js';
 import './input.js';
+import {dropped} from './mouse.js';
 
 bindUI();
 buildArena('tag');makeBeans();
@@ -26,4 +27,4 @@ if(window.__noPeer||typeof Peer==='undefined')toast('PeerJS unavailable — solo
 addEventListener('pointerdown',function(){A.init();A.resume();},{once:true});
 
 /* debug/testing handle (harmless in production) */
-window.__p2p={G,S,CAM,NET,players,groundAt,get obstacles(){return obstacles;},lavaPlatforms,stepPlayer,startMatch,get island(){return map;}};
+window.__p2p={G,S,CAM,NET,players,groundAt,get obstacles(){return obstacles;},lavaPlatforms,stepPlayer,startMatch,mouse:dropped,get island(){return map;}};

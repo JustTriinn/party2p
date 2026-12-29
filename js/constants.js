@@ -39,10 +39,11 @@ export const MKEYS=['tile','freeze','tag','lava','race','royale'];
 /* rock = rocks thrown by Hot Potato bots: wait = seconds they take to aim, off = degrees they miss by */
 /* give = seconds someone must be in reach before a Hot Potato bot hands it over from a distance */
 /* dash = MAD DASH bots, see race-bots.js */
+/* tempo = how fast the whole game runs, for everyone in it (it used to be its own setting) */
 export const DIFFS={
-  chill:{bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rock:{wait:1.1,off:9},give:.9,rise:.125,slip:.13,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
-  classic:{bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rock:{wait:.7,off:5.5},give:.55,rise:.175,slip:.085,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
-  chaos:{bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rock:{wait:.4,off:3},give:.3,rise:.24,slip:.045,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
+  chill:{tempo:.85,bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rock:{wait:1.1,off:9},give:.9,rise:.125,slip:.13,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
+  classic:{tempo:1,bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rock:{wait:.7,off:5.5},give:.55,rise:.175,slip:.085,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
+  chaos:{tempo:1.18,bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rock:{wait:.4,off:3},give:.3,rise:.24,slip:.045,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
 };
 /* What happens when two players run into each other, see bump.js. They are solid in
    every mode; hit 0 means nothing more than that.
@@ -76,8 +77,11 @@ export const LAVA_GRIP=35;
 /* PASS_CD = seconds before the new holder can pass the potato on, PASS_CD_FEW the
    same with three beans or fewer left */
 /* GIVE = metres within which the holder can give the potato away with a button (Josh, 2026-12-29);
-   touching passes it at 1.35 */
+   touching passes it by itself, see give.js */
 export const GIVE=3;
+/* The holder's screen flashes, with big text, once they have held the potato for HURRY_HELD
+   seconds (Josh, 2026-12-29), or once it bursts within HURRY_LEFT. 0 turns either one off */
+export const HURRY_HELD=5,HURRY_LEFT=0;
 /* BLAST = metres around the holder that go out with them when the potato bursts */
 /* CHAOS_FUSE = seconds longer that each potato cooks on the big map of a Chaos lobby (Josh, 2026-12-29) */
 /* CHAOS_HOLD = how much faster still whoever holds the potato runs in a Chaos lobby, bots too (Josh, 2026-12-28) */

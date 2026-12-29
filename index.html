@@ -58,7 +58,7 @@
   <section class="screen" id="scr-howto">
     <div class="card pe">
       <h2>How to play</h2>
-      <p class="sub" style="text-align:left;margin:0">Short rounds, one champion. Points each round: <b style="color:var(--amber)">1st +5</b> · <b style="color:var(--cyan)">2nd +3</b> · <b style="color:var(--magenta)">3rd +2</b> · everyone else +1. You also earn coins: <b style="color:var(--amber)">25, 15, 10</b> or <b style="color:var(--amber)">5</b> by place each round, and <b style="color:var(--amber)">50</b> for winning the party, or half if you tie for first. That one needs another real player in the party. Real players, more modes, a harder difficulty and a faster tempo all pay more, and the lobby shows the total. Spend them on clothes in the shop.</p>
+      <p class="sub" style="text-align:left;margin:0">Short rounds, one champion. Points each round: <b style="color:var(--amber)">1st +5</b> · <b style="color:var(--cyan)">2nd +3</b> · <b style="color:var(--magenta)">3rd +2</b> · everyone else +1. You also earn coins: <b style="color:var(--amber)">25, 15, 10</b> or <b style="color:var(--amber)">5</b> by place each round, and <b style="color:var(--amber)">50</b> for winning the party, or half if you tie for first. That one needs another real player in the party. Real players, more modes and a harder difficulty, which is also a faster game, all pay more, and the lobby shows the total. Spend them on clothes in the shop.</p>
       <div class="howgrid">
         <div class="howcard" data-mode="tile"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="8" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="19" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="30" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="5" y="16" width="38" height="13" rx="1.5"/><path d="M10 18.5h8v2.5h-2.7v5.5h-2.6V21H10zM19.5 18.5h2.5l4 4.5v-4.5h2.5v8H26l-4-4.5v4.5h-2.5zM30 18.5h8v2.5h-2.7v5.5h-2.6V21H30z" fill="var(--well)"/><path d="M24 10c0-5 3-6 8-6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="34" cy="4" r="3"/></svg><h4>TNT RUN</h4><p>The <b>first step</b> on a tile cracks it, and a moment later it <b>falls</b>, whether you are still on it or not. Keep moving, cut off rivals, and don't be the last one over the void. With 12 seconds left, <b>sudden death</b> deletes tiles at random.</p></div>
         <div class="howcard" data-mode="freeze"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="15" y="1" width="18" height="34" rx="5" opacity=".45"/><circle cx="24" cy="8" r="4.5"/><circle cx="24" cy="18" r="4" fill="var(--well)"/><circle cx="24" cy="28" r="4" fill="var(--well)"/></svg><h4>RED LIGHT</h4><p>Run while the statue looks away and the lights are <b style="color:var(--acid)">green</b>. When it turns and they go <b style="color:var(--red)">red</b>, freeze: any step on red is an elimination. The course is <b>shuffled every round</b>. Fall in the water and you restart from the last gate, so never jump on amber.</p></div>
@@ -147,9 +147,8 @@
             <p class="notice" id="chaosNote">Chaos = 7 or more bots. After the 7th, each bot shrinks the coin bonus. Many players and bots may lower FPS, depending on your hardware.</p>
             <div class="field"><span class="lbl">Bots</span><div class="stepper"><button id="botsMinus">−</button><div class="val" id="botsVal">5</div><button id="botsPlus">+</button></div></div>
             <div class="field"><span class="lbl">Rounds</span><div class="stepper"><button id="roundsMinus">−</button><div class="val" id="roundsVal">4</div><button id="roundsPlus">+</button></div></div>
-            <div class="field"><span class="lbl">Difficulty</span><div class="seg" id="diffSeg"><button data-d="chill">CHILL</button><button data-d="classic">CLASSIC</button><button data-d="chaos">CHAOS</button></div></div>
-            <div class="field"><span class="lbl">Tempo</span><div class="seg" id="tempoSeg"><button data-t="0.85">CALM</button><button data-t="1">NORMAL</button><button data-t="1.18">FRANTIC</button></div></div>
-            <div class="field"><span class="lbl">Rotation<span class="coins" id="coinRateTag" title="Compared with Classic, normal tempo, all six modes and four real players. Real players, more different modes, a harder difficulty and a faster tempo pay more. Bots pay less than real players, and after the seventh each bot shrinks the bonus. Matches with only bots have their own, lower base."><i class="coin"></i><span id="coinRate"></span></span></span><div class="rotline" id="rotation"></div><button class="btn sm v" id="btnShuffle" style="margin-top:9px">SHUFFLE MODES</button></div>
+            <div class="field"><span class="lbl" title="Sets how good the bots are and how fast the whole game runs">Difficulty</span><div class="seg" id="diffSeg"><button data-d="chill">CHILL</button><button data-d="classic">CLASSIC</button><button data-d="chaos">CHAOS</button></div></div>
+            <div class="field"><span class="lbl">Rotation<span class="coins" id="coinRateTag" title="Compared with Classic, all six modes and four real players. Real players, more different modes and a harder difficulty pay more. Bots pay less than real players, and after the seventh each bot shrinks the bonus. Matches with only bots have their own, lower base."><i class="coin"></i><span id="coinRate"></span></span></span><div class="rotline" id="rotation"></div><button class="btn sm v" id="btnShuffle" style="margin-top:9px">SHUFFLE MODES</button></div>
           </div>
           <div id="guestSettings" style="display:none">
             <h3 style="margin-top:18px">Match settings</h3>
@@ -232,10 +231,13 @@
   </section>
 
   <div id="hud">
+    <div id="rush"></div>
     <div class="hudtop"><div id="hMode"></div><div id="hTimer">0:00</div><div id="hSub"></div><div id="hHolder"></div><div id="hFuse"><i></i></div></div>
     <div id="scope"></div>
     <div id="crosshair"><i></i></div>
     <div id="hitMark"><i></i><i></i><i></i><i></i></div>
+    <div id="royHits"></div>
+    <div class="chip" id="royDmg">DAMAGE <b>0</b></div>
     <div id="royArrow"><i></i></div>
     <canvas id="royMap" width="264" height="264"></canvas>
     <div id="roy">
@@ -259,6 +261,7 @@
     <div class="hint" id="hint">WASD move · SPACE jump · SHIFT sprint · MOUSE look · WHEEL fov · V camera · Q/E spectate · ENTER chat · TAB scores · P pause</div>
     <div id="chatwrap"><div id="chatlog"></div><input type="text" id="chatin" maxlength="90" placeholder="say something… ENTER to send, ESC to cancel" autocomplete="off"></div>
     <div id="giveTip"></div>
+    <div id="rushTxt"></div>
     <div id="touch">
       <div id="stick"><div id="nub"></div></div>
       <button id="jumpBtn">JUMP</button>

@@ -2,7 +2,7 @@
 import {PCOLS,MKEYS,MANY_BOTS,CHAOS_HOLD,LAST_FAST,LAST_SEEN,LAST_PACE,NT,LAVA_START} from './constants.js';
 import {now} from './utils.js';
 
-export const S={name:'Player'+((Math.random()*90+10)|0),col:PCOLS[0],bots:5,rounds:6,diff:'classic',tempo:1,
+export const S={name:'Player'+((Math.random()*90+10)|0),col:PCOLS[0],bots:5,rounds:6,diff:'classic',
   order:MKEYS.slice(),wear:'',sens:1,fov:75,invert:0,view:0,listed:true};
 export const G={phase:'menu',screen:'menu',mode:'tag',order:[],ridx:0,timer:0,cd:0,countN:99,reT:0,ending:0,
   paused:false,solo:true,tiles:new Array(NT).fill(true),tileW:{},sudden:false,sudT:0,
@@ -25,7 +25,7 @@ export const CID=(function(){
     try{localStorage.setItem('party2p.cid',v);}catch(e){}}
   return v;
 })();
-export const IN={dragging:false,lastPX:0,lastPY:0,dragDX:0,dragDY:0,locked:false,lockAt:0,lastMX:0,lastMY:0,dtGlobal:0,fire:false};
+export const IN={dragging:false,lastPX:0,lastPY:0,dragDX:0,dragDY:0,locked:false,lockAt:0,lastMX:0,lastMY:0,frameAt:0,dtGlobal:0,fire:false};
 /* sprint: stick pushed to its rim; jumpT: seconds a tap still counts, so one just
    before landing is not lost; jumpHeld: finger still on the button */
 export const touch={active:false,mx:0,my:0,sprint:false,jumpT:0,jumpHeld:false,fire:false,crouch:false,moveId:null,lookId:null};

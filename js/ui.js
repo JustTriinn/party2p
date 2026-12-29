@@ -13,7 +13,7 @@ import {raceOrder,raceLeft,timeText,tookSwim} from './race.js';
 import {roundCoins,matchCoins,newMatch,rateText,winBonus,COIN_TIE} from './coins.js';
 import {shopLeft} from './shop.js';
 import {hasRock} from './rocks.js';
-import {giveTo} from './give.js';
+import {giveTo,hurry} from './give.js';
 import {tagUnder,blastHits} from './potato-map.js';
 import {royaleHud} from './royale-hud.js';
 
@@ -132,7 +132,6 @@ export function refreshLobby(){
   var bots=Array.from(players.values()).filter(function(q){return q.bot;}).length;
   $('botsVal').textContent=bots;$('roundsVal').textContent=S.rounds;
   Array.prototype.forEach.call($('diffSeg').children,function(b){b.classList.toggle('on',b.dataset.d===S.diff);});
-  Array.prototype.forEach.call($('tempoSeg').children,function(b){b.classList.toggle('on',+b.dataset.t===S.tempo);});
   var rot=$('rotation'),order=[];rot.innerHTML='';
   for(var i=0;i<S.rounds;i++){
     if(i)rot.appendChild(el('span','arrow','→'));
@@ -148,7 +147,7 @@ export function refreshLobby(){
   Array.prototype.forEach.call($('swatches').children,function(b,i){b.classList.toggle('on',PCOLS[i]===S.col);});
   var names=[];for(var j=0;j<S.rounds;j++)names.push(MODES[S.order[j%S.order.length]].name);
   $('guestSummary').innerHTML='Difficulty <b style="color:var(--magenta)">'+S.diff+'</b> · Rounds <b style="color:var(--cyan)">'+S.rounds+
-    '</b> · Bots <b style="color:var(--violet)">'+bots+'</b> · Lobby <b style="color:var(--red)">'+(isChaos()?'chaos':'normal')+'</b> · Tempo <b style="color:var(--amber)">'+S.tempo+'×</b> · <b style="color:var(--amber)">'+rate+'</b><br>Rotation: '+names.join(' → ');
+    '</b> · Bots <b style="color:var(--violet)">'+bots+'</b> · Lobby <b style="color:var(--red)">'+(isChaos()?'chaos':'normal')+'</b> · <b style="color:var(--amber)">'+rate+'</b><br>Rotation: '+names.join(' → ');
   updateNetChip();
   if(G.screen==='lobby')fitScreen();
 }
@@ -292,6 +291,7 @@ var HINTS={
   tag:'WASD move · SPACE jump · SHIFT sprint · walk over a rock, CLICK or F throws it · E gives the potato · MOUSE look · V camera · ENTER chat · TAB scores · P pause',
   royale:'CLICK shoot · RIGHT CLICK aim · R reload · Q or WHEEL switch gun · E swap for gun on the ground · F heal · C crouch, or slide at a sprint · WASD · SPACE · SHIFT · V camera · P pause'
 };
+var calm=matchMedia('(prefers-reduced-motion:reduce)');
 export function updateHUD(){
   var m=MODES[G.mode],roy=royaleHud(IN.dtGlobal);
   setText($('hint'),roy?HINTS.royale:G.mode==='tag'?HINTS.tag:HINTS.all);
@@ -343,6 +343,12 @@ export function updateHUD(){
   /* the button that hands it over: there while you hold it, lit when someone is in reach */
   var got=giveTo(),hold=G.mode==='tag'&&G.phase==='play'&&!!h&&h.id===ME&&!out;
   setText($('giveTip'),got?(isTouch()?'GIVE to ':'E — give to ')+got.name:'');
+  /* held too long: the screen pulses twice a second, never fast enough to strobe, and the text
+     grows. Steady for those who asked their device for less motion */
+  var rush=out?0:hurry(),beat=calm.matches?.6:.5-.5*Math.cos((rush-1)*Math.PI*4);
+  setStyle($('rush'),'opacity',rush?(.15+.7*beat).toFixed(2):0);
+  setText($('rushTxt'),rush?'GET RID OF IT!':'');
+  setStyle($('rushTxt'),'transform','translate(-50%,-50%) scale('+(1+.09*Math.min(5,Math.max(0,rush-1))+(calm.matches?0:.06*beat)).toFixed(3)+')');
   $('ui').classList.toggle('hot',hold);$('giveBtn').classList.toggle('ready',!!got);
   setText($('hSub'),sub);
   setText($('hAlive'),alive+' · '+players.size+' players');

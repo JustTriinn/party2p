@@ -16,7 +16,7 @@ import {burst} from './confetti.js';
 import {A} from './audio.js';
 import {map,loadMap,heightAt,surfaceAt,pushOut,bushAt,rayWorld,clearLine,zoneAt,zoneBite,WADE} from './royale-map.js';
 import {tracer,showItems,punchSwing} from './royale-look.js';
-import {flashHurt,flashHit} from './royale-hud.js';
+import {flashHurt,flashHit,showDamage} from './royale-hud.js';
 import {botHurt,botPunch,botsHear} from './royale-bots.js';
 import {aimFrom} from './view.js';
 
@@ -39,14 +39,15 @@ export const KITS_MAX=3,HEAL=50,HEAL_T=2,REVEAL_T=3,RANGE=150;
 var REACH=1.35,SWAP_REACH=2.1;
 export var items=[];                       /* loot on the ground: {i,t,x,y,z,m,s} */
 var nextItem=1,nextNet=0;
+var hitAt={};                               /* where my last shot met each player, for the damage numbers */
 
 export function newKit(){
-  return {hp:100,slots:[null,null],cur:0,kits:0,shotT:0,relT:0,healT:0,reveal:0,kills:0,g:null,shots:0,hurtT:9,zoneT:0,mv:0,heat:0};
+  return {hp:100,slots:[null,null],cur:0,kits:0,shotT:0,relT:0,healT:0,reveal:0,kills:0,dealt:0,g:null,shots:0,hurtT:9,zoneT:0,mv:0,heat:0};
 }
 export function heldGun(p){return p&&p.r?p.r.slots[p.r.cur]:null;}
 /* on every client, at the start of a round. n = players in it */
 export function startRoyale(seed){
-  loadMap(seed);G.zt=0;items=[];nextItem=1;nextNet=0;aiming=false;
+  loadMap(seed);G.zt=0;items=[];hitAt={};nextItem=1;nextNet=0;aiming=false;
   map.loot.forEach(function(l){items.push(makeItem(l.t,l.x,l.y,l.z));});
   players.forEach(function(p){p.r=p.spec?null:newKit();p.rb=null;p.hid=false;standUp(p);});touch.crouch=false;
   showItems(items);
@@ -162,7 +163,7 @@ export function shoot(p,yaw,pitch,aimed,miss){
       if(h&&h.t<t){t=h.t;who=q;head=h.head;}
     });
     ends.push([+(ox+d[0]*t).toFixed(2),+(oy+d[1]*t).toFixed(2),+(oz+d[2]*t).toFixed(2),who?1:0]);
-    if(who){var k=hits[who.id]||(hits[who.id]=[0,0]);k[head&&g?1:0]++;}
+    if(who){var k=hits[who.id]||(hits[who.id]=[0,0]);k[head&&g?1:0]++;if(p.id===ME)hitAt[who.id]=ends[i];}
   }
   if(g){s.m--;r.shots++;r.heat+=g.heat;}
   var shot={id:p.id,g:s?s.g:null,o:[+ox.toFixed(2),+oy.toFixed(2),+oz.toFixed(2)],e:ends};
@@ -474,7 +475,12 @@ export function royaleEvent(d){
         if(p.id===ME)aimPunch(32*share);else botPunch(p,share);
       }
       if(d.id===ME){flashHurt(players.get(d.by),d.a);CAM.shake=Math.max(CAM.shake,Math.min(.35,d.a/120));A.sfx('hurt');}
-      else if(d.by===ME)A.sfx(d.hd?'headshot':'hit');
+      else if(d.by===ME){
+        A.sfx(d.hd?'headshot':'hit');
+        var my=me();if(my&&my.r)my.r.dealt+=d.a;
+        /* at the spot I hit, not where they are now: that could be behind a wall */
+        if(hitAt[d.id])showDamage(d.id,d.a,d.hd,hitAt[d.id]);
+      }
       break;
     case 'drop':
       d.l.filter(goodItem).forEach(function(o){items.push(o);nextItem=Math.max(nextItem,o.i+1);});showItems(items);break;

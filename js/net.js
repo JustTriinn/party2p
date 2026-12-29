@@ -200,14 +200,13 @@ export function updateNetChip(){
 }
 export function rosterRows(){return Array.from(players.values()).map(function(p){
   return {id:p.id,n:p.name,c:p.col,w:p.wear,bot:p.bot,host:p.host,ready:p.ready,score:p.score,spec:p.spec};});}
-export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order,tempo:S.tempo};}
+export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order};}
 /* the host's settings, taken only if they make sense: they end up on screen */
 export function takeSettings(s){
   if(!s)return;
   if(Object.prototype.hasOwnProperty.call(DIFFS,s.diff))S.diff=s.diff;
   if(s.rounds>=1&&s.rounds<=6)S.rounds=s.rounds|0;
   if(s.bots>=0&&s.bots<=MAXP)S.bots=s.bots|0;
-  if(s.tempo>=.5&&s.tempo<=2)S.tempo=+s.tempo;
   var o=Array.isArray(s.order)?s.order.filter(function(m){return Object.prototype.hasOwnProperty.call(MODES,m);}):[];
   if(o.length)S.order=o;
 }

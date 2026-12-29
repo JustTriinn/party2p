@@ -58,6 +58,7 @@ function chaseCam(target,dt){
 }
 export function cameraUpdate(dt){
   var playing=G.screen==='hud'&&inRound();
+  IN.frameAt=now();
   if(playing){
     if(!typing()&&!G.paused){
       var dx=0,dy=0;
@@ -66,7 +67,7 @@ export function cameraUpdate(dt){
       var fine=S.sens*(aimZoom()?CAM.fov/S.fov:1); /* the same hand movement covers the same bit of screen */
       CAM.yaw-=dx*.16*fine;
       CAM.pitch=clamp(CAM.pitch-dy*.13*fine*(S.invert?-1:1),-85,85);
-    }
+    }else IN.lastMX=IN.lastMY=0; /* moved while typing: not a turn to make up for later */
     var target=players.get(G.camTarget)||null;
     if(!target||target.id===ME)watched=null;
     if(target&&target.id!==ME)chaseCam(target,dt);

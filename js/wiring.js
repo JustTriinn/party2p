@@ -107,7 +107,6 @@ export function bindUI(){
   click('roundsPlus',function(){S.rounds=clamp(S.rounds+1,1,6);broadcastSettings();});
   click('btnShuffle',function(){S.order=MKEYS.slice().sort(function(){return Math.random()-.5;});broadcastSettings();});
   Array.prototype.forEach.call($('diffSeg').children,function(b){b.onclick=function(){A.sfx('click');S.diff=b.dataset.d;broadcastSettings();};});
-  Array.prototype.forEach.call($('tempoSeg').children,function(b){b.onclick=function(){A.sfx('click');S.tempo=+b.dataset.t;broadcastSettings();};});
   click('btnReady',function(){var p=me();if(!p)return;p.ready=!p.ready;netSend(NET.hostConn,{t:'ev',k:'ready',v:p.ready});refreshLobby();});
   $('myName').addEventListener('change',applyName);
   $('myName').addEventListener('blur',applyName);

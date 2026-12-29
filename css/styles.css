@@ -227,8 +227,12 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 #crosshair i{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--cyan)}
 /* ---- LAST MAN STANDING (.royale on #ui) ---- */
 #giveBtn{display:none}
+/* the holder's screen when it is time to pass the potato on; below the crosshair, so that
+   whoever is in reach stays in sight */
+#rush{position:fixed;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,60,20,.12) 25%,rgba(255,40,10,.75) 100%)}
+#rushTxt{position:absolute;left:50%;top:75%;transform:translate(-50%,-50%);white-space:nowrap;font-size:clamp(34px,6.4vw,84px);font-weight:800;color:#ffd23c;text-shadow:3px 3px 0 #7a1204,0 0 18px rgba(255,60,20,.9);pointer-events:none}
 #giveTip{position:absolute;left:50%;top:58%;transform:translateX(-50%);white-space:nowrap;font-size:18px;font-weight:700;color:var(--acid);text-shadow:1px 1px 0 var(--deep),0 0 8px var(--deep);pointer-events:none}
-#roy,#royMap,#hitMark,#royArrow,#scope,#fireBtn,.royBtn{display:none}
+#roy,#royMap,#hitMark,#royHits,#royDmg,#royArrow,#scope,#fireBtn,.royBtn{display:none}
 .royale #roy.on{display:block;position:absolute;left:50%;bottom:52px;transform:translateX(-50%);width:min(360px,60vw);text-align:center}
 .out #roy.on{bottom:152px;width:200px}
 #royTip{font-size:14px;font-weight:700;color:var(--acid);margin-bottom:6px;text-shadow:1px 1px 0 var(--deep)}
@@ -259,6 +263,12 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 #hitMark i:nth-child(1){transform:rotate(45deg) translateX(13px)}#hitMark i:nth-child(2){transform:rotate(135deg) translateX(13px)}
 #hitMark i:nth-child(3){transform:rotate(225deg) translateX(13px)}#hitMark i:nth-child(4){transform:rotate(315deg) translateX(13px)}
 #hitMark.head i{background:var(--red)}
+/* damage dealt: this round's total under the map, and a number at each hit */
+.royale #royDmg.on{display:block;position:absolute;right:12px;top:340px}
+#royDmg b{color:var(--cyan);font-size:1.25em;margin-left:4px}
+.royale #royHits{display:block;position:absolute;left:0;top:0;width:0;height:0}
+#royHits b{position:absolute;left:0;top:0;opacity:0;font-size:27px;font-weight:900;line-height:1;color:#fff;-webkit-text-stroke:5px var(--deep);paint-order:stroke fill}
+#royHits b.head{color:#ffe11f}
 .royale #royArrow{display:block;position:absolute;left:50%;top:50%;width:0;height:0;opacity:0;color:var(--red)}
 #royArrow i{position:absolute;left:-15px;top:-108px;border:15px solid transparent;border-top:none;border-bottom:17px solid currentColor}
 /* the view through a sniper's scope */
@@ -461,11 +471,14 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .touchplay.hot:not(.out) #giveBtn{display:block;position:absolute;right:112px;bottom:52px;width:74px;height:74px;border-radius:50%;pointer-events:auto;background:var(--violet);color:#fff;font-weight:700;font-size:13px;opacity:.5}
   .touchplay.hot #giveBtn.ready{background:#ff8a3c;color:#2a1204;opacity:1}
   .touchplay #giveTip{font-size:14px}
+  .touchplay #rushTxt{font-size:min(5vw,12vh)}
   .touchplay.royale:not(.out) .royBtn.on{display:block;position:absolute;width:52px;height:52px;border-radius:50%;pointer-events:auto;background:var(--violet);color:#fff;font-weight:700;font-size:11px;right:110px;bottom:134px}
   .touchplay.royale:not(.out) #gunBtn.on{bottom:74px}
   .touchplay.royale:not(.out) #duckBtn.on{right:170px;bottom:44px;font-size:9.5px}
   .touchplay.royale #duckBtn.held{background:var(--cyan);color:#06222a}
   .touchplay.royale:not(.out) #healBtn.on{bottom:14px;background:var(--acid);color:#12240a}
+  .touchplay.royale #royDmg.on{left:8px;right:auto;top:190px;padding:3px 7px;font-size:10px}
+  .touchplay #royHits b{font-size:21px;-webkit-text-stroke-width:4px}
   .touchplay.royale #roy.on{bottom:206px;width:210px}
   .touchplay.royale:not(.out) #toasts{bottom:308px}
   .touchplay.royale.out #roy.on{display:none}
@@ -556,6 +569,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .touchplay .hudtop{left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100% - 250px)}
   .touchplay .sb{top:8px}
   .touchplay.royale #royMap{top:8px}
+  .touchplay.royale #royDmg.on{top:116px}
   .touchplay.royale .hudtop{max-width:calc(100% - 270px)}
   .touchplay.royale:not(.out) #toasts{bottom:118px}
   .touchplay.royale #roy.on{bottom:6px}

@@ -13,6 +13,30 @@ export function flashHit(head){hitT=.18;$('hitMark').classList.toggle('head',!!h
 /* someone hit me: redden the edges and point at them */
 export function flashHurt(by,dmg){hurtT=clamp(.35+dmg/80,.4,1);hurtFrom=by?[by.x,by.z]:null;}
 
+/* my damage, popping out of whoever I hit. Quick hits on the same one add up in one
+   number that jumps and grows; left alone it floats up and fades. */
+var pops=[],popN=0,popV=new THREE.Vector3(),POP_T=1.15,POP_JOIN=.75;
+export function showDamage(id,n,head,at){
+  var o=pops.find(function(q){return q.id===id&&q.age<POP_JOIN;});
+  if(!o){
+    var box=$('royHits'),i=popN++%8,e=box.children[i];
+    if(!e){e=document.createElement('b');box.appendChild(e);}
+    o=pops[i]={id:id,e:e,n:0};
+  }
+  o.n+=n;o.age=0;o.at=at;
+  setText(o.e,String(o.n));o.e.classList.toggle('head',!!head);
+}
+function moveDamage(dt){
+  pops.forEach(function(o){
+    if(o.age>=POP_T)return;
+    o.age+=dt;popV.set(o.at[0],o.at[1],o.at[2]).project(camera);
+    var on=o.age<POP_T&&popV.z<1,up=Math.max(0,o.age-.3)/(POP_T-.3);
+    setStyle(o.e,'opacity',on?Math.min(1,(POP_T-o.age)/.4).toFixed(2):'0');
+    if(!on)return;
+    var size=(1+Math.min(o.n,160)/320)*(1+.7*Math.max(0,1-o.age/.16));
+    setStyle(o.e,'transform','translate('+Math.round((popV.x+1)/2*innerWidth+30+up*14)+'px,'+Math.round((1-popV.y)/2*innerHeight-30-up*60)+'px) translate(-50%,-50%) scale('+size.toFixed(2)+')');
+  });
+}
 function sizeCross(size,ring){
   var c=$('crosshair'),i=c.firstElementChild;
   setStyle(c,'width',size);setStyle(c,'height',size);setStyle(i,'width',ring);setStyle(i,'height',ring);
@@ -44,6 +68,9 @@ export function royaleHud(dt){
   if(!on)return null;
   var p=me(),out=isOut(),w=out?players.get(G.camTarget):p,r=w&&w.r,z=zoneAt(G.zt),left=aliveList().length;
   $('roy').classList.toggle('on',!!r);
+  moveDamage(dt);
+  $('royDmg').classList.toggle('on',!!(p&&p.r));
+  if(p&&p.r)setText($('royDmg').lastChild,String(p.r.dealt));
   hitT-=dt;hurtT=Math.max(0,hurtT-dt*1.6);
   setStyle($('hitMark'),'opacity',hitT>0?1:0);
   var sub='The zone is closing in',far=w?Math.hypot(w.x-z.x,w.z-z.z)-z.r:0,bad=far>0&&G.phase==='play';

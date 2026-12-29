@@ -14,8 +14,8 @@ import {A} from './audio.js';
 import {royaleHost,royaleStep,royalePace} from './royale.js';
 import {royaleBot,botsTick} from './royale-bots.js';
 import {potatoBot} from './potato-nav.js';
-import {giveNow} from './give.js';
-import {tagStep,tagClear,tagMap,blastHits} from './potato-map.js';
+import {giveNow,touching} from './give.js';
+import {tagStep,tagMap,blastHits} from './potato-map.js';
 
 export function issuePotato(id){
   /* share the clock between the potatoes still to come, so that a round ends
@@ -85,10 +85,7 @@ export function hostModes(dt){
       if(h&&h.alive){
         if(G.passCd<=0){
           var all=aliveList(),to=null;
-          for(i=0;i<all.length;i++){var p=all[i];
-            if(p.id===h.id)continue;
-            /* not through a tunnel wall; over a low one is fine */
-            if(Math.hypot(p.x-h.x,p.y-h.y,p.z-h.z)<1.35&&tagClear(h.x,h.y+1.25,h.z,p.x,p.y+1.25,p.z)){to=p;break;}}
+          for(i=0;i<all.length&&!to;i++)if(touching(h,all[i]))to=all[i];
           to=to||giveNow(h);      /* or handed over with the button, from a little further */
           if(to){
             G.holder=to.id;G.giver=h.id;G.passCd=all.length>3?PASS_CD:PASS_CD_FEW;h.give=to.give=null;
