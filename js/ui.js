@@ -13,6 +13,7 @@ import {raceOrder,raceLeft,timeText,tookSwim} from './race.js';
 import {roundCoins,matchCoins,newMatch,rateText,winBonus,COIN_TIE} from './coins.js';
 import {shopLeft} from './shop.js';
 import {hasRock} from './rocks.js';
+import {giveTo} from './give.js';
 import {tagUnder,blastHits} from './potato-map.js';
 import {royaleHud} from './royale-hud.js';
 
@@ -68,6 +69,11 @@ export function announce(text,col,sfx){
   var a=$('announce');a.textContent=text;a.style.color=tone(col||PAL.ink);
   a.classList.remove('show');void a.offsetWidth;a.classList.add('show');
   if(sfx)A.sfx(sfx);
+}
+/* the minigame's name, big, for as long as the countdown runs: updateHUD shows and hides it */
+export function roundTitle(){
+  $('modeTitle').dataset.mode=G.mode;
+  $('mtRound').textContent='ROUND '+(G.ridx+1)+'/'+G.order.length;$('mtName').textContent=MODES[G.mode].name;
 }
 export function toast(msg,col){
   var t=el('div','toast',msg);t.style.color=tone(col||PAL.ink);
@@ -230,6 +236,7 @@ export function refreshSettings(){
   $('sensVal').textContent=S.sens.toFixed(2);$('fovVal').textContent=Math.round(S.fov);
   $('sensRange').value=S.sens;$('fovRange').value=S.fov;
   Array.prototype.forEach.call($('invSeg').children,function(b){b.classList.toggle('on',+b.dataset.i===S.invert);});
+  Array.prototype.forEach.call($('viewSeg').children,function(b){b.classList.toggle('on',+b.dataset.w===S.view);});
   Array.prototype.forEach.call($('setTabs').children,function(b){
     var on=b.dataset.pane===UI.setPane;b.classList.toggle('on',on);$(b.dataset.pane).classList.toggle('on',on);
   });
@@ -259,7 +266,8 @@ export function updateDeadBanner(p){
   $('ui').classList.toggle('out',out);
   if(!out){
     banner.classList.remove('on');
-    setStyle($('crosshair'),'opacity',(p&&p.alive)?.9:0);
+    /* in third person only where there is something to aim */
+    setStyle($('crosshair'),'opacity',p&&p.alive&&(!CAM.third||G.mode==='royale'||G.mode==='tag')?.9:0);
     return;
   }
   var dead=p&&!p.alive&&!p.spec;
@@ -280,9 +288,9 @@ export function updateDeadBanner(p){
 }
 function ordinal(n){return n+(n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th');}
 var HINTS={
-  all:'WASD move · SPACE jump · SHIFT sprint · MOUSE look · WHEEL fov · Q/E spectate · ENTER chat · TAB scores · P pause',
-  tag:'WASD move · SPACE jump · SHIFT sprint · walk over a rock to take it, CLICK or F throws it · MOUSE look · ENTER chat · TAB scores · P pause',
-  royale:'CLICK shoot · RIGHT CLICK aim · R reload · Q or WHEEL switch gun · E swap for gun on the ground · F heal · C crouch, or slide at a sprint · WASD · SPACE · SHIFT · P pause'
+  all:'WASD move · SPACE jump · SHIFT sprint · MOUSE look · WHEEL fov · V camera · Q/E spectate · ENTER chat · TAB scores · P pause',
+  tag:'WASD move · SPACE jump · SHIFT sprint · walk over a rock, CLICK or F throws it · E gives the potato · MOUSE look · V camera · ENTER chat · TAB scores · P pause',
+  royale:'CLICK shoot · RIGHT CLICK aim · R reload · Q or WHEEL switch gun · E swap for gun on the ground · F heal · C crouch, or slide at a sprint · WASD · SPACE · SHIFT · V camera · P pause'
 };
 export function updateHUD(){
   var m=MODES[G.mode],roy=royaleHud(IN.dtGlobal);
@@ -291,6 +299,7 @@ export function updateHUD(){
   $('ui').classList.toggle('rocky',rock);setText($('fireBtn'),rock?'THROW':'FIRE');
   setText($('hMode'),'ROUND '+(G.ridx+1)+'/'+Math.max(1,G.order.length)+' · '+m.name);
   setStyle($('hMode'),'color',m.col);
+  $('ui').classList.toggle('titled',G.phase==='countdown');
   var t=Math.max(0,G.timer),tEl=$('hTimer');
   setText(tEl,roy?roy.left+' LEFT':Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'));
   tEl.classList.toggle('low',!roy&&t<10);
@@ -323,7 +332,7 @@ export function updateHUD(){
       (mine||low===mylow?'':low?' · UNDERGROUND':' · ABOVE GROUND'));
     if(!out){
       sub=!mine?(p&&blastHits(h,p)?'IN THE BLAST RING — get away from ':'Keep away from ')+h.name:G.passCd>0?'You can pass in '+G.passCd.toFixed(1)+'s':
-        'Touch someone to pass it';
+        'Touch someone, or '+(isTouch()?'tap GIVE':'press E')+' close to them';
       if(mylow)sub='Underground · '+sub;
       if(p&&p.stunT>0)sub='Stunned!';
       else if(rock)sub+=' · '+(isTouch()?'THROW':'CLICK')+' to throw your rock';
@@ -331,6 +340,10 @@ export function updateHUD(){
     setStyle($('hFuse').firstChild,'transform','scaleX('+clamp(G.fuse/Math.max(1,G.tt),0,1).toFixed(3)+')');
   }else setText($('hHolder'),'');
   $('hFuse').classList.toggle('on',G.mode==='tag'&&!!h);
+  /* the button that hands it over: there while you hold it, lit when someone is in reach */
+  var got=giveTo(),hold=G.mode==='tag'&&G.phase==='play'&&!!h&&h.id===ME&&!out;
+  setText($('giveTip'),got?(isTouch()?'GIVE to ':'E — give to ')+got.name:'');
+  $('ui').classList.toggle('hot',hold);$('giveBtn').classList.toggle('ready',!!got);
   setText($('hSub'),sub);
   setText($('hAlive'),alive+' · '+players.size+' players');
   setText($('hRole'),NET.role==='host'?(NET.code?'HOST · '+NET.code:'SOLO HOST'):'GUEST · '+NET.code);

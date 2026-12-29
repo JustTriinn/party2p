@@ -4,6 +4,7 @@ import {takeBump} from './bump.js';
 import {raceSnap} from './race.js';
 import {royaleState,restoreRoyale,royaleFromGuest,takeSnap} from './royale.js';
 import {rockFromGuest,takeRockMask} from './rocks.js';
+import {giveFromGuest} from './give.js';
 import {$,now,clamp} from './utils.js';
 import {S,G,players,me,ME,setME,mkPlayer,aliveList,partList,setPos,CID,inRound,realPlayers,isChaos} from './state.js';
 import {A} from './audio.js';
@@ -637,6 +638,7 @@ function hostData(conn,d){
     else if(d.k==='setwear'){p.wear=goodWear(d.w);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
     else if(d.k==='shot'||d.k==='act')royaleFromGuest(p,d);
     else if(d.k==='throw')rockFromGuest(p,d);
+    else if(d.k==='give')giveFromGuest(p,d);
     else if(d.k==='bump'){d.by=p.id;takeBump(d);}
   }else if(d.t==='bye')removeGuest(conn);
 }

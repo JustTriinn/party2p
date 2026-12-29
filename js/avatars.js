@@ -3,9 +3,11 @@ import {PAL,PCOLS,BOTNAMES,SPD} from './constants.js';
 import {clamp,lerp,angLerp,now,pick,lin} from './utils.js';
 import {scene} from './renderer.js';
 import {GEO,mesh} from './assets.js';
-import {G,ME,players,beans,mkPlayer,setPos,inRound,firstPerson,standUp} from './state.js';
+import {G,CAM,ME,players,beans,mkPlayer,setPos,inRound,firstPerson,standUp,lastSeen} from './state.js';
 import {groundAt} from './world.js';
 import {royaleAvatar} from './royale-look.js';
+import {outline} from './outline.js';
+import {giveTo} from './give.js';
 import {dress,poseWear} from './wear.js';
 
 export const AGEO={
@@ -215,7 +217,9 @@ export function avatarUpdate(p,dt){
   p.ryaw=angLerp(p.ryaw,p.yaw,k);
   var fpHide=firstPerson(p);
   var roy=G.mode==='royale'&&p.r?royaleAvatar(p):null;
-  var hidden=fpHide||(G.screen==='shop'&&p.id!==SHOP_ID)||(roy&&roy.hide)||p.spec||(!p.alive&&['countdown','play','results'].indexOf(G.phase)>=0);
+  /* third person: whoever stands right at the camera would fill the picture */
+  var close=CAM.third&&p.id!==ME&&players.get(p.id)===p&&inRound()&&G.camTarget===ME&&Math.hypot(p.rx-CAM.at[0],p.rz-CAM.at[2])<1.5&&Math.abs(p.ry+1-CAM.at[1])<2.2;
+  var hidden=fpHide||close||(G.screen==='shop'&&p.id!==SHOP_ID)||(roy&&roy.hide)||p.spec||(!p.alive&&['countdown','play','results'].indexOf(G.phase)>=0);
   if(hidden){p.root.visible=false;p.shadow.visible=false;return;}
   p.root.visible=true;
   /* no name across the view when you see yourself, or where royaleAvatar says it gives someone away */
@@ -229,6 +233,9 @@ export function avatarUpdate(p,dt){
   p.root.rotation.z=p.stunT>0?Math.sin(now()*19)*.26:lerp(p.root.rotation.z,0,clamp(dt*14,0,1));
   var ground=G.phase==='podium'?p.ry:groundAt(G.mode,p.rx,p.ry,p.rz);
   var hot=(G.mode==='tag'&&G.holder===p.id&&G.phase==='play');
+  /* the last few in a Chaos lobby can't hide; the holder's outline is orange */
+  /* and whoever your button would give the potato to is green */
+  if(G.mode==='tag'){var mine=giveTo()===p;outline(p,mine||(p.id!==ME&&p.alive&&lastSeen()),mine?PAL.acid:hot?PAL.orange:PAL.cyan,!mine);}
   /* RED LIGHT, on red: a bean that stopped holds its pose, mid-step */
   var statue=G.mode==='freeze'&&G.phase==='play'&&G.ph===2&&p.speed<.9;
   if(!statue)pose(p,dt,(p.rx-ox)/Math.max(dt,.001),(p.ry-oy)/Math.max(dt,.001),(p.rz-oz)/Math.max(dt,.001),turn,

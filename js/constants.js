@@ -37,11 +37,12 @@ export const MKEYS=['tile','freeze','tag','lava','race','royale'];
    badly they misjudge where to go, stall = chance to use up a tile when floor is scarce */
 /* roy = LAST MAN STANDING bots, see royale-bots.js */
 /* rock = rocks thrown by Hot Potato bots: wait = seconds they take to aim, off = degrees they miss by */
+/* give = seconds someone must be in reach before a Hot Potato bot hands it over from a distance */
 /* dash = MAD DASH bots, see race-bots.js */
 export const DIFFS={
-  chill:{bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rock:{wait:1.1,off:9},rise:.125,slip:.13,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
-  classic:{bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rock:{wait:.7,off:5.5},rise:.175,slip:.085,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
-  chaos:{bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rock:{wait:.4,off:3},rise:.24,slip:.045,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
+  chill:{bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rock:{wait:1.1,off:9},give:.9,rise:.125,slip:.13,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
+  classic:{bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rock:{wait:.7,off:5.5},give:.55,rise:.175,slip:.085,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
+  chaos:{bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rock:{wait:.4,off:3},give:.3,rise:.24,slip:.045,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
 };
 /* What happens when two players run into each other, see bump.js. They are solid in
    every mode; hit 0 means nothing more than that.
@@ -69,12 +70,21 @@ export function setGrid(n){GRID=n;NT=n*n;}
 export function gridFor(players){return Math.min(35,Math.round(22.3+players*.85));}
 export const TILE=2,GOAL_Z=66,GRAV=24,JUMP=8.8,SPD=6.2,HOLDSPD=7.7;
 export const TILE_FALL=1.5;   /* seconds from the first step on a TNT Run tile until it falls */
+/* how hard you brake on a Floor is Lava pad: you slide speed/LAVA_GRIP metres. 12 is what most
+   other modes do and what bots do here (Josh, 2026-12-29: it felt like gliding off) */
+export const LAVA_GRIP=35;
 /* PASS_CD = seconds before the new holder can pass the potato on, PASS_CD_FEW the
    same with three beans or fewer left */
+/* GIVE = metres within which the holder can give the potato away with a button (Josh, 2026-12-29);
+   touching passes it at 1.35 */
+export const GIVE=3;
 /* BLAST = metres around the holder that go out with them when the potato bursts */
 /* CHAOS_FUSE = seconds longer that each potato cooks on the big map of a Chaos lobby (Josh, 2026-12-29) */
 /* CHAOS_HOLD = how much faster still whoever holds the potato runs in a Chaos lobby, bots too (Josh, 2026-12-28) */
 /* UNDER_MIN = Hot Potato has tunnels under the ground with more players and bots than this (Josh, 2026-12-28) */
+/* The end of a Hot Potato round in a Chaos lobby (Josh, 2026-12-29): with LAST_FAST beans or
+   fewer left all run LAST_PACE times as fast, with LAST_SEEN or fewer all are outlined */
+export const LAST_FAST=4,LAST_PACE=1.1,LAST_SEEN=3;
 export const UNDER_MIN=5,CHAOS_FUSE=3,CHAOS_HOLD=1.1,BLAST=3.2,PASS_CD=2.8,PASS_CD_FEW=1.4,LAVA_LIMIT=20,LAVA_START=-1.5;
 export const QUICK=['GG!','LOL','RUN!!'];
 export const CAUSE_TEXT={fell:'Fell into the void',moved:'Moved on red light',boom:'Held the potato too long',blast:'Caught in the potato blast',lava:'Sank into the lava',

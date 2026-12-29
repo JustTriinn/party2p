@@ -19,6 +19,7 @@ import {resolveSpectate} from './spectate.js';
 import {shopTick} from './shop.js';
 import {royaleMe,royaleTick,royaleSnap} from './royale.js';
 import {raceClock} from './race.js';
+import {giveTick} from './give.js';
 import {rocksTick,rocksDraw,rockMask} from './rocks.js';
 import {raceFx} from './race-look.js';
 import {royaleFx} from './royale-look.js';
@@ -80,7 +81,7 @@ function tick(dt){
     }else if(NET.role==='guest'&&G.cd<-.6)G.phase='play';
   }else if(G.phase==='play'&&!soloPause){
     if(G.mode==='race')raceClock(gdt);
-    simMe(gdt);rocksTick(gdt);
+    simMe(gdt);rocksTick(gdt);giveTick();
     if(G.mode==='royale'){royaleTick(gdt);royaleMe(gdt);}
     if(NET.role==='host'){
       G.timer-=gdt;simBots(gdt);hostModes(gdt);

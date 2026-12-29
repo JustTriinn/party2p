@@ -1,6 +1,6 @@
 /* party2p — events module (split from the original single-file build) */
-import {PAL,MODES,CAUSE_TEXT,PASS_CD} from './constants.js';
-import {G,S,players,me,winners,mustFinish,CAM,ME,standUp} from './state.js';
+import {PAL,MODES,CAUSE_TEXT,PASS_CD,LAST_FAST,LAST_SEEN} from './constants.js';
+import {G,S,players,me,winners,mustFinish,CAM,ME,standUp,aliveList,isChaos} from './state.js';
 import {crumble,statuePhase,buildArena} from './world.js';
 import {lobbyAvatars} from './avatars.js';
 import {burst} from './confetti.js';
@@ -60,6 +60,11 @@ export function handleEvent(d){
         if(k)toast((d.by===ME?'You':k.name)+(d.cause==='punch'?' knocked out ':' shot ')+p.name,d.by===ME?PAL.acid:PAL.dim);
         else toast(p.name+' '+(CAUSE_TEXT[d.cause]||'is out').toLowerCase(),PAL.dim);
         A.sfx(d.cause==='lava'?'splash':'pop');
+      }
+      if(G.mode==='tag'&&isChaos()){
+        var left=aliveList().length;
+        if(left===LAST_FAST)toast(left+' left: everyone runs faster!',PAL.amber);
+        if(left===LAST_SEEN)toast(left+' left: nobody can hide now!',PAL.cyan);
       }
       break;
     case 'finish':

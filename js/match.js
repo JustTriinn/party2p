@@ -15,7 +15,7 @@ import {potatoNav} from './potato-nav.js';
 import {rocksReset} from './rocks.js';
 import {prepareBots} from './royale-bots.js';
 import {bumpReset} from './bump.js';
-import {showScreen,announce,toast} from './ui.js';
+import {showScreen,roundTitle,toast} from './ui.js';
 
 export function resetRound(mode){
   var d=DIFFS[S.diff];
@@ -82,7 +82,7 @@ export function applyRound(d){
   if(d.mode==='tag'&&NET.role==='host')potatoNav();
   if(d.mode==='royale'){startRoyale(G.lavaSeed);if(NET.role==='host')prepareBots();}
   G.phase='countdown';G.cd=3.4;G.paused=false;showScreen('hud');
-  announce('ROUND '+(d.idx+1)+'/'+d.order.length+' · '+MODES[d.mode].name,MODES[d.mode].col);
+  roundTitle();
 }
 export function beginRound(){
   /* someone who joined during the last round takes a bot's place now */

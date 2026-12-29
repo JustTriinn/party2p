@@ -10,6 +10,7 @@ import {DIFFS,BLAST,GRAV,HOLDSPD,SPD} from './constants.js';
 import {clamp,rnd,pick,now} from './utils.js';
 import {S,G,players,aliveList,holdBoost} from './state.js';
 import {tagMap,tagSolid,tagGround,tagClear,tagUnder} from './potato-map.js';
+import {giveBot} from './give.js';
 import {ROCK_V,rockSpots,rockThrow} from './rocks.js';
 
 const WALK=0,JUMPS=1,GAP=2,FALL=3;              /* kinds of link */
@@ -168,7 +169,7 @@ export function potatoBot(p,dt,d){
   if(h&&!h.alive)h=null;
   b.think-=dt;
   throwAt(p,b,h,dt,d);
-  if(h===p)return chase(p,b,dt,d);
+  if(h===p){giveBot(p,b,dt,d.give);return chase(p,b,dt,d);}
   return flee(p,b,h,dt,d);
 }
 function preyOf(p){

@@ -11,7 +11,7 @@ import {UI,showScreen,fitScreen,isTouch,refreshLobby,refreshSound,refreshSetting
 import {watchParties,pickRandom,refreshListing} from './lobby.js';
 import {renderer,camera,Post,applyPixelRatio} from './renderer.js';
 import {setPreset,setOption} from './graphics.js';
-import {setVolume,keepVolume,setMuted,setFov,setSens,setInvert} from './settings.js';
+import {setVolume,keepVolume,setMuted,setFov,setSens,setInvert,setView} from './settings.js';
 import {openShop,closeShop} from './shop.js';
 
 export function applyName(){
@@ -139,6 +139,7 @@ export function bindUI(){
   $('sensRange').oninput=function(e){setSens(+e.target.value);$('sensVal').textContent=S.sens.toFixed(2);};
   $('fovRange').oninput=function(e){setFov(+e.target.value);$('fovVal').textContent=Math.round(S.fov);};
   Array.prototype.forEach.call($('invSeg').children,function(b){b.onclick=function(){A.sfx('click');setInvert(+b.dataset.i);refreshSettings();};});
+  Array.prototype.forEach.call($('viewSeg').children,function(b){b.onclick=function(){A.sfx('click');setView(+b.dataset.w);refreshSettings();};});
   /* phones only, and not on an iPhone that lacks it; hides the browser's bars */
   if(isTouch()&&document.fullscreenEnabled){
     $('fsBtn').hidden=false;

@@ -15,6 +15,7 @@ import {tagMap,tagRay} from './potato-map.js';
 import {burst} from './confetti.js';
 import {announce,toast} from './ui.js';
 import {A} from './audio.js';
+import {aimFrom} from './view.js';
 
 export const ROCK_V=19,STUN=.5;
 const ROCK_BACK=11,SAFE=1.6,                    /* SAFE = seconds after a stun before the next one can hit */
@@ -73,7 +74,7 @@ function myThrow(){
   if(!want||held||!hasRock()||G.paused||G.screen!=='hud'||me().stunT>0)return;
   held=true;
   /* a touch upwards, so that it lands where the crosshair is at a middling distance */
-  var y=CAM.yaw*Math.PI/180,q=Math.min(1.5,CAM.pitch*Math.PI/180+.09);
+  var m=me(),at=aimFrom(m,m.x,m.y+1.55,m.z,CAM.yaw,CAM.pitch),y=at.yaw*Math.PI/180,q=Math.min(1.5,at.pitch*Math.PI/180+.09);
   if(NET.role==='guest'){me().rock=false;netSend(NET.hostConn,{t:'ev',k:'throw',y:+y.toFixed(3),p:+q.toFixed(3)});}
   else rockThrow(me(),y,q);
 }

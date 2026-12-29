@@ -5,12 +5,12 @@ import {LOW,CAM,G,S,ME,players,sprinting,IN,inRound} from './state.js';
 import {camera} from './renderer.js';
 import {burst,drizzle} from './confetti.js';
 import {typing} from './sim.js';
-import {obstacles} from './world.js';
 import {rayWorld} from './royale-map.js';
 import {aimZoom,tilt} from './royale.js';
 import {stunView} from './rocks.js';
 import {tagRay} from './potato-map.js';
 import {shopCam} from './shop.js';
+import {obstacleRay,viewOffset} from './view.js';
 
 /* The field of view is measured top to bottom, so an upright phone would see only a
    narrow slit. Open it up until the sides show enough; wider screens are unaffected. */
@@ -31,21 +31,10 @@ function orbitCam(){
 var CHASE_DIST=5.2,CHASE_PITCH=-17,watched=null,lookT=0;
 /* how far back the camera can go before a block or a pad gets in the way */
 function chaseRoom(yaw,pitch,dist){
-  var dx=-Math.sin(yaw)*Math.cos(pitch)*dist,dy=-Math.sin(pitch)*dist,dz=-Math.cos(yaw)*Math.cos(pitch)*dist,room=1,pad=.25;
+  var dx=-Math.sin(yaw)*Math.cos(pitch)*dist,dy=-Math.sin(pitch)*dist,dz=-Math.cos(yaw)*Math.cos(pitch)*dist;
   if(G.mode==='royale')return Math.max(.8,rayWorld(CAM.sfx,CAM.sfy,CAM.sfz,dx/dist,dy/dist,dz/dist,dist+.3)-.3);
   if(G.mode==='tag')return Math.max(1.2,tagRay(CAM.sfx,CAM.sfy,CAM.sfz,dx/dist,dy/dist,dz/dist,dist+.3)-.3);
-  for(var i=0;i<obstacles.length;i++){
-    var o=obstacles[i],bottom=G.mode==='lava'?o.h-1:G.mode==='race'?o.h-o.t:-1,t0=0,t1=1;
-    for(var a=0;a<3&&t0<=t1;a++){
-      var p=a===0?CAM.sfx:a===1?CAM.sfy:CAM.sfz,d=a===0?dx:a===1?dy:dz;
-      var lo=(a===0?o.x-o.w/2:a===1?bottom:o.z-o.d/2)-pad,hi=(a===0?o.x+o.w/2:a===1?o.h:o.z+o.d/2)+pad;
-      if(Math.abs(d)<1e-6){if(p<lo||p>hi)t1=-1;continue;}
-      var u=(lo-p)/d,v=(hi-p)/d;
-      t0=Math.max(t0,Math.min(u,v));t1=Math.min(t1,Math.max(u,v));
-    }
-    if(t0<=t1&&t0>0&&t0<room)room=t0; /* t0 of 0: the player is touching it */
-  }
-  return Math.max(1.5,room*dist);
+  return Math.max(1.5,obstacleRay(CAM.sfx,CAM.sfy,CAM.sfz,dx/dist,dy/dist,dz/dist,dist,.25));
 }
 function chaseCam(target,dt){
   var y=target.ry+1.5-LOW*.7*target.low;
@@ -82,20 +71,22 @@ export function cameraUpdate(dt){
     if(!target||target.id===ME)watched=null;
     if(target&&target.id!==ME)chaseCam(target,dt);
     else if(target){
-      var bob=target.cr===2?0:Math.sin(now()*10)*.035*clamp(target.speed/SPD,0,1);
+      var bob=target.cr===2?0:Math.sin(now()*10)*.035*clamp(target.speed/SPD,0,1)*(CAM.third?0:1);
       var ex=target.rx,ey=target.ry+1.62-LOW*target.low+bob,ez=target.rz;
       var yr=CAM.yaw*Math.PI/180,pr=CAM.pitch*Math.PI/180;
       var vx=Math.sin(yr)*Math.cos(pr),vy=Math.sin(pr),vz=Math.cos(yr)*Math.cos(pr);
       var sx=0,sy=0,sz=0;
       if(CAM.shake>0){var a=CAM.shake*.18;sx=rnd(-1,1)*a;sy=rnd(-1,1)*a;sz=rnd(-1,1)*a;CAM.shake=Math.max(0,CAM.shake-dt*2.6);}
-      var out=stunView(dt);
-      if(out>0){
+      var out=stunView(dt),off=viewOffset(target,[ex,ey,ez],[vx,vy,vz],yr,dt);
+      if(off){ex+=off[0];ey+=off[1];ez+=off[2];}
+      else if(out>0){
         /* stunned: pull back behind your own bean, as far as the walls allow */
         var p2=lerp(pr,clamp(pr,-.7,-.12),out);
         vx=Math.sin(yr)*Math.cos(p2);vy=Math.sin(p2);vz=Math.cos(yr)*Math.cos(p2);
         var bx=-vx*4.4*out,by=-vy*4.4*out+.35*out,bz=-vz*4.4*out,bl=Math.hypot(bx,by,bz);
         if(bl>.01){var far=Math.max(0,tagRay(ex,ey,ez,bx/bl,by/bl,bz/bl,bl+.25)-.25)/bl;ex+=bx*far;ey+=by*far;ez+=bz*far;}
       }
+      CAM.at=[ex,ey,ez];
       camera.position.set(ex+sx,ey+sy,ez+sz);
       camera.lookAt(ex+vx,ey+vy,ez+vz);
       if(tilt&&G.mode==='royale')camera.rotateZ(tilt*Math.PI/180);   /* hit by a shotgun */

@@ -3,13 +3,14 @@ import {QUICK} from './constants.js';
 import {$,now} from './utils.js';
 import {keys,IN,touch,G,CAM,S,isOut,inRound} from './state.js';
 import {A} from './audio.js';
-import {setFov} from './settings.js';
+import {setFov,setView} from './settings.js';
 import {canvas} from './renderer.js';
 import {typing} from './sim.js';
 import {sendChat} from './events.js';
 import {cycleSpectate} from './spectate.js';
 import {UI,showScreen,isTouch} from './ui.js';
 import {hasRock} from './rocks.js';
+import {givePress} from './give.js';
 import {royaleAct,setAim,aiming} from './royale.js';
 import {toggleMute,applyName,doJoin,resume} from './wiring.js';
 
@@ -17,7 +18,7 @@ addEventListener('keydown',function(e){
   A.init();A.resume();
   var k=e.key.toLowerCase();
   /* ignore OS key-repeat for discrete actions (mute, pause, chat, spectate…) */
-  if(e.repeat&&['m','p','escape','enter','q','e','[',']','1','2','3','tab'].indexOf(k)>=0)return;
+  if(e.repeat&&['m','p','v','escape','enter','q','e','[',']','1','2','3','tab'].indexOf(k)>=0)return;
   if(typing()){
     if(k==='escape'){document.activeElement.blur();e.preventDefault();}
     if(k==='enter'&&document.activeElement===$('chatin')){sendChat($('chatin').value);$('chatin').value='';$('chatin').classList.remove('on');$('chatin').blur();e.preventDefault();}
@@ -32,6 +33,7 @@ addEventListener('keydown',function(e){
     cycleSpectate((k==='q'||k==='arrowleft'||k==='[')?-1:1);return;
   }
   if(k==='m'){toggleMute();return;}
+  if(k==='v'&&G.screen==='hud'&&!isOut()){setView(!S.view);A.sfx('switch');return;}
   if(k==='p'||k==='escape'){
     if(G.screen==='howto'){showScreen(UI.howBack);return;}
     if(G.screen==='settings'){showScreen(UI.setBack);return;}
@@ -43,6 +45,7 @@ addEventListener('keydown',function(e){
   if(k==='enter'&&['hud','lobby','results','podium'].indexOf(G.screen)>=0){
     var ci=$('chatin');ci.classList.add('on');ci.focus();e.preventDefault();return;
   }
+  if(k==='e'&&G.mode==='tag'&&G.screen==='hud'){if(!e.repeat)givePress();return;}
   if(armed()){
     var act={r:'reload',q:'next',e:'swap',f:'heal','1':'slot','2':'slot'}[k];
     if(act){if(!e.repeat)royaleAct(act,k==='2'?1:0);return;}
@@ -158,13 +161,13 @@ function touchEnd(){stickEnd();touch.lookId=null;touch.jumpHeld=false;touch.fire
   });
   f.addEventListener('pointermove',lookMove);
   ['pointerup','pointercancel','lostpointercapture'].forEach(function(t){f.addEventListener(t,function(){touch.fire=false;});});
-  [['aimBtn',function(){setAim(!aiming);}],['duckBtn',function(){touch.crouch=!touch.crouch;}],['healBtn',function(){royaleAct('heal');}],
+  [['giveBtn',givePress],['aimBtn',function(){setAim(!aiming);}],['duckBtn',function(){touch.crouch=!touch.crouch;}],['healBtn',function(){royaleAct('heal');}],
     ['gunBtn',function(){royaleAct($('gunBtn').textContent==='TAKE'?'swap':'next');}]].forEach(function(b){
     $(b[0]).addEventListener('pointerdown',function(e){e.preventDefault();A.init();A.resume();b[1]();});
   });
   $('pauseTouch').addEventListener('click',function(){G.paused=true;showScreen('pause');});
   /* no magnifier, text selection or page gestures while playing */
-  [canvas,j,f,$('duckBtn'),$('aimBtn'),$('healBtn'),$('gunBtn')].forEach(function(n){n.addEventListener('touchstart',function(e){if(G.screen==='hud')e.preventDefault();},{passive:false});});
+  [canvas,j,f,$('giveBtn'),$('duckBtn'),$('aimBtn'),$('healBtn'),$('gunBtn')].forEach(function(n){n.addEventListener('touchstart',function(e){if(G.screen==='hud')e.preventDefault();},{passive:false});});
   document.addEventListener('visibilitychange',function(){if(document.hidden)touchEnd();});
 })();
 /* Keep a phone's screen on: watching or waiting in the lobby involves no touching,

@@ -18,6 +18,7 @@ import {map,loadMap,heightAt,surfaceAt,pushOut,bushAt,rayWorld,clearLine,zoneAt,
 import {tracer,showItems,punchSwing} from './royale-look.js';
 import {flashHurt,flashHit} from './royale-hud.js';
 import {botHurt,botPunch,botsHear} from './royale-bots.js';
+import {aimFrom} from './view.js';
 
 /* dmg per bullet (pel bullets a shot), rate = seconds between shots.
    Damage by distance, see power(): `close` times dmg within pb metres, back to plain
@@ -103,7 +104,7 @@ export function royaleStep(p,dt,jump,ox,oz){
 export function royalePace(p){return p.r&&p.r.healT>0?.5:1;}
 
 /* ---- shooting ---- */
-function rayBean(ox,oy,oz,dx,dy,dz,q,qx,qy,qz){
+export function rayBean(ox,oy,oz,dx,dy,dz,q,qx,qy,qz){
   var k=1-.3*q.low;                       /* crouched: the whole target is that much lower */
   /* head: a ball; body: an upright capsule, close enough as three balls */
   var hit=null;
@@ -120,7 +121,7 @@ function rayBean(ox,oy,oz,dx,dy,dz,q,qx,qy,qz){
 /* where shots leave from */
 export function eyeY(p){return p.y+1.55-LOW*p.low;}
 /* where others stand: what this screen shows, which for the host's bots is the truth */
-function posOf(q){return q.rx==null||(!q.bot&&q.id===ME)?[q.x,q.y,q.z]:[q.rx,q.ry,q.rz];}
+export function posOf(q){return q.rx==null||(!q.bot&&q.id===ME)?[q.x,q.y,q.z]:[q.rx,q.ry,q.rz];}
 function spreadDir(yaw,pitch,deg){
   var a=rnd(0,6.283),r=Math.sqrt(Math.random())*deg*Math.PI/180;
   var y=yaw*Math.PI/180,p=pitch*Math.PI/180,sy=Math.sin(y),cy=Math.cos(y),sp=Math.sin(p),cp=Math.cos(p);
@@ -398,7 +399,7 @@ export function royaleMe(dt){
   var down=(IN.fire||touch.fire)&&!typing()&&!G.paused&&G.phase==='play',s=heldGun(p);
   /* only the rifle keeps firing while held; on touch, and with fists, everything does */
   if(down&&(!trigger||isTouch()||!s||GUNS[s.g].auto)){
-    var aim=aimZoom()>0,yaw=CAM.yaw,pitch=CAM.pitch;
+    var aim=aimZoom()>0,at=aimFrom(p,p.x,eyeY(p),p.z,CAM.yaw,CAM.pitch),yaw=at.yaw,pitch=at.pitch;
     if(isTouch()){var h=thumbHelp(p,yaw,pitch);yaw=h[0];pitch=h[1];}
     if(shoot(p,yaw,pitch,aim)){
       trigger=true;

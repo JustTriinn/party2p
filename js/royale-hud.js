@@ -3,7 +3,8 @@ import {PAL} from './constants.js';
 import {$,clamp,now,setText,setStyle} from './utils.js';
 import {G,CAM,ME,players,me,aliveList,isOut} from './state.js';
 import {map,zoneAt,heightAt,HALF,CELL,VN} from './royale-map.js';
-import {GUNS,heldGun,swapFor,aimZoom,spreadOf} from './royale.js';
+import {GUNS,heldGun,swapFor,aimZoom,spreadOf,eyeY} from './royale.js';
+import {aimFrom} from './view.js';
 import {isTouch} from './ui.js';
 import {camera} from './renderer.js';
 
@@ -15,6 +16,26 @@ export function flashHurt(by,dmg){hurtT=clamp(.35+dmg/80,.4,1);hurtFrom=by?[by.x
 function sizeCross(size,ring){
   var c=$('crosshair'),i=c.firstElementChild;
   setStyle(c,'width',size);setStyle(c,'height',size);setStyle(i,'width',ring);setStyle(i,'height',ring);
+}
+/* the hotbar: side views of the guns, 64 x 24, muzzle to the right */
+var ICON={
+  pistol:'M19 4h27v6H33l-1 4h-5l-2 8h-8l3-12h-1z',
+  shotgun:'M2 10l13-4h47v3H47v4H30v-1h-6l-3 3h-5L4 20H2z',
+  rifle:'M2 8h10l3-2h6V3h12v3h13v2h16v2H46v3H35l3 8h-6l-3-8h-4l-3 7h-5l2-7h-5L2 16z',
+  sniper:'M2 9l14-2h6V5h-3V1h17v4h-3v2h11v1h18v2H44v2H28l-4 3h-3l-2 5h-5l2-6-12 5H2z'
+};
+function hotbar(k){
+  var box=$('royKit').children;
+  for(var i=0;i<2;i++){
+    var e=box[i],s=k.slots[i],sel=i===k.cur,g=s?s.g:'',c=e.children;
+    if(e.gun!==g){e.gun=g;c[1].firstChild.setAttribute('d',ICON[g]||'');e.classList.toggle('none',!g);}
+    e.classList.toggle('sel',sel);
+    setText(c[2],s?GUNS[g].name:sel?'FISTS':'EMPTY');
+    setText(c[3],s?sel&&k.relT>0?'reload':s.m+' / '+s.s:'');
+    c[3].classList.toggle('low',!!s&&s.m+s.s===0);
+  }
+  setText(box[2].lastChild,String(k.kits));
+  box[2].classList.toggle('none',!k.kits);
 }
 /* called every frame by updateHUD; returns what the shared parts of the HUD show */
 export function royaleHud(dt){
@@ -39,12 +60,7 @@ export function royaleHud(dt){
   var swap=mine?swapFor(p):null;
   if(mine){
     var k=p.r,s=heldGun(p),o=k.slots[1-k.cur];
-    setText($('royGun'),s?GUNS[s.g].name:'FISTS');
-    setText($('royAmmo'),k.relT>0?'reloading':s?s.m+' / '+s.s:'find a gun');
-    $('royAmmo').classList.toggle('low',!!s&&s.m+s.s===0);
-    setText($('royOther'),o?GUNS[o.g].name+' '+(o.m+o.s):'');
-    setText($('royMed'),'✚ '+k.kits);
-    $('royMed').classList.toggle('none',!k.kits);
+    hotbar(k);
     var bar=k.healT>0?1-k.healT/2:k.relT>0&&s?1-k.relT/GUNS[s.g].rel:0;
     setStyle($('royBusy'),'opacity',bar?1:0);setStyle($('royBusy').firstChild,'transform','scaleX('+bar.toFixed(3)+')');
     var T=isTouch();
@@ -61,6 +77,8 @@ export function royaleHud(dt){
   var scoped=!!mine&&aimZoom()===GUNS.sniper.zoom;
   $('scope').classList.toggle('on',scoped);
   $('crosshair').classList.toggle('scoped',scoped);
+  /* third person: something between your bean and what you aim at would catch the shot */
+  $('crosshair').classList.toggle('blocked',!!mine&&CAM.third&&!aimFrom(p,p.x,eyeY(p),p.z,CAM.yaw,CAM.pitch).clear);
   $('ui').classList.toggle('scoping',scoped);
   /* the crosshair (in the scope, its ring) is as wide as the shots can go */
   var px=mine?Math.tan(spreadOf(p,aimZoom()>0)*Math.PI/180)/Math.tan(camera.fov*Math.PI/360)*innerHeight:0;

@@ -8,7 +8,7 @@ const KEY='party2p.settings';
 var kept=1;   /* the volume that comes back when the sound is switched on again */
 
 function save(){
-  try{localStorage.setItem(KEY,JSON.stringify({volume:kept,muted:A.muted,fov:S.fov,sens:S.sens,invert:S.invert}));}catch(e){}
+  try{localStorage.setItem(KEY,JSON.stringify({volume:kept,muted:A.muted,fov:S.fov,sens:S.sens,invert:S.invert,view:S.view}));}catch(e){}
 }
 (function(){
   var d=null;
@@ -19,6 +19,7 @@ function save(){
   if(d.fov>=55&&d.fov<=95)S.fov=+d.fov;
   if(d.sens>=.1&&d.sens<=3)S.sens=+d.sens;
   S.invert=d.invert?1:0;
+  S.view=d.view===1?1:0;
 })();
 
 /* while the slider moves; all the way down is the same as muted */
@@ -29,3 +30,5 @@ export function setMuted(m){A.muted=m;A.apply();save();}
 export function setFov(v){S.fov=clamp(v,55,95);save();}
 export function setSens(v){S.sens=v;save();}
 export function setInvert(v){S.invert=v;save();}
+/* 0 first person, 1 third person */
+export function setView(v){S.view=v?1:0;save();}

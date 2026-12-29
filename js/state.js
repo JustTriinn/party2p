@@ -1,15 +1,16 @@
 /* party2p — state module (split from the original single-file build) */
-import {PCOLS,MKEYS,MANY_BOTS,CHAOS_HOLD,NT,LAVA_START} from './constants.js';
+import {PCOLS,MKEYS,MANY_BOTS,CHAOS_HOLD,LAST_FAST,LAST_SEEN,LAST_PACE,NT,LAVA_START} from './constants.js';
 import {now} from './utils.js';
 
 export const S={name:'Player'+((Math.random()*90+10)|0),col:PCOLS[0],bots:5,rounds:6,diff:'classic',tempo:1,
-  order:MKEYS.slice(),wear:'',sens:1,fov:75,invert:0,listed:true};
+  order:MKEYS.slice(),wear:'',sens:1,fov:75,invert:0,view:0,listed:true};
 export const G={phase:'menu',screen:'menu',mode:'tag',order:[],ridx:0,timer:0,cd:0,countN:99,reT:0,ending:0,
   paused:false,solo:true,tiles:new Array(NT).fill(true),tileW:{},sudden:false,sudT:0,
   ph:0,phT:0,graceT:0,holder:null,giver:null,passCd:0,tt:20,fuse:20,reholder:0,finishN:0,
   lavaH:LAVA_START,lavaTarget:LAVA_START,lavaRise:.14,deadCause:'',camTarget:null,spectateId:null,lavaSeed:0,raceT:0,raceErr:0,rockT:[],
   starters:0,zt:0,snapT:0,psT:0,lastHost:0,joinT:0};
-export const CAM={yaw:0,pitch:0,syaw:0,spitch:18,sdist:19,fx:0,fy:2.2,fz:0,sfx:0,sfy:2.2,sfz:0,shake:0,red:0,fov:75,cover:0,out:0};
+export const CAM={yaw:0,pitch:0,syaw:0,spitch:18,sdist:19,fx:0,fy:2.2,fz:0,sfx:0,sfy:2.2,sfz:0,shake:0,red:0,fov:75,cover:0,out:0,
+  back:0,up:0,side:0,third:false,at:[0,0,0]};   /* third person, see view.js */
 export let ME='H';
 export function setME(v){ME=v;}
 export const players=new Map(),beans=[],keys=Object.create(null);
@@ -54,6 +55,12 @@ export function realPlayers(){return Array.from(players.values()).filter(functio
 export function isChaos(){return players.size-realPlayers()>=MANY_BOTS;}
 /* extra pace for whoever holds the potato, on top of the usual boost */
 export function holdBoost(){return isChaos()?CHAOS_HOLD:1;}
+/* the end of a Hot Potato round in a Chaos lobby: with n beans or fewer left */
+function lastFew(n){return G.mode==='tag'&&G.phase==='play'&&isChaos()&&aliveList().length<=n;}
+/* everyone runs a little faster, the holder too */
+export function lastPace(){return lastFew(LAST_FAST)?LAST_PACE:1;}
+/* everyone is outlined, through walls and the ground */
+export function lastSeen(){return lastFew(LAST_SEEN);}
 /* Human guests who have not pressed READY. Bots are ready on creation and the
    host is implicitly ready, so neither can hold up the start. */
 export function waitingPlayers(){
@@ -63,8 +70,8 @@ export function setPos(p,x,y,z){p.x=p.rx=p.tx=x;p.y=p.ry=p.ty=y;p.z=p.rz=p.tz=z;
 /* modes you have to finish: the first one home starts the MODES[..].last countdown, and
    whoever has not finished when it runs out gets DNF and no points */
 export function mustFinish(){return G.mode==='race'||G.mode==='lava';}
-/* seen through their own eyes? Not while stunned, see stunView in rocks.js */
-export function firstPerson(p){return p.id===ME&&p.id===G.camTarget&&inRound()&&CAM.out<.3;}
+/* seen through their own eyes? Not while stunned, see stunView in rocks.js, or in third person */
+export function firstPerson(p){return p.id===ME&&p.id===G.camTarget&&inRound()&&CAM.out<.3&&!CAM.third;}
 /* counting down or playing */
 export function inRound(){return G.phase==='countdown'||G.phase==='play';}
 export function isOut(){var p=me();return !!p&&(!p.alive||p.spec)&&inRound();}

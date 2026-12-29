@@ -1,7 +1,7 @@
 /* party2p — sim module (split from the original single-file build) */
-import {PAL,MODES,DIFFS,GRID,NT,GOAL_Z,CHAOS_FUSE,PASS_CD,PASS_CD_FEW,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,LAVA_START,TILE_FALL} from './constants.js';
+import {PAL,MODES,DIFFS,GRID,NT,GOAL_Z,CHAOS_FUSE,PASS_CD,PASS_CD_FEW,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,LAVA_START,LAVA_GRIP,TILE_FALL} from './constants.js';
 import {clamp,rnd,pick,$} from './utils.js';
-import {G,S,CAM,players,me,aliveList,setPos,keys,touch,sprinting,ME,inRound,canCrouch,holdBoost} from './state.js';
+import {G,S,CAM,players,me,aliveList,setPos,keys,touch,sprinting,ME,inRound,canCrouch,holdBoost,lastPace} from './state.js';
 import {tileIJ,tileXZ,tileStay,groundAt,obstacles,course} from './world.js';
 import {netEvent} from './net.js';
 import {TRACK_Z0,TRACK_Z1,SEC_N,sectionAt,checkpointZ} from './course.js';
@@ -14,6 +14,7 @@ import {A} from './audio.js';
 import {royaleHost,royaleStep,royalePace} from './royale.js';
 import {royaleBot,botsTick} from './royale-bots.js';
 import {potatoBot} from './potato-nav.js';
+import {giveNow} from './give.js';
 import {tagStep,tagClear,tagMap,blastHits} from './potato-map.js';
 
 export function issuePotato(id){
@@ -83,17 +84,17 @@ export function hostModes(dt){
       var h=players.get(G.holder);
       if(h&&h.alive){
         if(G.passCd<=0){
-          var all=aliveList();
+          var all=aliveList(),to=null;
           for(i=0;i<all.length;i++){var p=all[i];
             if(p.id===h.id)continue;
             /* not through a tunnel wall; over a low one is fine */
-            if(Math.hypot(p.x-h.x,p.y-h.y,p.z-h.z)<1.35&&tagClear(h.x,h.y+1.25,h.z,p.x,p.y+1.25,p.z)){
-              var old=h.id;
-              G.holder=p.id;G.giver=old;G.passCd=all.length>3?PASS_CD:PASS_CD_FEW;
-              netEvent('tag',{id:p.id,from:old,fresh:false,cd:G.passCd});
-              h=p; /* passed on the very last tick: it goes off with the new holder */
-              break;
-            }}
+            if(Math.hypot(p.x-h.x,p.y-h.y,p.z-h.z)<1.35&&tagClear(h.x,h.y+1.25,h.z,p.x,p.y+1.25,p.z)){to=p;break;}}
+          to=to||giveNow(h);      /* or handed over with the button, from a little further */
+          if(to){
+            G.holder=to.id;G.giver=h.id;G.passCd=all.length>3?PASS_CD:PASS_CD_FEW;h.give=to.give=null;
+            netEvent('tag',{id:to.id,from:h.id,fresh:false,cd:G.passCd});
+            h=to; /* passed on the very last tick: it goes off with the new holder */
+          }
         }
         G.fuse-=dt;
         if(G.fuse<=0)potatoBlast(h);
@@ -584,6 +585,9 @@ export function botWish(p,dt){
 export function stepPlayer(p,dt,wx,wz,jump,speed){
   if(G.mode==='race'){raceStep(p,dt,wx,wz,jump,speed);return;}
   var k=clamp(dt*12,0,1),i,o,px,pz;
+  /* on a lava pad you stop where you land: let go or turn back and your feet grip.
+     Only for real players; bots plan their hops around the longer stop */
+  if(G.mode==='lava'&&p.id===ME&&!p.bot&&p.grounded&&wx*p.vx+wz*p.vz<=0)k=1-Math.exp(-LAVA_GRIP*dt);
   p.vx+=(wx*speed-p.vx)*k;p.vz+=(wz*speed-p.vz)*k;
   var ox=p.x,oz=p.z;
   p.x+=p.vx*dt;p.z+=p.vz*dt;bumpMove(p,dt);
@@ -691,6 +695,7 @@ export function simMe(dt){
   touch.jumpT=Math.max(0,touch.jumpT-dt);
   if(p.stunT>0){wx=wz=0;jump=false;}
   var spd=(G.mode==='tag'&&G.holder===p.id)?HOLDSPD*holdBoost():SPD;
+  spd*=lastPace();
   if(sprinting())spd*=1.18;
   if(G.mode==='freeze'&&p.finished)spd*=.7;
   if(canCrouch()){
@@ -726,12 +731,12 @@ function dashBots(dt){
   });
 }
 function stepBots(dt){
-  var d=DIFFS[S.diff],hold=1.18*holdBoost();
+  var d=DIFFS[S.diff],hold=1.18*holdBoost(),pace=d.bs*lastPace();
   botsTick();
   players.forEach(function(p){
     if(!p.bot||!p.alive||p.spec||G.phase!=='play')return;
     if(G.mode==='royale'){royaleBot(p,dt);return;}
     var w=p.stunT>0?[0,0,false]:botWish(p,dt);
-    stepPlayer(p,dt,w[0],w[1],w[2],d.bs*(G.holder===p.id?hold:1));
+    stepPlayer(p,dt,w[0],w[1],w[2],pace*(G.holder===p.id?hold:1));
   });
 }

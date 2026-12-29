@@ -4,12 +4,13 @@
    first use and kept; only the ground is rebuilt for each island. */
 import {PAL,MAP,SPD} from './constants.js';
 import {clamp,lerp,lin,now,mulberry32} from './utils.js';
-import {G,ME,players,me,inRound} from './state.js';
+import {G,CAM,ME,players,me,inRound,firstPerson} from './state.js';
 import {scene,camera} from './renderer.js';
 import {GEO,glow} from './assets.js';
 import {stone,noiseTex,rockGeo,rockMat} from './surfaces.js';
 import {uTime} from './sky.js';
 import {stdA,soft} from './avatars.js';
+import {outline} from './outline.js';
 import {map,loadMap,heightAt,solidAt,houseAt,bushAt,zoneAt,HALF,CELL,VN,WALL,ROOM_H} from './royale-map.js';
 import {GUNS,heldGun,hiddenFrom,aimZoom} from './royale.js';
 
@@ -82,12 +83,6 @@ function zoneMat(){
       ' o+=.35*(1.0-smoothstep(0.0,.03,vH));',
       ' gl_FragColor=vec4(uCol*1.25,clamp(o,0.0,.8));',' #include <tonemapping_fragment>',' #include <encodings_fragment>','}'].join('\n')});
 }
-/* glow round the edge of a bean, drawn over everything in the way */
-function rimMat(){
-  return new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,fog:false,uniforms:{uCol:{value:lin(PAL.red)},uA:{value:1}},
-    vertexShader:'varying vec3 vN,vV; void main(){ vec4 v=modelViewMatrix*vec4(position,1.0); vV=-v.xyz; vN=normalMatrix*normal; gl_Position=projectionMatrix*v; }',
-    fragmentShader:'uniform vec3 uCol; uniform float uA; varying vec3 vN,vV; void main(){ float r=1.0-abs(dot(normalize(vN),normalize(vV))); gl_FragColor=vec4(uCol*1.6,uA*(.16+smoothstep(.45,.72,r)));\n #include <tonemapping_fragment>\n #include <encodings_fragment>\n }'});
-}
 function gunShapes(){
   var B=GEO.box,C=new THREE.CylinderGeometry(.5,.5,1,10),X=Math.PI/2,dark='#2b2d38',mid='#4d5263',wood='#9a5f35',gold=MAP.gold;
   /* along +z, grip near the origin, in metres */
@@ -104,10 +99,8 @@ function kit(){
   K={};
   K.std=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.08});
   K.wood=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0,flatShading:true});
-  K.leaf=leafMat();K.ground=groundMat();K.rim=rimMat();
+  K.leaf=leafMat();K.ground=groundMat();
   K.guns=gunShapes();
-  /* outline of a bean, a little larger than life, turned on a lathe */
-  K.beanShape=new THREE.LatheGeometry([[0,0],[.3,.03],[.41,.2],[.44,.5],[.42,.8],[.4,1.0],[.43,1.15],[.5,1.38],[.48,1.6],[.36,1.82],[.18,1.95],[0,1.98]].map(function(q){return new THREE.Vector2(q[0],q[1]);}),28);
   K.items=Object.assign({
     med:fuse([[GEO.rbox,'#f4efe6',0,.16,0,.46,.32,.3],[B,PAL.red,0,.16,.151,.2,.065,.01],[B,PAL.red,0,.16,.151,.065,.2,.01],[B,PAL.red,0,.16,-.151,.2,.065,.01],[B,PAL.red,0,.16,-.151,.065,.2,.01],[B,'#c9c2b6',0,.35,0,.18,.05,.06]]),
     ammo:fuse([[GEO.rbox,'#4f6b3f',0,.14,0,.42,.28,.28],[B,MAP.gold,0,.2,0,.43,.05,.29],[cyl,MAP.gold,-.1,.33,0,.06,.16,.06],[cyl,MAP.gold,0,.33,0,.06,.16,.06],[cyl,MAP.gold,.1,.33,0,.06,.16,.06]])
@@ -283,10 +276,7 @@ export function royaleAvatar(p){
   var noName=playing&&!watching;             /* a name over a wall would give anyone away */
   if(!p.parts)return {hide:hide,noName:noName,armed:false};
   var a=p.parts;
-  if(out&&!a.rim){
-    a.rim=new THREE.Mesh(kit().beanShape,K.rim);a.rim.renderOrder=8;p.root.add(a.rim);
-  }
-  if(a.rim){a.rim.visible=out;a.rim.scale.y=1-.3*p.low;}
+  outline(p,out,PAL.red);
   var g=p.r.g;
   if(g!==a.gunKey){
     a.gunKey=g;
@@ -321,13 +311,14 @@ export function royaleFx(dt){
   }
   K.tr.count=live;K.tr.visible=live>0;
   if(live){K.tr.instanceMatrix.needsUpdate=true;K.tr.instanceColor.needsUpdate=true;}
-  uClear.value=lerp(uClear.value,bushAt(camera.position.x,camera.position.z)?5.2:2,clamp(dt*8,0,1));
+  var self=CAM.third&&me();
+  uClear.value=lerp(uClear.value,bushAt(camera.position.x,camera.position.z)||(self&&bushAt(self.rx,self.rz))?5.2:2,clamp(dt*8,0,1));
   viewGun(dt);
 }
 var _c=new THREE.Color();
 function viewGun(dt){
   var p=me(),v=K.view;
-  v.visible=!!(p&&p.r&&p.alive&&!p.spec&&G.camTarget===ME&&G.screen==='hud'&&inRound());
+  v.visible=!!(p&&p.r&&p.alive&&!p.spec&&G.screen==='hud'&&firstPerson(p));
   if(!v.visible)return;
   var s=heldGun(p),g=s?s.g:null,zoom=aimZoom();
   if(g!==drawn){drawn=g;drawT=1;}
