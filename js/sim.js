@@ -3,7 +3,7 @@ import {PAL,MODES,DIFFS,GRID,NT,GOAL_Z,CHAOS_FUSE,PASS_CD,PASS_CD_FEW,GRAV,JUMP,
 import {clamp,rnd,pick,$} from './utils.js';
 import {G,S,CAM,players,me,aliveList,setPos,keys,touch,sprinting,ME,inRound,canCrouch,holdBoost,lastPace} from './state.js';
 import {tileIJ,tileXZ,tileStay,groundAt,obstacles,course} from './world.js';
-import {netEvent} from './net.js';
+import {NET,netEvent,netSend} from './net.js';
 import {TRACK_Z0,TRACK_Z1,SEC_N,sectionAt,checkpointZ} from './course.js';
 import {raceStep,raceHost} from './race.js';
 import {dashBot} from './race-bots.js';
@@ -39,6 +39,44 @@ function potatoBlast(h){
   eliminate(h,'boom');hit.forEach(function(q){eliminate(q,'blast');});
 }
 function lavaSummit(){return obstacles.find(function(o){return o.kind==='summit';});}
+/* Someone who keeps jump held lands and takes off within one step, so hostModes()
+   never sees them on the ground. The tile they push off from is lit here instead;
+   a guest tells the host which one it was. */
+function tileHop(p){
+  var k=tileStay(p.x,p.z);
+  if(k<0||tileLit(k))return;
+  if(NET.role==='host')netEvent('tile',{i:k});
+  else if(p.id===ME)netSend(NET.hostConn,{t:'ev',k:'step',i:k});
+}
+/* the same on the summit of Floor is Lava, where touching down is finishing */
+function overSummit(p,su,side,up){
+  return Math.abs(p.y-su.h)<=up&&Math.abs(p.x-su.x)<=su.w/2+side&&Math.abs(p.z-su.z)<=su.d/2+side;
+}
+function summitDone(p){
+  if(p.finished||G.ending>0)return;
+  p.finished=true;p.place=++G.finishN;
+  p.time=(G.lavaH-LAVA_START)/G.lavaRise; /* the lava is the clock: G.timer gets cut short */
+  netEvent('finish',{id:p.id,place:p.place,time:+p.time.toFixed(1)});
+  if(G.finishN===1)G.timer=Math.min(G.timer,MODES.lava.last);
+}
+function summitHop(p){
+  if(p.finished||G.phase!=='play'||players.get(p.id)!==p)return;   /* bots rehearse hops with a ghost */
+  var su=lavaSummit();
+  if(!su||!overSummit(p,su,.3,.1))return;
+  if(NET.role==='host')summitDone(p);
+  else if(p.id===ME)netSend(NET.hostConn,{t:'ev',k:'step'});
+}
+export function hopFromGuest(p,d){
+  if(G.mode==='lava'){
+    var su=lavaSummit();
+    if(su&&G.phase==='play'&&p.alive&&!p.spec&&overSummit(p,su,2,2))summitDone(p);
+    return;
+  }
+  var k=d.i|0;
+  if(G.mode!=='tile'||G.phase!=='play'||!p.alive||p.spec||!G.tiles[k]||tileLit(k))return;
+  var c=tileXZ((k/GRID)|0,k%GRID);
+  if(Math.hypot(c[0]-p.x,c[1]-p.z)<6)netEvent('tile',{i:k});   /* their position arrives a little late */
+}
 export function hostModes(dt){
   var d=DIFFS[S.diff],i;
   if(G.mode==='tile'){
@@ -103,13 +141,7 @@ export function hostModes(dt){
     /* standing on the summit is finishing. The first one wins and starts the same
        countdown as in MAD DASH */
     var su=lavaSummit();
-    if(su&&!(G.ending>0))aliveList().forEach(function(p){
-      if(p.finished||!p.grounded||Math.abs(p.y-su.h)>.1||Math.abs(p.x-su.x)>su.w/2+.3||Math.abs(p.z-su.z)>su.d/2+.3)return;
-      p.finished=true;p.place=++G.finishN;
-      p.time=(G.lavaH-LAVA_START)/G.lavaRise; /* the lava is the clock: G.timer gets cut short */
-      netEvent('finish',{id:p.id,place:p.place,time:+p.time.toFixed(1)});
-      if(G.finishN===1)G.timer=Math.min(G.timer,MODES.lava.last);
-    });
+    if(su)aliveList().forEach(function(p){if(p.grounded&&overSummit(p,su,.3,.1))summitDone(p);});
     aliveList().forEach(function(p){
       if(p.finished)return;
       if(p.y<G.lavaH+.15)eliminate(p,'lava');
@@ -634,7 +666,7 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
       setPos(p,clamp(p.x,-4,4),.1,p.cpZ);p.vx=p.vz=p.vy=0;p.rsec=-2;bumpReset(p);
     }
   }
-  if(jump&&p.grounded){p.vy=JUMP;p.grounded=false;if(p.id===ME)A.sfx('jump');}
+  if(jump&&p.grounded){if(G.mode==='tile')tileHop(p);else if(G.mode==='lava')summitHop(p);p.vy=JUMP;p.grounded=false;if(p.id===ME)A.sfx('jump');}
   if(p.id===ME&&p.grounded&&!p.wasGround)A.sfx('land');
   p.speed=Math.hypot(p.vx,p.vz);
   if(p.speed>.3)p.yaw=Math.atan2(p.vx,p.vz)*180/Math.PI;
