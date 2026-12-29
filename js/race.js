@@ -352,7 +352,7 @@ export function raceHost(finish){
     if(p.finished||p.y<LEG_Y[2]-1||p.x>LEG_X[2]+HALF+1||p.z<FINISH_Z)return;
     p.finished=true;p.place=++G.finishN;p.time=Math.max(0,G.raceT);
     finish(p);
-    if(G.finishN===1)G.timer=Math.min(G.timer,MODES.race.last);
+    if(G.finishN===1)G.timer=MODES.race.last;   /* the full time, also when the clock had less left */
   });
 }
 /* guests: keep the race clock level with the host's without visible jumps */

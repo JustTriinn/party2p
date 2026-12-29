@@ -78,7 +78,7 @@ function start(key,list){
 function rate(){
   if(G.phase!=='play')return 1;
   if(G.mode==='tag')return G.holder?1+Math.round(potatoHeat()*8)/8*.14:1;
-  if(mustFinish())return G.finishN>0||G.timer<MODES[G.mode].last?1.1:1;
+  if(mustFinish())return G.finishN>0||G.timer<Math.min(30,MODES[G.mode].last)?1.1:1;
   if(G.mode==='tile')return G.sudden?1.08:1;
   return 1;
 }

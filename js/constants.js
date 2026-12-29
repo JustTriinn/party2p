@@ -25,7 +25,7 @@ export const MODES={
   freeze:{name:'RED LIGHT',col:PAL.red,time:100,tag:'Run on green — freeze on red'},
   tag:{name:'HOT POTATO',col:PAL.magenta,time:95,tag:'Pass the potato before it bursts — throw rocks to stun, stay out of its blast ring'},
   lava:{name:'FLOOR IS LAVA',col:PAL.orange,time:85,last:15,tag:'A new parkour tower each round — reach the summit, first one up wins'},
-  race:{name:'MAD DASH',col:PAL.cyan,time:150,last:30,tag:'Race to the finish — fall in and you start over'},
+  race:{name:'MAD DASH',col:PAL.cyan,time:150,last:60,tag:'Race to the finish — fall in and you start over'},
   /* no clock: the zone closes completely after about two and a half minutes. time is only a backstop */
   royale:{name:'LAST MAN STANDING',col:PAL.acid,time:900,tag:'Find a gun, stay inside the zone — last one alive wins'}
 };

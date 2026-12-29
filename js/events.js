@@ -74,9 +74,10 @@ export function handleEvent(d){
         var top=G.mode==='lava';
         if(d.id===ME){announce((top?(d.place===1?'FIRST TO THE TOP':'AT THE TOP #'+d.place):'FINISHED #'+d.place)+' · '+timeText(d.time),PAL.acid,'finish');if(!top)CAM.pitch=0;}
         else{toast(p.name+(top?' reached the top #':' finished #')+d.place+' · '+timeText(d.time),PAL.cyan);A.sfx('finish');}
-        /* the clock drops when the first one is home */
+        /* the clock drops when the first one is home; in the race the others always get
+           the full time, even if the round clock had less left */
         if(d.place===1){
-          G.timer=Math.min(G.timer,MODES[G.mode].last);
+          G.timer=top?Math.min(G.timer,MODES.lava.last):MODES.race.last;
           if(d.id!==ME)announce(p.name.toUpperCase()+(top?' IS AT THE TOP · ':' IS HOME · ')+MODES[G.mode].last+' SECONDS LEFT!',PAL.red,'warn');
         }
         break;
