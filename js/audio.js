@@ -1,6 +1,6 @@
 /* party2p — audio module: sound effects and the output they share with music.js */
 
-export const A={ctx:null,master:null,music:null,sfxBus:null,muted:false,volume:1,musicVol:1,sfxVol:1,
+export const A={ctx:null,master:null,music:null,sfxBus:null,muted:false,volume:.4,musicVol:1,sfxVol:1,
   init:function(){
     if(this.ctx)return;
     var AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;

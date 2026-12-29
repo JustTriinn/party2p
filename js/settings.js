@@ -5,7 +5,7 @@ import {A} from './audio.js';
 import {clamp} from './utils.js';
 
 const KEY='party2p.settings';
-var kept=1;   /* the volume that comes back when the sound is switched on again */
+var kept=A.volume;   /* 40% for new players (Josh, 2026-12-29); the volume that comes back when the sound is switched on again */
 
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify({volume:kept,muted:A.muted,music:A.musicVol,sfx:A.sfxVol,fov:S.fov,sens:S.sens,invert:S.invert,view:S.view,raw:S.raw}));}catch(e){}
