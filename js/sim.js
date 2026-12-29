@@ -10,7 +10,7 @@ import {hillStep} from './hill-map.js';
 import {hillHost} from './hill.js';
 import {hillBot} from './hill-bots.js';
 import {dashBot} from './race-bots.js';
-import {crazeHost,crazeWall} from './craze.js';
+import {crazeHost} from './craze.js';
 import {crazeBot} from './craze-bots.js';
 import {bumpMove,bumpReset} from './bump.js';
 import {burst} from './confetti.js';
@@ -393,6 +393,8 @@ function lavaNear(o,x,z,inset){
   var hw=Math.max(0,o.w/2-inset),hd=Math.max(0,o.d/2-inset);
   return [clamp(x,o.x-hw,o.x+hw),clamp(z,o.z-hd,o.z+hd)];
 }
+/* the island and the plazas, wide enough that the walk across counts */
+function lavaWide(o){return o.w>5.5;}
 function lavaHopCost(a,b){
   var dh=b.h-a.h;
   if(dh>LAVA_RISE||dh<-LAVA_DROP)return Infinity;
@@ -401,7 +403,7 @@ function lavaHopCost(a,b){
   if(gap>LAVA_RUN*air-.5)return Infinity;
   /* one hop, plus the ground to cover, plus a penalty for full-stretch leaps
      and for giving up height */
-  return 1+Math.hypot(a.x-b.x,a.z-b.z)*(a.kind==='base'?0:.15)+(gap>SPD*air-.4?1.5:0)+(dh<0?1:0);
+  return 1+Math.hypot(a.x-b.x,a.z-b.z)*(lavaWide(a)?0:.15)+(gap>SPD*air-.4?1.5:0)+(dh<0?1:0);
 }
 /* {links,cost}: links[i] lists [j,hop cost]; cost[i] is the total from i to the goal.
    Rebuilt whenever a new arena replaces the obstacles array. */
@@ -475,7 +477,7 @@ function lavaBotPick(p,cur){
     if(o.h<G.lavaH+.6||nav.cost[l[0]]===Infinity)return;
     if(!any&&nav.cost[l[0]]>=nav.cost[cur])return;
     var s=nav.cost[l[0]]+l[1]+rnd(0,.4);
-    if(obstacles[cur].kind==='base'){
+    if(lavaWide(obstacles[cur])){
       var n=lavaNear(o,p.x,p.z,0);
       s+=Math.hypot(n[0]-p.x,n[1]-p.z)*.3;
     }
@@ -666,7 +668,6 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
     }
     p.x=clamp(p.x,-5.6,5.6);p.z=clamp(p.z,TRACK_Z0+.6,TRACK_Z1-.6);
   }
-  if(G.mode==='craze')crazeWall(p);
   if(G.mode==='tag')tagStep(p,dt,GRAV);
   else fall(p,dt);
   if(G.mode==='freeze'){

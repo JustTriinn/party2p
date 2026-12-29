@@ -1,11 +1,11 @@
-/* party2p — what COLOR CRAZE looks like: 4 big squares floating over the sea, with
-   a screen on the block in the middle and one on each corner tower, all showing the called colour. Rules are in craze.js */
-import {GRID,TILE} from './constants.js';
+/* party2p — what COLOR CRAZE looks like: 6 big squares floating over the sea, with
+   a screen on each corner tower that shows the called colour. Rules are in craze.js */
 import {lin,rnd,clamp} from './utils.js';
-import {G} from './state.js';
+import {G,players} from './state.js';
+import {bumpReach} from './bump.js';
 import {GEO,mesh} from './assets.js';
 import {stone,columnGeo,rockMat} from './surfaces.js';
-import {CRAZE,CRAZE_BLOCK} from './craze.js';
+import {CRAZE,crazeMid,crazeSide} from './craze.js';
 import {burst} from './confetti.js';
 
 var _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_v=new THREE.Vector3(),_s=new THREE.Vector3();
@@ -14,6 +14,28 @@ var floor=null,shown='',phase=-1,age=0,still=false,spin=[],uLit={value:0},uSize=
 /* lives as long as the page: the screens and the light rails */
 var screenMat=new THREE.MeshBasicMaterial({color:IDLE.clone(),fog:false});
 
+/* a ring round everyone's feet shows how far the bump reaches: rings that meet knock.
+   A white band with a dark edge, so that it reads on all six colours */
+const RINGS=24;
+var rings=null;
+function buildRings(group){
+  var geo=new THREE.RingGeometry(.86,1,40,2);geo.rotateX(-Math.PI/2);
+  var c=[],at=geo.attributes.position;
+  for(var i=0;i<at.count;i++){var v=Math.hypot(at.getX(i),at.getZ(i))<.9?.05:1;c.push(v,v,v);}
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
+  rings=new THREE.InstancedMesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.75,depthWrite:false}),RINGS);
+  rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);rings.frustumCulled=false;rings.count=0;
+  group.add(rings);
+}
+function drawRings(){
+  var r=bumpReach()/2,n=0;
+  /* on the first floors it would be hidden under the feet */
+  if(r>.45)players.forEach(function(p){
+    if(!p.alive||p.spec||p.ry<-.3||n>=RINGS)return;
+    _v.set(p.rx,.04,p.rz);_s.set(r,1,r);rings.setMatrixAt(n++,_m.compose(_v,_q,_s));
+  });
+  rings.count=n;rings.instanceMatrix.needsUpdate=true;
+}
 /* a lacquered panel in its own colour with a dark joint around it. It gives off some light
    of its own, so that the colours stay true in the low, warm sun */
 function panelMaterial(){
@@ -34,28 +56,29 @@ function panelMaterial(){
 }
 /* q: which square, as in crazeSquare */
 function place(q,y,s){
-  var w=GRID*TILE/2;
-  _v.set((q>1?.5:-.5)*w,y-.35,(q%2?.5:-.5)*w);_s.set((w-.12)*s,.7*Math.max(.01,s),(w-.12)*s);
+  var w=crazeSide(),m=crazeMid(q);
+  _v.set(m[0],y-.35,m[1]);_s.set((w-.12)*s,.7*Math.max(.01,s),(w-.12)*s);
   floor.setMatrixAt(q,_m.compose(_v,_q,_s));
 }
 function paintFloor(){
   shown=G.cz.f;
-  for(var k=0;k<4;k++)floor.setColorAt(k,COLS[+shown[k]]);
+  for(var k=0;k<6;k++)floor.setColorAt(k,COLS[+shown[k]]);
   floor.instanceColor.needsUpdate=true;
 }
 export function buildCraze(group,b){
-  floor=new THREE.InstancedMesh(GEO.box.clone(),panelMaterial(),4);
+  floor=new THREE.InstancedMesh(GEO.box.clone(),panelMaterial(),6);
   floor.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   floor.receiveShadow=true;floor.castShadow=false;floor.frustumCulled=false;
   group.add(floor);
+  buildRings(group);
   if(!G.cz)return;
   phase=-1;age=9;spin=[];
-  uSize.value=GRID*TILE/2;
-  for(var k=0;k<4;k++)spin.push(rnd(0,1));
+  uSize.value=crazeSide();
+  for(var k=0;k<6;k++)spin.push(rnd(0,1));
   paintFloor();
-  var h=GRID*TILE/2,at=h+3.4,dark=stone('#3a3550',{tile:1.2}),pale=stone('#d8c7ad',{tile:1.4});
+  var hz=crazeSide(),hx=hz*1.5,dark=stone('#3a3550',{tile:1.2}),pale=stone('#d8c7ad',{tile:1.4});
   [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(c){
-    var x=c[0]*at,z=c[1]*at,turn=Math.atan2(-c[0],-c[1]);
+    var x=c[0]*(hx+3.4),z=c[1]*(hz+3.4),turn=Math.atan2(-x,-z);
     b.add(columnGeo,rockMat,x,-13,z,5.2,12.4,5.2,1);
     b.add(GEO.rbox,pale,x,-.45,z,3.6,.5,3.6,2);
     b.add(GEO.rbox,dark,x,2.2,z,1.1,5,1.1,2);
@@ -66,32 +89,23 @@ export function buildCraze(group,b){
     mesh(GEO.rbox,screenMat,0,0,.3,4.5,2.7,.12,g);
     mesh(GEO.rbox,pale,0,1.72,0,5.3,.24,.8,g);
   });
-  /* the block in the middle: a screen on every side */
-  var c2=CRAZE_BLOCK*2;
-  b.add(GEO.box,dark,0,-1.2,0,c2-.2,2.6,c2-.2,1);
-  b.add(GEO.box,pale,0,.25,0,c2,.5,c2,2);
-  b.add(GEO.box,dark,0,2.1,0,c2-.3,3.4,c2-.3,2);
-  b.add(GEO.box,pale,0,3.9,0,c2,.3,c2,2);
-  [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(s){
-    var o=c2/2-.13;
-    b.add(GEO.box,screenMat,s[0]*o,2.15,s[1]*o,s[0]?.08:c2-.7,2.7,s[0]?c2-.7:.08);
-  });
   /* rails of light beside the floor, too low and too far out to stand on */
   for(var i=0;i<4;i++){
-    var s=i<2?0:1,o=(i%2?1:-1)*(h+1.5);
-    b.add(GEO.rbox,dark,s?o:0,-1.5,s?0:o,s?.4:2*h+1,.4,s?2*h+1:.4,1);
-    b.add(GEO.rbox,screenMat,s?o:0,-1.25,s?0:o,s?.18:2*h+.6,.12,s?2*h+.6:.18);
+    var s=i<2?0:1,o=(i%2?1:-1)*((s?hx:hz)+1.5),l=2*(s?hz:hx);
+    b.add(GEO.rbox,dark,s?o:0,-1.5,s?0:o,s?.4:l+1,.4,s?l+1:.4,1);
+    b.add(GEO.rbox,screenMat,s?o:0,-1.25,s?0:o,s?.18:l+.6,.12,s?l+.6:.18);
   }
   crazeFx(0);
 }
-export function clearCraze(){floor=null;shown='';}
+export function clearCraze(){floor=rings=null;shown='';}
 /* per frame: panels shake just before they go, drop away, and rise again as the next floor */
 export function crazeFx(dt){
   var z=G.cz,k;if(!floor||!z||G.mode!=='craze')return;
+  drawRings();
   if(z.f!==shown)paintFloor();
   if(z.ph!==phase){
-    if(z.ph===2&&phase===1)for(k=0;k<4;k++)if(+z.f[k]!==z.c){
-      var w=GRID*TILE/4;for(var i=0;i<6;i++)burst((k>1?w:-w)+rnd(-w,w)*.9,-.6,(k%2?w:-w)+rnd(-w,w)*.9,3,CRAZE[+z.f[k]].col,3,1.5);
+    if(z.ph===2&&phase===1)for(k=0;k<6;k++)if(+z.f[k]!==z.c){
+      var w=crazeSide()/2,m=crazeMid(k);for(var i=0;i<5;i++)burst(m[0]+rnd(-w,w)*.9,-.6,m[1]+rnd(-w,w)*.9,3,CRAZE[+z.f[k]].col,3,1.5);
     }
     phase=z.ph;age=phase===0&&z.n===0?9:0;
     screenMat.color.copy(z.c<0?IDLE:COLS[z.c]);
@@ -101,7 +115,7 @@ export function crazeFx(dt){
   var warn=phase===1?clamp(1-z.t/.55,0,1):0;
   /* nothing moves: leave the floor as it is */
   if(dt&&!warn&&age>(phase===2?1.6:.8)){if(still)return;still=true;}else still=false;
-  for(k=0;k<4;k++){
+  for(k=0;k<6;k++){
     var r=spin[k],safe=+z.f[k]===z.c;
     if(phase===2&&!safe){
       var a=Math.max(0,age-r*.07);

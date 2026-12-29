@@ -46,9 +46,9 @@ export const MKEYS=['tile','freeze','tag','lava','race','craze','hill','royale']
 /* hill = KING OF THE HILL bots, see hill-bots.js */
 /* tempo = how fast the whole game runs, for everyone in it (it used to be its own setting) */
 export const DIFFS={
-  chill:{tempo:.85,bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rock:{wait:1.1,off:9},give:.9,rise:.125,slip:.13,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},craze:{run:5.4,less:.34,see:.8,slip:.1,leap:.3},hill:{react:1,off:26,push:.82,pace:1.1,pads:.2},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
-  classic:{tempo:1,bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rock:{wait:.7,off:5.5},give:.55,rise:.175,slip:.085,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},craze:{run:4.6,less:.31,see:.55,slip:.06,leap:.6},hill:{react:.6,off:14,push:.95,pace:1.2,pads:.4},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
-  chaos:{tempo:1.18,bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rock:{wait:.4,off:3},give:.3,rise:.24,slip:.045,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},craze:{run:3.9,less:.26,see:.4,slip:.03,leap:.9},hill:{react:.32,off:7,push:1.08,pace:1.16,pads:.6},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
+  chill:{tempo:.85,bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rock:{wait:1.1,off:9},give:.9,rise:.125,slip:.1,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},craze:{run:6,less:.38,see:.8,slip:.1,leap:.3},hill:{react:1,off:26,push:.82,pace:1.1,pads:.2},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
+  classic:{tempo:1,bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rock:{wait:.7,off:5.5},give:.55,rise:.175,slip:.055,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},craze:{run:5.1,less:.34,see:.55,slip:.06,leap:.6},hill:{react:.6,off:14,push:.95,pace:1.2,pads:.4},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
+  chaos:{tempo:1.18,bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rock:{wait:.4,off:3},give:.3,rise:.24,slip:.028,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},craze:{run:4.3,less:.29,see:.4,slip:.03,leap:.9},hill:{react:.32,off:7,push:1.08,pace:1.16,pads:.6},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
 };
 /* What happens when two players run into each other, see bump.js. They are solid in
    every mode; hit 0 means nothing more than that.
@@ -56,14 +56,16 @@ export const DIFFS={
      run  = added to hit for each m/s they met at
      min  = m/s they must close at for a knock (running up behind someone is 0.3 to 2)
      fade = how fast the knock dies out, per second
-     up   = m/s they are thrown up as well (a jump is 8.8) */
+     up   = m/s they are thrown up as well (a jump is 8.8)
+     grow = COLOR CRAZE: metres further apart they knock each other for every floor so far,
+     most = up to this far, centre to centre */
 export const BUMP={
   tile:{hit:5,run:0,min:2,fade:6,up:0},
   freeze:{hit:0,run:0,min:2,fade:6,up:0},
   tag:{hit:0,run:0,min:2,fade:6,up:0},
-  lava:{hit:0,run:0,min:2,fade:6,up:0},
+  lava:{hit:3.2,run:0,min:2,fade:6,up:0},   /* TNT Run's, gentler (Josh, 2026-12-29) */
   race:{hit:9,run:.5,min:.5,fade:4.5,up:3.6},
-  craze:{hit:3,run:0,min:2.5,fade:6,up:0},
+  craze:{hit:3,run:0,min:2.5,fade:6,up:0,grow:.14,most:2.6},
   hill:{hit:2.5,run:.5,min:3.2,fade:3.2,up:0},
   royale:{hit:0,run:0,min:2,fade:6,up:0}
 };

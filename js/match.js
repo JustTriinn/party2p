@@ -16,7 +16,7 @@ import {hillSeed,loadHill,hillSpawn} from './hill-map.js';
 import {hillReset,hillOrder,hillOver} from './hill.js';
 import {rocksReset} from './rocks.js';
 import {prepareBots} from './royale-bots.js';
-import {crazeGrid,crazeFirst,crazeStart} from './craze.js';
+import {crazeGrid,crazeSide,crazeFirst,crazeStart} from './craze.js';
 import {bumpReset} from './bump.js';
 import {showScreen,roundTitle,toast} from './ui.js';
 
@@ -45,7 +45,9 @@ export function spawnsFor(mode,pl){
     return [c>1?width*((k-row*per)/(c-1)-.5)+(rows>1?width/per*(row-.5)*.5:0):0,((rows-1)/2-row)*1.5];
   }
   pl.forEach(function(p,k){
-    if(mode==='tile'||mode==='craze'){
+    if(mode==='craze'){
+      var ca=k/Math.max(1,n)*Math.PI*2,cs=crazeSide();out.set(p.id,[Math.sin(ca)*cs,.1,Math.cos(ca)*cs*.6]);
+    }else if(mode==='tile'){
       var a=k/Math.max(1,n)*Math.PI*2;
       var i=clamp(Math.round(GRID/2+Math.sin(a)*GRID/3),0,GRID-1),j=clamp(Math.round(GRID/2+Math.cos(a)*GRID/3),0,GRID-1);
       var c=tileXZ(i,j);out.set(p.id,[c[0],.1,c[1]]);

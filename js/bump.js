@@ -18,6 +18,11 @@ const WIDE=.8,          /* how close two players can stand, centre to centre */
    speed is how fast the two met */
 export const onBump={};
 
+/* how close, centre to centre, two players knock each other. Normally when they touch */
+export function bumpReach(){
+  var b=BUMP[G.mode];
+  return b.grow&&G.cz?Math.min(b.most,WIDE+b.grow*G.cz.n):WIDE;
+}
 function mine(p){return p.id===ME||(p.bot&&NET.role==='host');}
 /* a guest hears where the others are, not how fast they go: use how it draws them */
 function velX(q){return NET.role==='guest'&&q.id!==ME?(q.tx-q.x)*12:q.vx;}
@@ -32,14 +37,16 @@ export function bumpMove(p,dt){
     p.x+=p.kx*s;p.z+=p.kz*s;p.kx*=left;p.kz*=left;
     if(Math.abs(p.kx)+Math.abs(p.kz)<.05)p.kx=p.kz=0;
   }
+  var reach=bumpReach();
   players.forEach(function(q){
     /* those who are done must not stand in the way of those still going */
     if(q===p||!q.alive||q.spec||q.finished!==p.finished)return;
     var dx=p.x-q.x,dz=p.z-q.z,dy=Math.abs(p.y-q.y),l=Math.hypot(dx,dz);
-    if(l>=WIDE||dy>=HIGH)return;
+    if(l>=reach||dy>=HIGH)return;
     if(l<.01){dx=p.id<q.id?.01:-.01;dz=0;l=.01;}
     var nx=dx/l,nz=dz/l,speed=(velX(q)-p.vx)*nx+(velZ(q)-p.vz)*nz;
     if(dy<1)knock(p,q,nx,nz,speed);
+    if(l>=WIDE)return;
     var into=-(p.vx*nx+p.vz*nz);
     if(into>0){into*=1-Math.exp(-45*dt);p.vx+=nx*into;p.vz+=nz*into;}
     /* landed on someone's head: slide off instead of jumping aside */

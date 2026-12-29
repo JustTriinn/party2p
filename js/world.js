@@ -1,11 +1,12 @@
 /* party2p — world module (split from the original single-file build) */
-import {GOAL_Z,PAL,MAP,GRID,TILE,NT,DIFFS,MODES,LAVA_START,LAVA_LIMIT,JUMP,GRAV,SPD,TILE_FALL} from './constants.js';
+import {GOAL_Z,PAL,MAP,GRID,TILE,NT,LAVA_START,TILE_FALL} from './constants.js';
 import {lin,clamp,lerp,rnd,mulberry32,now} from './utils.js';
 import {scene} from './renderer.js';
 import {setLighting} from './lighting.js';
 import {GEO,glow,mesh} from './assets.js';
 import {noiseTex,stone,crackMaterial,cliffGeo,columnGeo,rockMat} from './surfaces.js';
 import {uTime} from './sky.js';
+import {lavaPlatforms} from './lava-map.js';
 import {redCourse,sectionAt,START_Z,TRACK_Z0,TRACK_Z1} from './course.js';
 import {sea} from './decor.js';
 import {burst} from './confetti.js';
@@ -16,7 +17,6 @@ import {loadTag,tagMap,tagGround,TOP} from './potato-map.js';
 import {CRUST,SIDES} from './potato-dig.js';
 import {raceGround,loadRace} from './race.js';
 import {buildRace,clearRace} from './race-look.js';
-import {CRAZE_BLOCK} from './craze.js';
 import {buildCraze,clearCraze} from './craze-look.js';
 import {hillGround} from './hill-map.js';
 import {buildHill,clearHill} from './hill-look.js';
@@ -67,7 +67,7 @@ function lavaMaterial(){
 }
 /* Pad colours, taken from the dusk sky so they stand clear of the orange lava. The climb
    runs from dusky blue through mauve and rose to peach, so a colour also tells how
-   high a pad is. Pale cream means a safe wide pad (rest pads and the summit). */
+   high a pad is. Pale cream means a safe wide pad (rest pads, plazas and the summit). */
 var PADS={base:'#57527c',ramp:['#6c70ae','#a07cc0','#dc8fb0','#f7bd98'],rest:'#fff0d2',sunk:'#5a0f18'};
 /* t: 0 at the island, 1 at the summit */
 function rampColor(t){
@@ -206,121 +206,7 @@ export function groundAt(mode,x,y,z,prevY){
   }
   return 0;
 }
-/* Randomly generated parkour tower: a small starting island, two staircases of
-   floating pads winding up around it on opposite sides, and one summit that both
-   reach, straight above the island.
-
-   One staircase is generated and the other is the same one turned half a circle,
-   so both routes are equally long and equally hard. The rules a pad must meet:
-     * headroom: it may only hang above another pad, or above the path of a jump,
-       if it is at least HEAD higher. HEAD is the jump apex plus the body plus the
-       slab, so a full jump never touches anything overhead. The check covers both
-       staircases;
-     * reach: the gap to it is capped by reachFor(rise) - the distance the real
-       JUMP/GRAV arc covers at walking speed - minus a margin. Most hops leave
-       .55m of slack. About one in three is a "hard" hop with only .25m, which wants
-       a run-up and a jump from the edge (sprinting restores the slack).
-   Every REST_EVERY hops the pad is a wide one to catch your breath on.
-   A layout that gets stuck is thrown away and the next one is rolled from the
-   same seeded stream, so every client still builds the same tower. The summit is
-   above the highest lava line of ANY difficulty, so it stays dry all round. The
-   first player to stand on it wins (hostModes). */
-export function lavaPlatforms(seed){
-  var rng=mulberry32((seed>>>0)||((Math.random()*4294967295)>>>0)),best=null;
-  for(var n=0;n<80;n++){
-    var c=lavaLayout(rng);
-    if(!best||c.done||c.pads.length>best.pads.length)best=c;
-    if(c.done)break;
-  }
-  return best.pads;
-}
-/* one attempt: {pads, done: the staircases reached the summit} */
-function lavaLayout(rng){
-  var ISLAND=11,SUMMIT=7,REST_EVERY=7,RMIN=8.6,RMAX=12.6,MAX_HOPS=60;
-  var SAFE=.55,HARD=.25,HARD_CHANCE=.35;
-  /* jump apex + 1.6m body + .6m slab, and a little air */
-  var HEAD=JUMP*JUMP/(2*GRAV)+1.6+.6+.1,BODY=.5;
-  function between(a,b){return a+rng()*(b-a);}
-  /* Horizontal distance coverable while rising dh, at walking speed, including
-     the .28 landing tolerance groundAt() grants. */
-  function reachFor(dh){
-    var disc=JUMP*JUMP-2*GRAV*dh;
-    return disc<=0?0:SPD*(JUMP+Math.sqrt(disc))/GRAV+.28;
-  }
-  function gapOf(a,b){return Math.hypot(b.x-a.x,b.z-a.z)-(a.w+b.w)/2;}
-  function twin(o){return {x:-o.x,z:-o.z,w:o.w,d:o.d,h:o.h,c:o.c,kind:o.kind};}
-  function over(o,x,z,w,room){return Math.abs(o.x-x)<(o.w+w)/2+room&&Math.abs(o.z-z)<(o.d+w)/2+room;}
-  var maxRise=0;
-  for(var dk in DIFFS)if(DIFFS[dk].rise>maxRise)maxRise=DIFFS[dk].rise;
-  var top=LAVA_START+maxRise*MODES.lava.time+1.2+rng()*.6;
-  var island={x:0,z:0,w:ISLAND,d:ISLAND,h:.5,c:PADS.base,kind:'base'};
-  var summit={x:0,z:0,w:SUMMIT,d:SUMMIT,h:top,c:PADS.rest,kind:'summit'};
-  var P=[island],jumps=[];
-  /* does pad o hang in the way of a jump from a to b? */
-  function blocks(o,a,b){
-    if(o===a||o===b||o.h<=a.h+.05||o.h>=a.h+HEAD)return false;
-    for(var i=0;i<=8;i++)
-      if(over(o,a.x+(b.x-a.x)*i/8,a.z+(b.z-a.z)*i/8,Math.min(a.w,b.w),BODY))return true;
-    return false;
-  }
-  function fits(c,from){
-    if(Math.max(Math.abs(c.x),Math.abs(c.z))+c.w/2>LAVA_LIMIT-.5)return false;
-    var i,o;
-    for(i=0;i<P.length;i++){
-      o=P[i];
-      if(over(o,c.x,c.z,c.w,o===from?.1:BODY)&&Math.abs(c.h-o.h)<HEAD)return false;
-      if(blocks(o,from,c))return false;
-    }
-    for(i=0;i<jumps.length;i++)if(blocks(c,jumps[i][0],jumps[i][1]))return false;
-    return true;
-  }
-  /* add a pad and its twin on the other staircase */
-  function add(c,from,from2){
-    var t=twin(c);
-    P.push(c,t);jumps.push([from,c],[from2,t]);
-    return t;
-  }
-  var dir=rng()<.5?1:-1,a=rng()*Math.PI*2,r=between(9.4,11),prev=island,prev2=island,placed,t;
-  for(var k=1;k<=MAX_HOPS;k++){
-    var left=top-prev.h;
-    /* close enough: the last hop goes inward to the summit */
-    if(left<=1&&gapOf(prev,summit)<=reachFor(left)-.5){
-      P.push(summit);
-      return {pads:P,done:true};
-    }
-    /* near the top the staircase closes in on the summit */
-    var closing=left<4,rest=k%REST_EVERY===0;
-    placed=null;
-    for(t=0;t<30&&!placed;t++){
-      var w=rest?between(4.2,4.8):between(2.3,3.4);
-      /* the last pads share out what is left, so the climb ends a step below */
-      var rise=between(.6,.88);
-      if(left-rise<.55)rise=Math.max(.05,left-between(.6,.9));
-      var hard=t<12&&rng()<HARD_CHANCE;
-      var gap=Math.min(hard?4.1:between(2,3.5),reachFor(rise)-(hard?HARD:SAFE));
-      var aa,rr;
-      if(prev===island){
-        /* step off the island's square edge, whatever the heading */
-        aa=a+between(-.3,.3);
-        rr=(ISLAND/2+w/2+between(.9,1.9))/Math.max(Math.abs(Math.sin(aa)),Math.abs(Math.cos(aa)));
-      }else{
-        rr=closing?Math.max(8,r-between(.6,1.6)):clamp(r+between(-1.4,1.4),RMIN,RMAX);
-        /* angle that puts the pad exactly `gap` past the last one */
-        var len=(prev.w+w)/2+gap,cos=(r*r+rr*rr-len*len)/(2*r*rr);
-        if(Math.abs(cos)>=1)continue;
-        aa=a+dir*Math.acos(cos);
-      }
-      var c={x:Math.sin(aa)*rr,z:Math.cos(aa)*rr,w:w,d:w,h:prev.h+rise,c:rest?PADS.rest:rampColor((prev.h+rise)/top),kind:rest?'rest':'ramp'};
-      if(fits(c,prev)){placed=c;a=aa;r=rr;}
-    }
-    if(!placed)break;
-    var from=prev,from2=prev2;
-    prev=placed;prev2=add(placed,from,from2);
-  }
-  /* stuck: only used if every attempt gets stuck, with the last pad as summit */
-  prev.kind='summit';
-  return {pads:P,done:false};
-}
+/* where the pads go: lava-map.js */
 function buildLavaPads(plats){
   var n=plats.length;
   lavaU.uLava.value=G.lavaH;
@@ -328,6 +214,7 @@ function buildLavaPads(plats){
   lavaSlabs.castShadow=true;lavaSlabs.receiveShadow=true;lavaSlabs.frustumCulled=false;
   plats.forEach(function(o,i){
     o.sub=false;o.idx=i;
+    o.c=o.kind==='base'?PADS.base:o.kind==='ramp'?rampColor(o.t):PADS.rest;
     _v.set(o.x,o.h-.3,o.z);_q.identity();_s.set(o.w,.6,o.d);
     _m4.compose(_v,_q,_s);lavaSlabs.setMatrixAt(i,_m4);
     lavaSlabs.setColorAt(i,_c.copy(lin(o.c)));
@@ -804,9 +691,7 @@ export function buildArena(mode,seed){
     loadRace(seed).forEach(function(o){obstacles.push(o);});
     buildRace(worldGroup,batcher());
   }else if(mode==='craze'){
-    var cb=batcher(),cw=CRAZE_BLOCK*2;
-    obstacles.push({x:0,z:0,w:cw,d:cw,h:4,kind:'block'});   /* the camera stays out of it */
-    buildCraze(worldGroup,cb);cb.flush();
+    var cb=batcher();buildCraze(worldGroup,cb);cb.flush();
   }else if(mode==='hill')buildHill(seed,worldGroup,batcher());
   else if(mode==='royale')buildRoyale(seed,worldGroup,batcher());
   /* the lava field replaces the sea in the two volcano modes */
