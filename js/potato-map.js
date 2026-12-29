@@ -1,7 +1,7 @@
 /* party2p — Hot Potato map
    A new arena every round, grown from the round's seed: a winding tunnel with a roof you
    can run on, two towers with a broken bridge between them, stairs, low walls to hop and
-   crates to hide behind. Pure layout, collisions and rays; world.js draws it. Every client
+   crates to hide behind, uneven steps to climb. Pure layout, collisions and rays; world.js draws it. Every client
    builds the same one from the same seed: use only the seeded rng, never Math.random.
    Without a seed it is the small open court behind the menu and the lobby.
    With more than UNDER_MIN in the round there are also tunnels below, see potato-dig.js.
@@ -30,7 +30,7 @@ export function loadTag(seed){
   if(!tagMap||tagMap.seed!==seed)tagMap=seed?makeTag(seed):court();
   return tagMap;
 }
-function empty(seed,half){return {seed:seed,half:half,boxes:[],ramps:[],rail:[],rocks:[],tunnels:[],towers:[],bridges:[],walls:[],crates:[],holes:[],lamps:[],floor:0};}
+function empty(seed,half){return {seed:seed,half:half,boxes:[],ramps:[],rail:[],rocks:[],tunnels:[],towers:[],bridges:[],walls:[],crates:[],ledges:[],holes:[],lamps:[],floor:0};}
 function finish(m){
   /* the outer wall, for things that fly; players are simply kept inside */
   var h=m.half,e=h+.3;
@@ -225,7 +225,38 @@ function layout(seed,rng,easy){
     if(!place(p,40))return false;
     p.boxes[0].hue=int(0,2);m.crates.push(p.boxes[0]);return true;
   }
-  var i,k,want=big&&!easy?2:1;
+  /* ---- uneven steps (Josh, 2026-12-29): platforms of different size and height in a crooked
+     row, each one a jump from the last, some across a gap of a metre. It mostly goes up, never down twice in a row. ---- */
+  function climb(n){
+    var p={rects:[],boxes:[],ramps:[]},row=[{x:0,z:0,w:int(2,3),d:int(2,3),y:.6+int(0,3)*.1}],dir=int(0,3),parts=[];
+    for(var t=0;t<60&&row.length<n;t++){
+      var a=row[row.length-1],to=rng()<.45?(dir+(rng()<.5?1:3))%4:dir,u=SIDES[to],gap=rng()<.35?1:0,q={w:int(2,3),d:int(2,3)};
+      /* sideways it may stick out, but at least 2 m of it face the last one */
+      q.x=u[0]?a.x+(u[0]>0?a.w+gap:-q.w-gap):a.x+int(2-q.w,a.w-2);
+      q.z=u[1]?a.z+(u[1]>0?a.d+gap:-q.d-gap):a.z+int(2-q.d,a.d-2);
+      /* a metre from all the others, so that it never closes a ring */
+      var r=[q.x,q.z,q.x+q.w,q.z+q.d];
+      if(row.some(function(o){return o!==a&&hits(r,[o.x,o.z,o.x+o.w,o.z+o.d],1);}))continue;
+      var rise=a.up&&rng()<.25?-.5:gap?.5+int(0,3)*.1:.5+int(0,7)*.1;
+      if(a.y+rise>4.6)rise=-.5;                                /* high enough */
+      q.y=Math.round((a.y+rise)*10)/10;q.up=rise>0;dir=to;row.push(q);
+    }
+    if(row.length<n)return false;
+    var top=row[0];
+    row.forEach(function(q){
+      var x=q.x+q.w/2,z=q.z+q.d/2,legs=q.y>=TOP&&q.w===3&&q.d===3,o={x:x,z:z,w:q.w,d:q.d,y0:legs?q.y-SLAB:0,y1:q.y,kind:legs?'roof':'ledge'},l=[o];
+      /* a high wide one stands on four legs, with room to run through */
+      if(legs)[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(c){l.push({x:x+c[0]*1.25,z:z+c[1]*1.25,w:.5,d:.5,y0:0,y1:q.y-SLAB,kind:'leg'});});
+      p.boxes=p.boxes.concat(l);p.rects.push([q.x,q.z,q.x+q.w,q.z+q.d]);
+      parts.push({parts:l,legs:legs,hue:int(0,2)});
+      if(q.y>top.y){top=q;parts.top=o;}
+    });
+    if(!place(p,80))return false;
+    m.ledges=m.ledges.concat(parts);
+    m.rocks.push({x:parts.top.x,z:parts.top.z,y:parts.top.y1});most++;      /* a rock for whoever climbs it */
+    return true;
+  }
+  var i,k,want=big&&!easy?2:1,most=big?10:6;
   for(i=0;i<want;i++)if(!bridge())return null;
   for(i=0;i<want;i++){
     for(k=0;k<12;k++)if(tunnel(big?(easy?3:4):3))break;
@@ -233,13 +264,16 @@ function layout(seed,rng,easy){
   }
   if(seed&2&&!dig(m,int,function(r){return taken.every(function(q){return !hits(r,q,2);});},function(r){taken.push(r);},
     big&&!easy?4:easy?2:3,big?9:7))return null;
+  for(i=0;i<(big?2:1);i++){
+    for(k=0;k<24;k++)if(climb(k<8?6:k<16?5:4))break;
+    if(k===24&&!i)return null;
+  }
   for(i=0;i<(big?9:5);i++)low();
   for(i=0;i<(big?6:3);i++)crate();
   /* ---- rocks to throw: on open ground, and one up on each tower pair ---- */
   m.bridges.forEach(function(b){
     var t=b.parts[int(0,1)];m.rocks.push({x:t.x,z:t.z,y:TOP});
   });
-  var most=big?10:6;
   if(m.chamber)[-1,1].slice(big?0:1).forEach(function(s){
     var o=m.chamber.half-1;most++;m.rocks.push({x:m.chamber.x+s*o,z:m.chamber.z-s*o,y:m.floor});
   });

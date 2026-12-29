@@ -8,7 +8,7 @@
    A guest only asks: 'throw' with its yaw and pitch. */
 import {PAL,GRAV} from './constants.js';
 import {clamp,rnd,lin,now} from './utils.js';
-import {G,CAM,IN,ME,players,me,aliveList,touch,keys,inRound,firstPerson} from './state.js';
+import {G,CAM,IN,ME,players,me,aliveList,touch,keys,inRound,firstPerson,LOW} from './state.js';
 import {NET,netEvent,netSend} from './net.js';
 import {scene,camera} from './renderer.js';
 import {tagMap,tagRay} from './potato-map.js';
@@ -20,6 +20,8 @@ import {aimFrom} from './view.js';
 export const ROCK_V=19,STUN=.5;
 const ROCK_BACK=11,SAFE=1.6,                    /* SAFE = seconds after a stun before the next one can hit */
       DROP=GRAV*.5,FAT=.62,KNOCK=2.6;
+/* the hand comes down with a crouch, and so does the head: some rocks fly over */
+function handY(p){return p.y+1.55-LOW*p.low;}
 var flying=[],held=false;                       /* held: the button is still down from the last throw */
 
 /* ---- looks: rocks on the ground, in hands and in the air share one pool ---- */
@@ -60,7 +62,7 @@ export function hasRock(){var p=me();return G.mode==='tag'&&G.phase==='play'&&!!
 export function rockThrow(p,yaw,pitch){
   if(!p.rock||!p.alive||G.mode!=='tag'||G.phase!=='play')return;
   var c=Math.cos(pitch);
-  netEvent('toss',{id:p.id,p:[+p.x.toFixed(2),+(p.y+1.55).toFixed(2),+p.z.toFixed(2)],
+  netEvent('toss',{id:p.id,p:[+p.x.toFixed(2),+handY(p).toFixed(2),+p.z.toFixed(2)],
     v:[+(Math.sin(yaw)*c*ROCK_V).toFixed(2),+(Math.sin(pitch)*ROCK_V).toFixed(2),+(Math.cos(yaw)*c*ROCK_V).toFixed(2)]});
 }
 /* host: a guest wants to throw */
@@ -74,7 +76,7 @@ function myThrow(){
   if(!want||held||!hasRock()||G.paused||G.screen!=='hud'||me().stunT>0)return;
   held=true;
   /* a touch upwards, so that it lands where the crosshair is at a middling distance */
-  var m=me(),at=aimFrom(m,m.x,m.y+1.55,m.z,CAM.yaw,CAM.pitch),y=at.yaw*Math.PI/180,q=Math.min(1.5,at.pitch*Math.PI/180+.09);
+  var m=me(),at=aimFrom(m,m.x,handY(m),m.z,CAM.yaw,CAM.pitch),y=at.yaw*Math.PI/180,q=Math.min(1.5,at.pitch*Math.PI/180+.09);
   if(NET.role==='guest'){me().rock=false;netSend(NET.hostConn,{t:'ev',k:'throw',y:+y.toFixed(3),p:+q.toFixed(3)});}
   else rockThrow(me(),y,q);
 }
@@ -128,7 +130,7 @@ export function rocksTick(dt){
       f.x+=f.vx*h;f.y+=f.vy*h;f.z+=f.vz*h;
       if(!host)continue;
       var q=alive.find(function(p){
-        return p.id!==f.by&&p.alive&&!(p.stunSafe>0)&&f.y>p.y-.1&&f.y<p.y+2.05&&Math.hypot(p.x-f.x,p.z-f.z)<FAT;});
+        return p.id!==f.by&&p.alive&&!(p.stunSafe>0)&&f.y>p.y-.1&&f.y<p.y+2.05-LOW*p.low&&Math.hypot(p.x-f.x,p.z-f.z)<FAT;});
       if(q){
         var o=Math.hypot(f.vx,f.vz)||1;
         flying.splice(flying.indexOf(f),1);
@@ -153,7 +155,7 @@ export function rocksDraw(){
       if(!p.alive||p.spec||!p.parts)return;
       if(p.stunT>0&&!firstPerson(p))for(var i=0;i<4;i++){
         var a=t*7+i*Math.PI/2,s=take('star',starG,starM);
-        s.position.set(p.rx+Math.sin(a)*.62,p.ry+2.12+Math.sin(a*2)*.06,p.rz+Math.cos(a)*.62);s.rotation.set(0,a,0);s.scale.setScalar(.13);
+        s.position.set(p.rx+Math.sin(a)*.62,p.ry+2.12-LOW*p.low+Math.sin(a*2)*.06,p.rz+Math.cos(a)*.62);s.rotation.set(0,a,0);s.scale.setScalar(.13);
       }
       if(!p.rock)return;
       if(firstPerson(p)){

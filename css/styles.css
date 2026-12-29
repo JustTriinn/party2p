@@ -278,6 +278,18 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 #crosshair.scoped{width:min(84vh,84vw);height:min(84vh,84vw);margin:calc(min(84vh,84vw)/-2) 0 0 calc(min(84vh,84vw)/-2)}
 #crosshair.scoped:before,#crosshair.scoped:after{background:rgba(0,0,0,.75)}
 #crosshair.scoped i{box-sizing:border-box;margin:0;transform:translate(-50%,-50%);background:none;border:2px solid var(--cyan)}
+#scope b{position:absolute;left:50%;top:6%;transform:translateX(-50%);font-family:var(--mono);font-size:14px;color:var(--ink);text-shadow:0 0 4px #000,0 0 4px #000}
+/* 3x: thin rim, you still see around it, open middle. 6x: marks along the lines */
+.royale #scope[data-x=x3].on{box-shadow:0 0 0 100vmax rgba(7,4,20,.72);border-width:9px}
+#crosshair.scoped[data-x=x3]:before{background:linear-gradient(rgba(0,0,0,.8) 38%,transparent 38% 62%,rgba(0,0,0,.8) 62%)}
+#crosshair.scoped[data-x=x3]:after{background:linear-gradient(90deg,rgba(0,0,0,.8) 38%,transparent 38% 62%,rgba(0,0,0,.8) 62%)}
+#crosshair.scoped[data-x=x3] i{border-color:var(--amber)}
+#crosshair.scoped[data-x=x6]:before{box-shadow:none;width:13px;margin-left:-6.5px;background:linear-gradient(90deg,transparent 6px,rgba(0,0,0,.85) 6px 7px,transparent 7px),repeating-linear-gradient(transparent 0 calc(5% - 1px),rgba(0,0,0,.85) calc(5% - 1px) 5%)}
+#crosshair.scoped[data-x=x6]:after{box-shadow:none;height:13px;margin-top:-6.5px;background:linear-gradient(transparent 6px,rgba(0,0,0,.85) 6px 7px,transparent 7px),repeating-linear-gradient(90deg,transparent 0 calc(5% - 1px),rgba(0,0,0,.85) calc(5% - 1px) 5%)}
+#crosshair.scoped[data-x=x6] i{border-color:var(--red)}
+.royale #crosshair.dot:before,.royale #crosshair.dot:after{opacity:0}
+.royale #crosshair.dot i{width:7px;height:7px;margin:-3.5px 0 0 -3.5px;background:#ff2a3c;box-shadow:0 0 8px 3px rgba(255,42,60,.75)}
+.royslot u{position:absolute;right:7px;top:4px;text-decoration:none;font-family:var(--mono);font-weight:700;color:var(--amber)}
 /* four ticks that move apart as the aim gets worse; royale-hud.js sets the size */
 .royale #crosshair:not(.scoped){margin:0;transform:translate(-50%,-50%)}
 .royale #crosshair:not(.scoped):before{background:linear-gradient(var(--ink) 7px,transparent 7px calc(100% - 7px),var(--ink) calc(100% - 7px))}
@@ -471,11 +483,15 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #fireBtn:active{filter:brightness(.85)}
   .touchplay.hot:not(.out) #giveBtn{display:block;position:absolute;right:112px;bottom:52px;width:74px;height:74px;border-radius:50%;pointer-events:auto;background:var(--violet);color:#fff;font-weight:700;font-size:13px;opacity:.5}
   .touchplay.hot #giveBtn.ready{background:#ff8a3c;color:#2a1204;opacity:1}
+  /* Hot Potato: above GIVE, beside THROW */
+  .touchplay.duck #duckBtn{display:block;position:absolute;right:110px;bottom:136px;width:58px;height:58px;border-radius:50%;pointer-events:auto;background:var(--violet);color:#fff;font-weight:700;font-size:10px}
+  .touchplay.duck #duckBtn.held{background:var(--cyan);color:#06222a}
   .touchplay #giveTip{font-size:14px}
   .touchplay #rushTxt{font-size:min(5vw,12vh)}
   .touchplay.royale:not(.out) .royBtn.on{display:block;position:absolute;width:52px;height:52px;border-radius:50%;pointer-events:auto;background:var(--violet);color:#fff;font-weight:700;font-size:11px;right:110px;bottom:134px}
   .touchplay.royale:not(.out) #gunBtn.on{bottom:74px}
   .touchplay.royale:not(.out) #duckBtn.on{right:170px;bottom:44px;font-size:9.5px}
+  .touchplay.royale:not(.out) #scopeBtn.on{right:170px;bottom:104px;font-size:10px}
   .touchplay.royale #duckBtn.held{background:var(--cyan);color:#06222a}
   .touchplay.royale:not(.out) #healBtn.on{bottom:14px;background:var(--acid);color:#12240a}
   .touchplay.royale #royDmg.on{left:8px;right:auto;top:190px;padding:3px 7px;font-size:10px}
@@ -489,6 +505,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .touchplay #royKit{gap:4px;margin-bottom:4px}
   .touchplay .royslot{padding:3px 5px 2px;justify-content:center;border-width:1.5px;border-radius:6px;font-size:10px;min-height:38px;align-content:center}
   .touchplay .royslot>i,.touchplay .royslot:not(.none) b,.touchplay .royslot.none svg{display:none}
+  .touchplay .royslot u{right:4px;top:1px;font-size:9px}
   .touchplay .royslot svg{height:17px;margin-bottom:1px}.touchplay .royslot span{font-size:11px}
   .touchplay .royslot.med{flex-basis:34px}.touchplay .royslot.med em{font-size:14px;line-height:17px}
   .touchplay .royLife{padding:4px 9px}.touchplay #royHp{height:8px}.touchplay #royHpN{font-size:12px}

@@ -1,7 +1,7 @@
 /* party2p — match module (split from the original single-file build) */
 import {PAL,MODES,MKEYS,DIFFS,PTS,BOTNAMES,PCOLS,MAXP,NT,GRID,setGrid,gridFor,LAVA_START,CHAOS_FUSE} from './constants.js';
 import {rnd,clamp} from './utils.js';
-import {S,G,CAM,players,me,aliveList,partList,mkPlayer,setPos,realPlayers,isChaos,waitingPlayers,winners,mustFinish,standUp} from './state.js';
+import {S,G,CAM,players,me,aliveList,partList,mkPlayer,setPos,realPlayers,isChaos,waitingPlayers,winners,mustFinish,standUp,touch} from './state.js';
 import {buildArena,tileXZ} from './world.js';
 import {SPAWN_Z} from './course.js';
 import {buildAvatar,destroyAvatar,destroyAllAvatars} from './avatars.js';
@@ -74,7 +74,7 @@ export function applyRound(d){
     p.yaw=p.ryaw=d.mode==='freeze'||d.mode==='race'?0:Math.atan2(-p.x,-p.z)*180/Math.PI;
     p.aiT=0;p.aiFail=0;p.ak=-1;p.ak2=-1;p.cpZ=SPAWN_Z;p.rsec=-2;p.ride=null;p.rb=null;p.pb=null;p.tum=0;p.falls=0;p.time=0;bumpReset(p);standUp(p);buildAvatar(p);
   });
-  G.starters=partList().length;
+  G.starters=partList().length;touch.crouch=false;
   CAM.yaw=0;CAM.pitch=0;CAM.syaw=CAM.yaw;CAM.spitch=0;
   var m=me();if(m){CAM.fx=CAM.sfx=m.x;CAM.fy=CAM.sfy=m.y+1.62;CAM.fz=CAM.sfz=m.z;}
   /* plan the bots' routes now, not in the first frame of play: it takes a few ms */

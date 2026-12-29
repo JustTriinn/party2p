@@ -10,7 +10,7 @@ import {obstacles} from './world.js';
 import {rayWorld} from './royale-map.js';
 import {tagRay} from './potato-map.js';
 import {WATER} from './race.js';
-import {GUNS,aimZoom,rayBean,posOf} from './royale.js';
+import {scopeView,aimZoom,rayBean,posOf} from './royale.js';
 
 /* metres back, up and to the right of the eyes. Not 4.4 back: in Floor is Lava you start 4.4
    from the middle, and a camera exactly over the middle of the lava sees lava drawn over
@@ -46,7 +46,7 @@ function lowest(p){return G.mode==='tile'?(p.ry>-.3?.3:-1e3):G.mode==='lava'?G.l
 /* Where the camera goes for player p, whose eyes are at e, looking along v (a unit vector,
    yr = its yaw in radians). Moves CAM.back and answers with the offset from the eyes. */
 export function viewOffset(p,e,v,yr,dt){
-  var zoom=aimZoom(),want=S.view&&zoom!==GUNS.sniper.zoom;      /* the scope is for the eye */
+  var zoom=aimZoom(),want=S.view&&!scopeView();      /* the scope is for the eye */
   if(!want&&CAM.back<.01){CAM.back=0;CAM.third=false;return null;}
   var o=G.mode!=='royale'?BEHIND:zoom?SIGHTS:SHOULDER,rx=-Math.cos(yr),rz=Math.sin(yr);
   var k=clamp(dt*12,0,1);CAM.up=lerp(CAM.up,o.up,k);CAM.side=lerp(CAM.side,o.side,k);

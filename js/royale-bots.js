@@ -15,7 +15,7 @@ import {clamp,rnd,pick} from './utils.js';
 import {S,G,players,aliveList,LOW} from './state.js';
 import {stepPlayer,crouchStep} from './sim.js';
 import {map,heightAt,solidAt,bushAt,clearLine,zoneAt} from './royale-map.js';
-import {GUNS,items,heldGun,eyeY,shoot,startHeal,startReload,wants,hiddenFrom} from './royale.js';
+import {GUNS,SCOPES,items,heldGun,eyeY,shoot,startHeal,startReload,wants,hiddenFrom} from './royale.js';
 
 /* ---- path grid ---- */
 var N=176,H=N/2,grid=null,gridFor=null;
@@ -145,7 +145,7 @@ export function botsHear(who){
 function pickGoal(p,b,d){
   var r=p.r,z=zoneAt(G.zt+9),best=null,bs=0,armed=r.slots[0]||r.slots[1];
   items.forEach(function(o){
-    if(!wants(p,o))return;
+    if(SCOPES[o.t]||!wants(p,o))return;     /* scopes only if it happens to walk over one */
     var l=Math.hypot(o.x-p.x,o.z-p.z);
     if(l>(armed?38:90)||Math.hypot(o.x-z.x,o.z-z.z)>z.r-1)return;
     var s=heldGun(p),v=GUNS[o.t]?(armed?(o.t==='pistol'?12:30):100):o.t==='med'?(r.hp<60?90:26):(s&&s.s<GUNS[s.g].mag?50:8);

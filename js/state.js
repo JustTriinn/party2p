@@ -39,7 +39,11 @@ export function mkPlayer(id,name,col,bot,host){
 /* crouching: p.cr is 0 standing, 1 crouched, 2 sliding; p.low follows it smoothly
    from 0 to 1, and is how far eyes and head have come down (times LOW metres) */
 export const LOW=.6;
-export function canCrouch(){return G.mode==='royale';}
+export function canCrouch(){return G.mode==='royale'||G.mode==='tag';}
+/* only last man standing has the slide: in Hot Potato its burst of speed would outrun everyone */
+export function canSlide(){return G.mode==='royale';}
+/* crouched in Hot Potato: nobody sees your name (Josh, 2026-12-29) */
+export function nameHidden(p){return G.mode==='tag'&&p.cr>0&&inRound();}
 export function standUp(p){p.cr=p.low=p.slT=p.slCd=0;p.slArm=false;}
 export function me(){return players.get(ME);}
 export function aliveList(){return Array.from(players.values()).filter(function(p){return p.alive&&!p.spec;});}

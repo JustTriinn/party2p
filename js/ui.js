@@ -289,8 +289,8 @@ export function updateDeadBanner(p){
 function ordinal(n){return n+(n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th');}
 var HINTS={
   all:'WASD move · SPACE jump · SHIFT sprint · MOUSE look · WHEEL fov · V camera · Q/E spectate · ENTER chat · TAB scores · P pause',
-  tag:'WASD move · SPACE jump · SHIFT sprint · walk over a rock, CLICK or F throws it · E gives the potato · MOUSE look · V camera · ENTER chat · TAB scores · P pause',
-  royale:'CLICK shoot · RIGHT CLICK aim · R reload · Q or WHEEL switch gun · E swap for gun on the ground · F heal · C crouch, or slide at a sprint · WASD · SPACE · SHIFT · V camera · P pause'
+  tag:'WASD move · SPACE jump · SHIFT sprint · walk over a rock, CLICK or F throws it · E gives the potato · C crouch, hides your name · MOUSE look · V camera · ENTER chat · TAB scores · P pause',
+  royale:'CLICK shoot · RIGHT CLICK aim · R reload · Q or WHEEL switch gun · E take gun on the ground · T scope · F heal · C crouch or slide · WASD · SPACE · SHIFT · V camera · P pause'
 };
 var calm=matchMedia('(prefers-reduced-motion:reduce)');
 export function updateHUD(){
@@ -334,6 +334,7 @@ export function updateHUD(){
     if(!out){
       sub=!mine?(p&&blastHits(h,p)?'IN THE BLAST RING — get away from ':'Keep away from ')+h.name:G.passCd>0?'You can pass in '+G.passCd.toFixed(1)+'s':
         'Touch someone, or '+(isTouch()?'tap GIVE':'press E')+' close to them';
+      if(p&&p.cr)sub='Name hidden · '+sub;
       if(mylow)sub='Underground · '+sub;
       if(p&&p.stunT>0)sub='Stunned!';
       else if(rock)sub+=' · '+(isTouch()?'THROW':'CLICK')+' to throw your rock';
@@ -350,6 +351,8 @@ export function updateHUD(){
   setStyle($('rush'),'opacity',rush?(.15+.7*beat).toFixed(2):0);
   setText($('rushTxt'),rush?'GET RID OF IT!':'');
   setStyle($('rushTxt'),'transform','translate(-50%,-50%) scale('+(1+.09*Math.min(5,Math.max(0,rush-1))+(calm.matches?0:.06*beat)).toFixed(3)+')');
+  $('ui').classList.toggle('duck',G.mode==='tag'&&!out);
+  if(G.mode==='tag'&&p)$('duckBtn').classList.toggle('held',p.cr>0);
   $('ui').classList.toggle('hot',hold);$('giveBtn').classList.toggle('ready',!!got);
   setText($('hSub'),sub);
   setText($('hAlive'),alive+' · '+players.size+' players');

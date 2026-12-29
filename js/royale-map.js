@@ -6,11 +6,11 @@
 import {clamp,mulberry32} from './utils.js';
 
 /* The kinds of island. starts = starting places, pistols = one lies close to each of those,
-   extra = loot lying outside, guns = more guns further in, on top of a second one in every
+   extra = loot lying outside, scopes = scopes lying outside, on top of one in every other house, guns = more guns further in, on top of a second one in every
    house. The last two are for a Chaos lobby or a crowd: more weapons in all but none waiting
    at the start, so it is a scramble and some die without one (Josh, 2026-12-28).
    Everyone builds the island from its seed alone, so the seed says which kind it is. */
-const KINDS=[{starts:8,pistols:true,extra:24,guns:0},{starts:8,pistols:false,extra:24,guns:1},{starts:15,pistols:false,extra:34,guns:14}];
+const KINDS=[{starts:8,pistols:true,extra:24,scopes:5,guns:0},{starts:8,pistols:false,extra:24,scopes:5,guns:1},{starts:15,pistols:false,extra:34,scopes:9,guns:14}];
 export function islandSeed(seed,n,chaos){
   var k=n>8?2:chaos?1:0;
   return Math.floor(seed/8)*KINDS.length+k||KINDS.length+k;
@@ -145,6 +145,13 @@ function makeMap(seed){
   }
   /* where the zone ends: open ground, not too far out */
   M.final=spot(0,34,2.5,onLand)||{x:0,z:0};
+  /* scopes, last so that the rest of the island stays as it was */
+  var SC=['x3','dot','x6','dot','x3'];
+  M.houses.forEach(function(h,n){if(n%2===0)loot(SC[(n/2)%SC.length],h.x,h.z);});
+  for(i=0;i<kind.scopes;i++){
+    var q=spot(4,60,.9,onLand);if(!q)continue;
+    loot(SC[(i+1)%SC.length],q.x,q.z);taken.push({x:q.x,z:q.z,r:1.5});
+  }
   return M;
 }
 /* Walls are boxes. Doors sit in the middle of the two walls that face each other

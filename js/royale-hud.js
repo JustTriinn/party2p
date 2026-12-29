@@ -3,7 +3,7 @@ import {PAL} from './constants.js';
 import {$,clamp,now,setText,setStyle} from './utils.js';
 import {G,CAM,ME,players,me,aliveList,isOut} from './state.js';
 import {map,zoneAt,heightAt,HALF,CELL,VN} from './royale-map.js';
-import {GUNS,heldGun,swapFor,aimZoom,spreadOf,eyeY} from './royale.js';
+import {GUNS,SCOPES,heldGun,scopesFor,scopeView,swapFor,aimZoom,spreadOf,eyeY} from './royale.js';
 import {aimFrom} from './view.js';
 import {isTouch} from './ui.js';
 import {camera} from './renderer.js';
@@ -56,6 +56,7 @@ function hotbar(k){
     e.classList.toggle('sel',sel);
     setText(c[2],s?GUNS[g].name:sel?'FISTS':'EMPTY');
     setText(c[3],s?sel&&k.relT>0?'reload':s.m+' / '+s.s:'');
+    setText(c[4],s&&s.x?SCOPES[s.x].tag:'');
     c[3].classList.toggle('low',!!s&&s.m+s.s===0);
   }
   setText(box[2].lastChild,String(k.kits));
@@ -98,11 +99,17 @@ export function royaleHud(dt){
       $('gunBtn').classList.toggle('on',!!o||!!swap);
       setText($('gunBtn'),swap?'TAKE':'SWAP');
       $('aimBtn').classList.toggle('on',!!s);
+      $('scopeBtn').classList.toggle('on',scopesFor(k,s).length>1);
       setText($('fireBtn'),s?'FIRE':'PUNCH');
     }
   }else setText($('royTip'),'');
-  var scoped=!!mine&&aimZoom()===GUNS.sniper.zoom;
+  var sv=mine?scopeView():'',scoped=!!sv,held=mine&&heldGun(p);
   $('scope').classList.toggle('on',scoped);
+  if(scoped&&$('scope').dataset.x!==sv){
+    $('scope').dataset.x=$('crosshair').dataset.x=sv;setText($('scope').firstChild,sv==='own'?'4x':SCOPES[sv].tag);
+  }
+  /* the red dot sits in its frame on the gun, or alone in third person */
+  $('crosshair').classList.toggle('dot',!!held&&held.x==='dot'&&aimZoom()>0);
   $('crosshair').classList.toggle('scoped',scoped);
   /* third person: something between your bean and what you aim at would catch the shot */
   $('crosshair').classList.toggle('blocked',!!mine&&CAM.third&&!aimFrom(p,p.x,eyeY(p),p.z,CAM.yaw,CAM.pitch).clear);

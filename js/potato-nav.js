@@ -1,7 +1,7 @@
 /* party2p — Hot Potato bots (host only)
    The arena becomes a graph of 1 m cells, one node for every floor a cell has: the ground,
-   a roof, a bridge, a tunnel below. Links are walked, dropped down, or jumped (onto a low wall or a crate,
-   over the hole in a bridge). A few times a second one search from the holder gives the way
+   a roof, a bridge, a platform, a tunnel below. Links are walked, dropped down, or jumped (onto a low wall or a crate,
+   over the hole in a bridge or between uneven steps). A few times a second one search from the holder gives the way
    and the distance to everyone. The holder follows it to the nearest bean. The others pick
    the spot nearby that is furthest from the holder along the paths, not as the crow flies,
    and that they reach first. That is what gets them through tunnels and up stairs.
@@ -57,12 +57,17 @@ function build(){
         if(dh>.3&&dh<=1.4&&len===1&&!tagSolid(a.x,a.y+dh,a.z,.33))a.to.push([k,len+1.2,JUMPS]);
         else if(dh<-.3&&Math.abs(tagGround(b.x,a.y,b.z)-b.y)<.3&&!tagSolid(b.x,a.y,b.z,.33)&&(len===1||!tagSolid((a.x+b.x)/2,a.y,(a.z+b.z)/2,.33)))a.to.push([k,len+.35,FALL]);
       });
-      if(!flat&&len===1&&a.y>2)gapDirs.push([di,dj]);
+      if(!flat&&len===1&&a.y>.4)gapDirs.push([di,dj]);
     }
     gapDirs.forEach(function(d){
-      for(var s=2;s<=4;s++){
+      /* from one uneven step to the next, a metre away and higher or lower */
+      at(a.i+d[0]*2,a.j+d[1]*2).forEach(function(k){
+        var b=nodes[k],dh=b.y-a.y,hi=Math.max(a.y,b.y);
+        if(b.y>.4&&Math.abs(dh)>=.1&&dh<=1&&dh>=-1&&!tagSolid(a.x,hi,a.z,.33)&&!tagSolid((a.x+b.x)/2,hi,(a.z+b.z)/2,.33))a.to.push([k,3+Math.max(0,dh),GAP]);
+      });
+      if(a.y>2)for(var s=2;s<=4;s++){
         var hit=at(a.i+d[0]*s,a.j+d[1]*s).find(function(k){return Math.abs(nodes[k].y-a.y)<.1;});
-        if(hit!==undefined){if(!tagSolid((a.x+nodes[hit].x)/2,a.y+.4,(a.z+nodes[hit].z)/2,.33))a.to.push([hit,s+1,GAP]);break;}
+        if(hit!==undefined){if(!tagSolid((a.x+nodes[hit].x)/2,a.y,(a.z+nodes[hit].z)/2,.33))a.to.push([hit,s+1,GAP]);break;}
       }
     });
   });
@@ -148,7 +153,7 @@ function follow(p,b,dt){
   var dx=q[0]-p.x,dz=q[2]-p.z,l=Math.max(.01,Math.hypot(dx,dz)),ux=dx/l,uz=dz/l,jump=false,f=1;
   if(q[3]===JUMPS){jump=p.grounded&&l<1.7&&q[1]>p.y+.3;f=p.grounded?1:Math.min(1,l*2);}
   else if(q[3]===GAP){
-    jump=p.grounded&&l>1.2&&(tagGround(p.x+ux*.3,p.y,p.z+uz*.3)||0)<p.y-1;
+    jump=p.grounded&&l>1.2&&(tagGround(p.x+ux*.3,p.y,p.z+uz*.3)||0)<p.y-.4;
     if(!p.grounded)f=Math.min(1,l*2);
   }
   /* pushed off the path or stuck behind someone: hop, then think again */
@@ -172,6 +177,9 @@ export function potatoBot(p,dt,d){
   if(h===p){giveBot(p,b,dt,d.give);return chase(p,b,dt,d);}
   return flee(p,b,h,dt,d);
 }
+/* in the middle of a jump: stick to it. The nearest spot is then the ground below, and a new
+   way from there would turn the bot around in the air */
+function leaping(p,b){return !p.grounded&&b.path.length>0&&(b.path[0][3]===JUMPS||b.path[0][3]===GAP);}
 function preyOf(p){
   var f=field(p),prey=null,bw=1e9;
   /* until the potato can be passed on, leave the giver for last: two bots glued together
@@ -185,7 +193,7 @@ function preyOf(p){
 }
 function chase(p,b,dt,d){
   var prey=b.prey&&players.get(b.prey);
-  if(b.think<=0||!prey||!prey.alive){
+  if((b.think<=0&&!leaping(p,b))||!prey||!prey.alive){
     b.think=d.br*rnd(.4,.8);
     prey=preyOf(p);if(!prey)return [0,0,false];
     b.prey=prey.id;b.path=[];
@@ -207,7 +215,7 @@ function chase(p,b,dt,d){
   return follow(p,b,dt)||[dx/l,dz/l,false];
 }
 function flee(p,b,h,dt,d){
-  if(b.think<=0||(!b.path.length&&b.idle<=0)){
+  if((b.think<=0&&!leaping(p,b))||(!b.path.length&&b.idle<=0)){
     b.think=d.br*rnd(.6,1.2);
     var me=nodeOf(p),f=h?field(h):null,away=f?f.cost[me]:1e9;
     var late=h&&G.fuse<3.5,scared=h&&(away<13||(late&&tagUnder(h.y)===tagUnder(p.y)&&Math.hypot(h.x-p.x,h.z-p.z)<BLAST+3));

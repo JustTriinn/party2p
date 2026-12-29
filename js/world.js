@@ -606,6 +606,13 @@ function buildTag(seed){
     else{add(GEO.box,body,top,0,0,TOP-.3);contact(top.x,top.z,top.w,top.d);}
     add(GEO.box,stone('#d8c7ad',{tile:1.4,trim:hue,glow:.5}),top,.1,TOP-.3,TOP);
   });
+  /* ---- uneven steps: blocks in the crate colours with a pale top, the high ones on legs ---- */
+  m.ledges.forEach(function(t){
+    var hue=hues[t.hue],o=t.parts[0],y=o.y1,body=stone(BLOCK[hue],{tile:1.3});
+    if(t.legs)t.parts.slice(1).forEach(function(l){add(GEO.box,body,l,0,0,l.y1);add(GEO.box,sand,l,.16,0,.25);});
+    else{add(GEO.box,body,o,-.08,0,y-.2);contact(o.x,o.z,o.w,o.d);}
+    add(GEO.box,stone('#d8c7ad',{tile:1.4,trim:hue,glow:.5}),o,0,t.legs?o.y0:y-.22,y);
+  });
   /* ---- the bridge: planks on two beams, splintered where it broke ---- */
   m.bridges.forEach(function(g,n){
     var rng=mulberry32(m.seed+n*97+5),mid=0;

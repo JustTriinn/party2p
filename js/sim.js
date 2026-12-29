@@ -1,7 +1,7 @@
 /* party2p — sim module (split from the original single-file build) */
 import {PAL,MODES,DIFFS,GRID,NT,GOAL_Z,CHAOS_FUSE,PASS_CD,PASS_CD_FEW,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,LAVA_START,LAVA_GRIP,TILE_FALL} from './constants.js';
 import {clamp,rnd,pick,$} from './utils.js';
-import {G,S,CAM,players,me,aliveList,setPos,keys,touch,sprinting,ME,inRound,canCrouch,holdBoost,lastPace} from './state.js';
+import {G,S,CAM,players,me,aliveList,setPos,keys,touch,sprinting,ME,inRound,canCrouch,canSlide,holdBoost,lastPace} from './state.js';
 import {tileIJ,tileXZ,tileStay,groundAt,obstacles,course} from './world.js';
 import {NET,netEvent,netSend} from './net.js';
 import {TRACK_Z0,TRACK_Z1,SEC_N,sectionAt,checkpointZ} from './course.js';
@@ -728,7 +728,7 @@ export function simMe(dt){
   if(sprinting())spd*=1.18;
   if(G.mode==='freeze'&&p.finished)spd*=.7;
   if(canCrouch()){
-    var slid=p.cr===2,c=crouchStep(p,dt,crouch,sprinting()&&p.speed>SPD*.9,wx,wz,jump);
+    var slid=p.cr===2,c=crouchStep(p,dt,crouch,canSlide()&&sprinting()&&p.speed>SPD*.9,wx,wz,jump);
     if(c)spd=SPD*c;
     if(p.cr===2){wx=p.slx;wz=p.slz;}
     /* on a phone it is a tap, not a hold: up again after a slide or with a jump */

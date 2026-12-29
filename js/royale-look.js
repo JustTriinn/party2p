@@ -12,7 +12,7 @@ import {uTime} from './sky.js';
 import {stdA,soft} from './avatars.js';
 import {outline} from './outline.js';
 import {map,loadMap,heightAt,solidAt,houseAt,bushAt,zoneAt,HALF,CELL,VN,WALL,ROOM_H} from './royale-map.js';
-import {GUNS,heldGun,hiddenFrom,aimZoom} from './royale.js';
+import {GUNS,SCOPES,heldGun,hiddenFrom,aimZoom,scopeView} from './royale.js';
 
 var _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_p=new THREE.Vector3(),_s=new THREE.Vector3(),_a=new THREE.Vector3(),_b=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),FWD=new THREE.Vector3(0,0,1);
 var K=null;                                 /* shapes and materials, see kit() */
@@ -93,6 +93,28 @@ function gunShapes(){
     sniper:fuse([[B,wood,0,.0,.1,.065,.11,.6],[C,dark,0,.055,.72,.042,.78,.042,X],[C,mid,0,.06,1.13,.065,.1,.065,X],[B,wood,0,-.04,-.28,.06,.14,.32,.12],[C,dark,0,.15,.12,.07,.32,.07,X],[C,PAL.cyan,0,.15,.285,.06,.01,.06,X],[B,dark,0,-.1,.12,.045,.1,.1]])
   };
 }
+/* scopes, round their own middle, along +z; the foot goes down into the gun */
+function scopeShapes(){
+  var B=GEO.box,C=new THREE.CylinderGeometry(.5,.5,1,14),X=Math.PI/2,dark='#23252f',mid='#4d5263';
+  function tube(r,l,ring){
+    return fuse([[C,dark,0,0,0,r,l,r,X],[C,mid,0,0,l*.42,r*1.35,l*.22,r*1.35,X],[C,ring,0,0,l*.535,r*1.15,.01,r*1.15,X],[C,mid,0,0,-l*.42,r*1.2,l*.16,r*1.2,X],[C,ring,0,0,-l*.505,r,.01,r,X],
+      [C,mid,0,r*.6,0,.03,.035,.03],[B,dark,0,-.055,l*.2,.03,.1,.035],[B,dark,0,-.055,-l*.2,.03,.1,.035]]);
+  }
+  return {
+    dot:fuse([[B,dark,0,-.056,0,.124,.014,.09],[B,dark,0,.056,0,.124,.012,.05],[B,dark,-.056,0,0,.012,.112,.05],[B,dark,.056,0,0,.012,.112,.05],[B,PAL.red,0,.064,0,.03,.006,.03],[B,mid,0,-.09,0,.04,.07,.08]]),
+    x3:tube(.066,.22,PAL.amber),x6:tube(.078,.4,PAL.cyan)
+  };
+}
+/* where a scope sits on each gun: height, and how far forward. The height is the line of
+   sight when aiming, see viewGun() */
+var MOUNT={pistol:[.19,.02],shotgun:[.19,.06],rifle:[.19,.1],sniper:[.17,.12]};
+/* puts scope x (or none) on a gun mesh */
+function mountScope(gun,g,x){
+  var m=gun.userData.scope;
+  if(!m){if(!x)return;m=gun.userData.scope=new THREE.Mesh(kit().scopes[x],kit().std);gun.add(m);}
+  m.visible=!!(x&&g);if(!m.visible)return;
+  m.geometry=kit().scopes[x];m.castShadow=gun.castShadow;m.position.set(0,MOUNT[g][0],MOUNT[g][1]);
+}
 function kit(){
   if(K)return K;
   var B=GEO.box,S=GEO.sphere,cone=new THREE.ConeGeometry(.5,1,8),cyl=new THREE.CylinderGeometry(.5,.5,1,8);
@@ -100,11 +122,11 @@ function kit(){
   K.std=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.08});
   K.wood=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0,flatShading:true});
   K.leaf=leafMat();K.ground=groundMat();
-  K.guns=gunShapes();
+  K.guns=gunShapes();K.scopes=scopeShapes();
   K.items=Object.assign({
     med:fuse([[GEO.rbox,'#f4efe6',0,.16,0,.46,.32,.3],[B,PAL.red,0,.16,.151,.2,.065,.01],[B,PAL.red,0,.16,.151,.065,.2,.01],[B,PAL.red,0,.16,-.151,.2,.065,.01],[B,PAL.red,0,.16,-.151,.065,.2,.01],[B,'#c9c2b6',0,.35,0,.18,.05,.06]]),
     ammo:fuse([[GEO.rbox,'#4f6b3f',0,.14,0,.42,.28,.28],[B,MAP.gold,0,.2,0,.43,.05,.29],[cyl,MAP.gold,-.1,.33,0,.06,.16,.06],[cyl,MAP.gold,0,.33,0,.06,.16,.06],[cyl,MAP.gold,.1,.33,0,.06,.16,.06]])
-  },K.guns);
+  },K.guns,K.scopes);
   K.pine=fuse([[cyl,'#6d4a33',0,1.2,0,.42,2.6,.42],[cone,'#2c5f49',0,3.1,0,2.9,2.2,2.9],[cone,'#357256',0,4.2,0,2.3,1.9,2.3,0,.4],[cone,'#418663',0,5.2,0,1.6,1.7,1.6,0,.8]]);
   K.trunk=fuse([[cyl,'#7a5238',0,1.4,0,.4,3.2,.4],[cyl,'#7a5238',.35,2.7,0,.18,1.3,.18,0,0,-.7],[cyl,'#7a5238',-.3,2.8,.1,.16,1.2,.16,0,0,.6]]);
   K.crown=leafBall(3,150);K.bush=leafBall(8,130);
@@ -235,7 +257,7 @@ export function buildRoyale(seed,group,b){
   shaftMesh.renderOrder=5;
   showItems([]);
 }
-var TINT={med:PAL.acid,ammo:PAL.cyan};
+var TINT={med:PAL.acid,ammo:PAL.cyan,dot:PAL.violet,x3:PAL.violet,x6:PAL.violet};
 /* the loot on the ground changed */
 export function showItems(list){
   if(!itemMeshes)return;
@@ -277,11 +299,12 @@ export function royaleAvatar(p){
   if(!p.parts)return {hide:hide,noName:noName,armed:false};
   var a=p.parts;
   outline(p,out,PAL.red);
-  var g=p.r.g;
-  if(g!==a.gunKey){
-    a.gunKey=g;
+  var g=p.r.g,sk=g+' '+p.r.x;
+  if(sk!==a.gunKey){
+    a.gunKey=sk;
     if(!a.gun){a.gun=new THREE.Mesh(kit().guns.pistol,kit().std);a.gun.castShadow=true;a.gun.position.set(.2,.84,.42);a.gun.scale.setScalar(1.15);a.up.in.add(a.gun);}
     a.gun.visible=!!g;if(g)a.gun.geometry=kit().guns[g];
+    mountScope(a.gun,g,p.r.x);
   }
   return {hide:hide,noName:noName,armed:!!g};
 }
@@ -295,8 +318,8 @@ export function royaleFx(dt){
   for(var key in itemMeshes)count[key]=0;
   _q.setFromAxisAngle(UP,t*1.3);
   shown.forEach(function(o){
-    var im=itemMeshes[o.t],gun=!!GUNS[o.t],s=gun?1.45:1.25;if(count[o.t]>=60)return;
-    im.setMatrixAt(count[o.t]++,_m.compose(_p.set(o.x,o.y+(gun?.62:.42)+Math.sin(t*2+o.i)*.07,o.z),_q,_s.set(s,s,s)));
+    var im=itemMeshes[o.t],gun=!!GUNS[o.t],s=gun?1.45:SCOPES[o.t]?2.6:1.25;if(count[o.t]>=60)return;
+    im.setMatrixAt(count[o.t]++,_m.compose(_p.set(o.x,o.y+(gun||SCOPES[o.t]?.62:.42)+Math.sin(t*2+o.i)*.07,o.z),_q,_s.set(s,s,s)));
   });
   for(key in itemMeshes){itemMeshes[key].count=count[key];itemMeshes[key].instanceMatrix.needsUpdate=true;}
   /* tracers */
@@ -327,11 +350,11 @@ function viewGun(dt){
   var w=clamp(p.speed/SPD,0,1.2)*(p.grounded?1:0)*(1-aimT*.8),bx=Math.sin(t2()*5)*.012*w,by=Math.abs(Math.cos(t2()*5))*.014*w,busy=p.r.relT>0||p.r.healT>0?1:0;
   low=lerp(low,busy,clamp(dt*10,0,1));
   v.position.copy(camera.position);v.quaternion.copy(camera.quaternion);
-  if(g==='sniper'&&zoom&&aimT>.8){v.visible=false;return;}
+  if(scopeView()&&aimT>.8){v.visible=false;return;}
   var hm=stdA(soft(p.col),.42);K.vhands.forEach(function(h){h.material=hm;});
   K.vgun.visible=!!g;
   if(g){
-    K.vgun.geometry=K.guns[g];
+    K.vgun.geometry=K.guns[g];mountScope(K.vgun,g,s.x);
     K.vgun.position.set(lerp(.2,0,aimT)+bx,lerp(-.21,-.115,aimT)+by-drawT*.3-low*.16,lerp(-.3,-.28,aimT)+kickT*.05*JUMP[g]);
     K.vgun.rotation.set(-(kickT*.09*JUMP[g])+drawT*.7+low*.55,Math.PI,low*.4);K.vgun.scale.setScalar(.6);
     var len=g==='pistol'?.05:.3;

@@ -19,7 +19,7 @@ addEventListener('keydown',function(e){
   A.init();A.resume();
   var k=e.key.toLowerCase();
   /* ignore OS key-repeat for discrete actions (mute, pause, chat, spectate…) */
-  if(e.repeat&&['m','p','v','escape','enter','q','e','[',']','1','2','3','tab'].indexOf(k)>=0)return;
+  if(e.repeat&&['m','p','v','escape','enter','q','e','t','[',']','1','2','3','tab'].indexOf(k)>=0)return;
   if(typing()){
     if(k==='escape'){document.activeElement.blur();e.preventDefault();}
     if(k==='enter'&&document.activeElement===$('chatin')){sendChat($('chatin').value);$('chatin').value='';$('chatin').classList.remove('on');$('chatin').blur();e.preventDefault();}
@@ -48,7 +48,7 @@ addEventListener('keydown',function(e){
   }
   if(k==='e'&&G.mode==='tag'&&G.screen==='hud'){if(!e.repeat)givePress();return;}
   if(armed()){
-    var act={r:'reload',q:'next',e:'swap',f:'heal','1':'slot','2':'slot'}[k];
+    var act={r:'reload',q:'next',e:'swap',f:'heal',t:'scope','1':'slot','2':'slot'}[k];
     if(act){if(!e.repeat)royaleAct(act,k==='2'?1:0);return;}
   }
   if(G.screen==='hud'&&G.phase==='play'&&!isOut()&&['1','2','3'].indexOf(k)>=0)sendChat(QUICK[+k-1]);
@@ -163,13 +163,13 @@ function touchEnd(){stickEnd();touch.lookId=null;touch.jumpHeld=false;touch.fire
   });
   f.addEventListener('pointermove',lookMove);
   ['pointerup','pointercancel','lostpointercapture'].forEach(function(t){f.addEventListener(t,function(){touch.fire=false;});});
-  [['giveBtn',givePress],['aimBtn',function(){setAim(!aiming);}],['duckBtn',function(){touch.crouch=!touch.crouch;}],['healBtn',function(){royaleAct('heal');}],
+  [['giveBtn',givePress],['aimBtn',function(){setAim(!aiming);}],['duckBtn',function(){touch.crouch=!touch.crouch;}],['healBtn',function(){royaleAct('heal');}],['scopeBtn',function(){royaleAct('scope');}],
     ['gunBtn',function(){royaleAct($('gunBtn').textContent==='TAKE'?'swap':'next');}]].forEach(function(b){
     $(b[0]).addEventListener('pointerdown',function(e){e.preventDefault();A.init();A.resume();b[1]();});
   });
   $('pauseTouch').addEventListener('click',function(){G.paused=true;showScreen('pause');});
   /* no magnifier, text selection or page gestures while playing */
-  [canvas,j,f,$('giveBtn'),$('duckBtn'),$('aimBtn'),$('healBtn'),$('gunBtn')].forEach(function(n){n.addEventListener('touchstart',function(e){if(G.screen==='hud')e.preventDefault();},{passive:false});});
+  [canvas,j,f,$('giveBtn'),$('duckBtn'),$('aimBtn'),$('scopeBtn'),$('healBtn'),$('gunBtn')].forEach(function(n){n.addEventListener('touchstart',function(e){if(G.screen==='hud')e.preventDefault();},{passive:false});});
   document.addEventListener('visibilitychange',function(){if(document.hidden)touchEnd();});
 })();
 /* Keep a phone's screen on: watching or waiting in the lobby involves no touching,

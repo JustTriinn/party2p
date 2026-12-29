@@ -3,7 +3,7 @@ import {PAL,PCOLS,BOTNAMES,SPD} from './constants.js';
 import {clamp,lerp,angLerp,now,pick,lin} from './utils.js';
 import {scene} from './renderer.js';
 import {GEO,mesh} from './assets.js';
-import {G,CAM,ME,players,beans,mkPlayer,setPos,inRound,firstPerson,standUp,lastSeen} from './state.js';
+import {G,CAM,ME,players,beans,mkPlayer,setPos,inRound,firstPerson,standUp,lastSeen,nameHidden} from './state.js';
 import {groundAt} from './world.js';
 import {royaleAvatar} from './royale-look.js';
 import {outline} from './outline.js';
@@ -222,8 +222,8 @@ export function avatarUpdate(p,dt){
   var hidden=fpHide||close||(G.screen==='shop'&&p.id!==SHOP_ID)||(roy&&roy.hide)||p.spec||(!p.alive&&['countdown','play','results'].indexOf(G.phase)>=0);
   if(hidden){p.root.visible=false;p.shadow.visible=false;return;}
   p.root.visible=true;
-  /* no name across the view when you see yourself, or where royaleAvatar says it gives someone away */
-  p.tagSprite.visible=!(p.id===ME&&p.id===G.camTarget&&inRound())&&!(roy&&roy.noName);
+  /* no name across the view when you see yourself, where royaleAvatar says it gives someone away, or crouched in Hot Potato */
+  p.tagSprite.visible=!(p.id===ME&&p.id===G.camTarget&&inRound())&&!(roy&&roy.noName)&&!nameHidden(p);
   p.root.position.set(p.rx,p.ry,p.rz);p.root.rotation.y=p.ryaw*Math.PI/180;
   /* knocked over by a bar: a full somersault */
   p.spin=p.tum>0?(p.spin||0)+dt*11:0;

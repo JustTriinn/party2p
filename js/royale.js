@@ -34,6 +34,19 @@ export const GUNS={
   rifle:  {name:'RIFLE',  dmg:14,head:1.5,rate:.12,mag:30,res:60,rel:1.8,spr:1.7,aim:.5, mv:2.4,mva:1.4,heat:.22,pel:1,close:1.15,pb:5,pe:11,near:22,far:65,fall:.5,zoom:50,kick:.8,auto:true},
   sniper: {name:'SNIPER', dmg:40,head:1.875,rate:1.25,mag:4,res:8, rel:2.4,spr:3.0,aim:.03,mv:4.0,mva:2.6,heat:0, pel:1,close:2.55,pb:4,pe:8,near:45,far:110,fall:.75,zoom:20,kick:6,auto:false}
 };
+/* Scopes lie on the island (Josh, 2026-12-29). Once found, a scope is yours for the round and
+   works on every gun in its `on` list; T goes through the ones that fit the gun in hand.
+   zoom = field of view when aiming (the red dot instead takes a share, `near`, of the gun's own);
+   aim = times the spread standing still (not for the shotgun, whose pellets spread as before);
+   mva = times what moving adds; full = you look through the tube, like the sniper's own 4x */
+export const SCOPES={
+  dot:{name:'RED DOT', tag:'DOT',near:.84,aim:.8,mva:.6, full:false,on:['pistol','shotgun','rifle']},
+  x3: {name:'3x SCOPE',tag:'3x', zoom:29, aim:.6,mva:1.2,full:true, on:['pistol','rifle','sniper']},
+  x6: {name:'6x SCOPE',tag:'6x', zoom:14.6,aim:.4,mva:1.5,full:true, on:['rifle','sniper']}
+};
+export const SKEYS=Object.keys(SCOPES);
+/* what goes on a gun by itself when found: the first one you have */
+const SUITS={pistol:['dot','x3'],shotgun:['dot'],rifle:['x3','dot','x6'],sniper:['x6']};
 export const GKEYS=Object.keys(GUNS),FIST={dmg:22,rate:.5,reach:2.3};
 export const KITS_MAX=3,HEAL=50,HEAL_T=2,REVEAL_T=3,RANGE=150;
 var REACH=1.35,SWAP_REACH=2.1;
@@ -42,9 +55,28 @@ var nextItem=1,nextNet=0;
 var hitAt={};                               /* where my last shot met each player, for the damage numbers */
 
 export function newKit(){
-  return {hp:100,slots:[null,null],cur:0,kits:0,shotT:0,relT:0,healT:0,reveal:0,kills:0,dealt:0,g:null,shots:0,hurtT:9,zoneT:0,mv:0,heat:0};
+  return {hp:100,slots:[null,null],cur:0,kits:0,shotT:0,relT:0,healT:0,reveal:0,kills:0,dealt:0,g:null,x:null,sc:{},shots:0,hurtT:9,zoneT:0,mv:0,heat:0};
 }
 export function heldGun(p){return p&&p.r?p.r.slots[p.r.cur]:null;}
+/* ---- scopes. r.sc = the ones p has found; a gun's x = the one on it, '' = taken off by
+   hand, not set = never had one ---- */
+function known(k){return typeof k==='string'&&Object.prototype.hasOwnProperty.call(SCOPES,k);}
+/* everything T goes through for this gun, its own sights ('') included */
+export function scopesFor(r,s){
+  return s?[''].concat(SKEYS.filter(function(k){return r.sc[k]&&SCOPES[k].on.indexOf(s.g)>=0;})):[''];
+}
+function fitScopes(r){
+  r.slots.forEach(function(s){
+    if(s&&s.x==null)s.x=SUITS[s.g].find(function(k){return r.sc[k];})||null;
+  });
+}
+function setScope(p,k){
+  var r=p.r,s=heldGun(p);
+  if(!s||typeof k!=='string'||scopesFor(r,s).indexOf(k)<0||(s.x||'')===k)return;
+  s.x=k;if(p.id===ME)A.sfx('switch');
+}
+/* what others see p holding */
+function showHeld(p){var s=heldGun(p);p.r.g=s?s.g:null;p.r.x=s&&s.x||null;}
 /* on every client, at the start of a round. n = players in it */
 export function startRoyale(seed){
   loadMap(seed);G.zt=0;items=[];hitAt={};nextItem=1;nextNet=0;aiming=false;
@@ -58,24 +90,24 @@ function makeItem(t,x,y,z,m,s){
 }
 /* everything a guest who joins mid-round has to know */
 export function royaleState(){
-  return {zt:G.zt,items:items,kits:Array.from(players.values()).filter(function(p){return p.r;}).map(function(p){return [p.id,Math.ceil(p.r.hp),p.r.g];})};
+  return {zt:G.zt,items:items,kits:Array.from(players.values()).filter(function(p){return p.r;}).map(function(p){return [p.id,Math.ceil(p.r.hp),p.r.g,p.r.x];})};
 }
 export function restoreRoyale(s){
   startRoyale(G.lavaSeed);
   if(!s)return;
   G.zt=+s.zt||0;items=(s.items||[]).filter(goodItem);showItems(items);
-  (s.kits||[]).forEach(function(k){var p=players.get(k[0]);if(p){p.r=newKit();p.r.hp=k[1];p.r.g=k[2];}});
+  (s.kits||[]).forEach(function(k){var p=players.get(k[0]);if(p){p.r=newKit();p.r.hp=k[1];p.r.g=k[2];p.r.x=known(k[3])?k[3]:null;}});
 }
-function goodItem(o){return o&&(GUNS[o.t]||o.t==='ammo'||o.t==='med')&&isFinite(o.x+o.y+o.z);}
+function goodItem(o){return o&&(GUNS[o.t]||known(o.t)||o.t==='ammo'||o.t==='med')&&isFinite(o.x+o.y+o.z);}
 /* the part of a snapshot this mode adds */
 export function royaleSnap(){
-  return {zt:+G.zt.toFixed(2),k:aliveList().filter(function(p){return p.r;}).map(function(p){return [p.id,Math.ceil(p.r.hp),p.r.g?GKEYS.indexOf(p.r.g):-1];})};
+  return {zt:+G.zt.toFixed(2),k:aliveList().filter(function(p){return p.r;}).map(function(p){return [p.id,Math.ceil(p.r.hp),p.r.g?GKEYS.indexOf(p.r.g):-1,p.r.x?SKEYS.indexOf(p.r.x):-1];})};
 }
 export function takeSnap(s){
   G.zt=s.zt;
   s.k.forEach(function(k){
     var p=players.get(k[0]);if(!p||!p.r)return;
-    p.r.hp=k[1];if(p.id!==ME)p.r.g=GKEYS[k[2]]||null;
+    p.r.hp=k[1];if(p.id!==ME){p.r.g=GKEYS[k[2]]||null;p.r.x=SKEYS[k[3]]||null;}
   });
 }
 
@@ -139,7 +171,9 @@ export function power(g,dist){
    worse with every quick shot, steadier crouched */
 export function spreadOf(p,aimed){
   var s=heldGun(p),g=s&&GUNS[s.g],r=p.r;if(!g)return 0;
-  return (aimed?g.aim+g.mva*r.mv+r.heat*.6:g.spr+g.mv*r.mv+r.heat)*(p.cr===1?.6:1);
+  /* a scope steadies the aim; bots only wear theirs, they are tuned without */
+  var sc=!p.bot&&SCOPES[s.x]||null,a=sc&&g.pel===1?sc.aim:1,m=sc?sc.mva:1;
+  return (aimed?g.aim*a+g.mva*m*r.mv+r.heat*.6:g.spr+g.mv*r.mv+r.heat)*(p.cr===1?.6:1);
 }
 /* Fire what p holds. yaw/pitch = aim; aimed = looking down the sights; for bots,
    miss = extra spread in degrees. False when it could not. */
@@ -232,6 +266,7 @@ function dropAll(p){
   var r=p.r,out=[];
   r.slots.forEach(function(s){if(s)out.push([s.g,s.m,s.s]);});
   for(var i=0;i<r.kits;i++)out.push(['med']);
+  SKEYS.forEach(function(k){if(r.sc[k])out.push([k]);});
   /* never leave nothing: an ammo box for whoever wins the fight */
   out.push(['ammo']);
   var n=out.length;
@@ -240,17 +275,18 @@ function dropAll(p){
     if(!clearLine(p.x,p.y+.8,p.z,x,p.y+.8,z)){x=p.x;z=p.z;}
     return makeItem(o[0],+x.toFixed(2),+surfaceAt(x,p.y,z).toFixed(2),+z.toFixed(2),o[1],o[2]);
   }));
-  r.slots=[null,null];r.kits=0;
+  r.slots=[null,null];r.kits=0;r.sc={};
 }
 function putDown(list){netEvent('drop',{l:list});}
 function tellKit(p){
   if(p.bot||p.id===ME)return;
-  var r=p.r;netSend(NET.conns.get(p.id),{t:'ev',k:'inv',s:r.slots,c:r.cur,n:r.kits,sh:r.shots,hp:Math.ceil(r.hp)});
+  var r=p.r;netSend(NET.conns.get(p.id),{t:'ev',k:'inv',s:r.slots,c:r.cur,n:r.kits,x:r.sc,sh:r.shots,hp:Math.ceil(r.hp)});
 }
 /* what would p get out of this item just by walking over it? false for nothing */
 export function wants(p,o){
   var r=p.r;
   if(o.t==='med')return r.kits<KITS_MAX;
+  if(known(o.t))return !r.sc[o.t];
   if(o.t==='ammo')return r.slots.some(function(s){return s&&s.s<GUNS[s.g].res*2;});
   var same=r.slots.find(function(s){return s&&s.g===o.t;});
   return same?same.s<GUNS[o.t].res*2&&o.m+o.s>0:!r.slots[0]||!r.slots[1];
@@ -258,6 +294,7 @@ export function wants(p,o){
 function takeItem(p,o){
   var r=p.r;
   if(o.t==='med')r.kits++;
+  else if(known(o.t))r.sc[o.t]=1;
   else if(o.t==='ammo')r.slots.forEach(function(s){if(s)s.s=Math.min(GUNS[s.g].res*2,s.s+Math.ceil(GUNS[s.g].res*.5));});
   else{
     var same=r.slots.find(function(s){return s&&s.g===o.t;});
@@ -267,6 +304,7 @@ function takeItem(p,o){
       r.slots[k]={g:o.t,m:o.m,s:o.s};
     }
   }
+  fitScopes(r);
   netEvent('take',{i:o.i,id:p.id});tellKit(p);
 }
 /* the gun on the ground that E would swap for the one in hand */
@@ -282,7 +320,7 @@ export function swapFor(p){
 function swapGun(p){
   var o=swapFor(p),r=p.r;if(!o)return;
   var s=r.slots[r.cur];
-  r.slots[r.cur]={g:o.t,m:o.m,s:o.s};r.relT=0;r.shotT=.35;
+  r.slots[r.cur]={g:o.t,m:o.m,s:o.s};r.relT=0;r.shotT=.35;fitScopes(r);
   netEvent('take',{i:o.i,id:p.id});
   putDown([makeItem(s.g,o.x,o.y,o.z,s.m,s.s)]);tellKit(p);
 }
@@ -304,6 +342,7 @@ export function startHeal(p){
 export function royaleAct(a,v){
   var p=me();if(!p||!p.r||!p.alive||p.spec||G.phase!=='play'||G.mode!=='royale')return;
   if(a==='next'){a='slot';v=1-p.r.cur;}
+  if(a==='scope'){var fits=scopesFor(p.r,heldGun(p));if(fits.length<2)return;v=fits[(fits.indexOf(heldGun(p).x||'')+1)%fits.length];}
   if(a==='swap'){if(!swapFor(p))return;if(NET.role==='host')swapGun(p);}
   else doAct(p,a,v);
   if(NET.role==='guest')netSend(NET.hostConn,{t:'ev',k:'act',a:a,v:v});
@@ -312,6 +351,7 @@ function doAct(p,a,v){
   if(a==='reload')startReload(p);
   else if(a==='slot')setSlot(p,v?1:0);
   else if(a==='heal')startHeal(p);
+  else if(a==='scope')setScope(p,v);
 }
 /* host: a guest did something */
 export function royaleFromGuest(p,d){
@@ -361,7 +401,13 @@ export var aiming=false;
 export function setAim(v){aiming=v;}
 export function aimZoom(){
   var p=me();if(!aiming||G.mode!=='royale'||!p||!p.alive||p.spec||!p.r||p.r.relT>0||G.camTarget!==ME)return 0;
-  var s=heldGun(p);return s?GUNS[s.g].zoom:0;
+  var s=heldGun(p),c=s&&SCOPES[s.x];return !s?0:!c?GUNS[s.g].zoom:c.zoom||GUNS[s.g].zoom*c.near;
+}
+/* looking through a tube: 'own' for the one every sniper has, else the key of the scope */
+export function scopeView(){
+  if(!aimZoom())return '';
+  var s=heldGun(me()),c=SCOPES[s.x];
+  return c?c.full?s.x:'':s.g==='sniper'?'own':'';
 }
 /* ---- recoil: a shot throws the view up over a few frames, and most of that comes back
    down by itself. Pulling the mouse down against it counts towards that. ---- */
@@ -398,7 +444,7 @@ export function royaleMe(dt){
   tilt=Math.abs(tilt)<.05?0:tilt*Math.exp(-5*dt);
   recoilStep(dt);
   if(NET.role!=='host')kitTime(p,dt);
-  p.r.g=heldGun(p)?heldGun(p).g:null;
+  showHeld(p);
   var down=(IN.fire||touch.fire)&&!typing()&&!G.paused&&G.phase==='play',s=heldGun(p);
   /* only the rifle keeps firing while held; on touch, and with fists, everything does */
   if(down&&(!trigger||isTouch()||!s||GUNS[s.g].auto)){
@@ -439,7 +485,7 @@ export function royaleHost(dt){
   alive.forEach(function(p){
     if(!p.r)return;
     kitTime(p,dt);
-    var s=heldGun(p);p.r.g=s?s.g:null;
+    showHeld(p);
     if(Math.hypot(p.x-z.x,p.z-z.z)>z.r)hurt(p,bite*dt*fast,null,false,'zone');
     if(!look||!p.alive)return;
     for(var i=items.length-1;i>=0;i--){
@@ -453,7 +499,6 @@ export function royaleTick(dt){
   players.forEach(function(p){
     if(p.cr===2&&!p.wasSlide)slideFx(p);
     p.wasSlide=p.cr===2;
-    p.low=lerp(p.low,p.cr?1:0,clamp(dt*13,0,1));
     if(!p.r)return;
     p.hid=p.alive&&inRound()&&!!bushAt(p.x,p.z)&&p.y-heightAt(p.x,p.z)<.5;
     p.r.reveal=Math.max(0,p.r.reveal-dt);
@@ -461,6 +506,10 @@ export function royaleTick(dt){
   if(NET.role!=='host')G.zt+=dt;            /* the next snapshot puts it right */
 }
 /* ---- events ---- */
+function scopeNews(t){
+  var c=SCOPES[t],r=me().r,armed=r.slots.some(function(s){return s;}),fits=r.slots.some(function(s){return s&&c.on.indexOf(s.g)>=0;});
+  return 'Picked up: '+c.name.replace('RED DOT','red dot').replace('SCOPE','scope')+(fits?isTouch()?', tap SCOPE to change':', T to change scope':armed?', does not fit your gun':', fits: '+c.on.join(', '));
+}
 export function royaleEvent(d){
   var p=players.get(d.id),i;
   switch(d.k){
@@ -488,14 +537,20 @@ export function royaleEvent(d){
       d.l.filter(goodItem).forEach(function(o){items.push(o);nextItem=Math.max(nextItem,o.i+1);});showItems(items);break;
     case 'take':
       i=items.findIndex(function(o){return o.i===d.i;});if(i<0)return;
-      if(d.id===ME){var t=items[i].t;toast(t==='med'?'Picked up a medkit':t==='ammo'?'Picked up ammo':'Picked up: '+GUNS[t].name.toLowerCase(),t==='med'?PAL.acid:PAL.amber);A.sfx('pickup');}
+      if(d.id===ME){var t=items[i].t;toast(t==='med'?'Picked up a medkit':t==='ammo'?'Picked up ammo':known(t)?scopeNews(t):'Picked up: '+GUNS[t].name.toLowerCase(),t==='med'?PAL.acid:known(t)?PAL.cyan:PAL.amber);A.sfx('pickup');}
       items.splice(i,1);showItems(items);break;
     case 'inv':
       p=me();if(!p||!p.r)return;
       var had=heldGun(p);
       /* shots of mine the host had not seen yet when it wrote this */
       var late=Math.max(0,p.r.shots-d.sh);
-      p.r.slots=[0,1].map(function(k){var s=d.s[k];return s&&GUNS[s.g]?{g:s.g,m:s.m,s:s.s}:null;});
+      var mine=p.r.slots;
+      p.r.slots=[0,1].map(function(k){
+        var s=d.s[k],w=mine[k];if(!s||!GUNS[s.g])return null;
+        /* the scope I chose myself counts, the host may not have heard yet */
+        return {g:s.g,m:s.m,s:s.s,x:w&&w.g===s.g&&w.x!=null?w.x:known(s.x)||s.x===''?s.x:null};
+      });
+      p.r.sc={};SKEYS.forEach(function(k){if(d.x&&d.x[k])p.r.sc[k]=1;});
       p.r.cur=d.c?1:0;p.r.kits=d.n;p.r.hp=d.hp;
       var s=heldGun(p);
       if(s&&had&&had.g===s.g)s.m=Math.max(0,s.m-late);else p.r.relT=0;

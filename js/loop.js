@@ -81,7 +81,8 @@ function tick(dt){
     }else if(NET.role==='guest'&&G.cd<-.6)G.phase='play';
   }else if(G.phase==='play'&&!soloPause){
     if(G.mode==='race')raceClock(gdt);
-    simMe(gdt);rocksTick(gdt);giveTick(gdt);
+    simMe(gdt);players.forEach(function(p){p.low=lerp(p.low,p.cr?1:0,clamp(gdt*13,0,1));});
+    rocksTick(gdt);giveTick(gdt);
     if(G.mode==='royale'){royaleTick(gdt);royaleMe(gdt);}
     if(NET.role==='host'){
       G.timer-=gdt;simBots(gdt);hostModes(gdt);
