@@ -166,6 +166,7 @@ const NEWS=[
   ]},
   {version:'0.1.1',date:'27 December',small:[
     'Joining works on more networks, also on mobile data.',
+    '“its working now between phone and pc omg”',
     'One clear message when a party ends, not two.',
     'You no longer pop back up after falling through a tile.',
     'Join in the middle of a round and you see which tiles are about to fall.'
