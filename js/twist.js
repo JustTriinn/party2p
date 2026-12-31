@@ -21,7 +21,7 @@ export const TWISTS={
   fog:{name:'THICK FOG',say:'You only see what is close',modes:['tile','tag','lava','race','hill','royale'],play:true},
   bumper:{name:'BUMPER BEANS',say:'Run into people to send them flying',modes:['tile','craze','hill'],play:true},
   gift:{name:'STARTER ITEM',say:'',modes:['tag','royale'],play:true},
-  heads:{name:'BIG HEADS',say:'It changes nothing else',modes:['tile','freeze','tag','lava','race','craze','hill']},
+  heads:{name:'BIG HEADS',say:'Everyone has a huge head. Just for fun',modes:['tile','freeze','tag','lava','race','craze','hill']},
   points:{name:'DOUBLE POINTS',say:'Every place is worth twice as much',modes:MKEYS}
 };
 

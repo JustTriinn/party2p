@@ -368,8 +368,9 @@ export function updateHUD(){
   var rock=hasRock();
   $('ui').classList.toggle('rocky',rock);setText($('fireBtn'),rock?'THROW':G.mode==='hill'?'SHOVE':roy&&roy.fists?'PUNCH':'FIRE');
   $('ui').classList.toggle('koth',G.mode==='hill');$('fireBtn').classList.toggle('wait',G.mode==='hill'&&!!me()&&me().shT>0);
-  setText($('hMode'),'ROUND '+(G.ridx+1)+'/'+Math.max(1,G.order.length)+' · '+m.name+(G.twist?' · '+twistName():''));
+  setText($('hMode'),'ROUND '+(G.ridx+1)+'/'+Math.max(1,G.order.length)+' · '+m.name);
   setStyle($('hMode'),'color',m.col);
+  setText($('hTwist'),G.twist?'TWIST: '+twistName():'');
   $('ui').classList.toggle('titled',G.phase==='countdown');
   var t=Math.max(0,G.timer),tEl=$('hTimer');
   setText(tEl,roy?roy.left+' LEFT':Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'));

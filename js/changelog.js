@@ -20,6 +20,9 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.8.5 BETA',date:'31 December',small:[
+    'A twist round now says TWIST ROUND big, with what it changes.'
+  ]},
   {version:'0.8.4 BETA',date:'31 December',new:[
     ['Every gamemode','Crouch and slide everywhere. Hold C, or tap CROUCH on a phone.',
       'Press it while you sprint to slide: a quick burst forward.',
