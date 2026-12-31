@@ -2,7 +2,6 @@
    One colour code throughout: pink and white stripes knock you over, yellow and
    white carries you, blue is in the way, and everything pale is floor.
    Bars and platforms are redrawn every frame from the race clock (raceFx). */
-import {PAL} from './constants.js';
 import {lin,mulberry32} from './utils.js';
 import {G} from './state.js';
 import {GEO,glow} from './assets.js';
@@ -12,7 +11,7 @@ import {course,rideAt,barAngle,LEG_X,LEG_Y,FINISH_Z,BAR_LOW,BAR_HIGH,BAR_THICK,P
 var _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_p=new THREE.Vector3(),_s=new THREE.Vector3(1,1,1),_o=new THREE.Vector3(1,1,1),UP=new THREE.Vector3(0,1,0);
 /* top and side of the floors of each leg */
 var DECK=[['#ecdcc2','#e2795f'],['#cfe5da','#3f9e95'],['#dcd2ee','#7d63c4']];
-var PINK='#f0287f',WHITE='#f4eee6',YELLOW='#ffc02e',BLUE='#3b78c9',PALE='#dfe9f2';
+var PINK='#f0287f',WHITE='#f4eee6',YELLOW='#ffc02e',BLUE='#3b78c9';
 
 /* smooth painted surface with a pattern in metres, whatever the size of the piece.
    stripe: slanted bands of width `size`; check: squares on top, plain sides */
@@ -178,7 +177,7 @@ export function buildRace(group,b){
 
   /* moving pieces */
   var parts={};
-  function part(of,geo,mat,x,y,z,sx,sy,sz,ry,still){
+  function part(of,geo,mat,x,y,z,sx,sy,sz,ry){
     var key=geo.id+'_'+mat.id,q=parts[key]||(parts[key]={geo:geo,mat:mat,m:[],of:[]});
     q.m.push(new THREE.Matrix4().compose(_p.set(x,y,z),_q.setFromAxisAngle(UP,ry||0),_s.set(sx,sy,sz)));q.of.push(of);
   }

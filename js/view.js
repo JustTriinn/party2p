@@ -5,7 +5,7 @@
    Shots and rocks still leave from the bean: aimFrom() turns what the crosshair points at
    into the direction from there, so whatever stands in front of the bean stops them. */
 import {clamp,lerp} from './utils.js';
-import {S,G,CAM,LOW,players} from './state.js';
+import {S,G,CAM,players} from './state.js';
 import {obstacles} from './world.js';
 import {rayWorld} from './royale-map.js';
 import {hillRay} from './hill-map.js';

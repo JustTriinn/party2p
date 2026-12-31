@@ -9,8 +9,8 @@
    Fall in the water and you start again from the beginning.
    race-look.js draws all this, race-bots.js runs the bots. */
 import {GRAV,JUMP,PAL,MODES} from './constants.js';
-import {clamp,mulberry32} from './utils.js';
-import {G,CAM,ME,players,setPos,partList} from './state.js';
+import {clamp,mulberry32,nearby,shuffled} from './utils.js';
+import {G,CAM,ME,setPos,partList} from './state.js';
 import {bumpMove,bumpReset,onBump} from './bump.js';
 import {burst} from './confetti.js';
 import {A} from './audio.js';
@@ -129,11 +129,6 @@ const KINDS={
     }
   }
 };
-function shuffled(a,rng){
-  a=a.slice();
-  for(var i=a.length-1;i>0;i--){var j=(rng()*(i+1))|0,t=a[i];a[i]=a[j];a[j]=t;}
-  return a;
-}
 /* {solid: things that stand still, bars, rides, ways: the bots' route, kinds} */
 export let course=null;
 export function raceCourse(seed){
@@ -198,7 +193,7 @@ export function raceCourse(seed){
 }
 function mid(w){return w.rides?w.rides[0].x:w.xs.reduce(function(a,b){return a+b;},0)/w.xs.length;}
 /* the course for this round; returns what stands still, for the camera and shadows */
-export function loadRace(seed){course=raceCourse(seed);return course.solid;}
+export function loadRace(seed){course=raceCourse(seed);course.near=nearby({solid:course.solid},3);return course.solid;}
 
 /* ---- where things are at race time t ---- */
 export function rideAt(o,t,axis){
@@ -216,9 +211,9 @@ function over(o,x,z,ox,oz,room){
 var under={ride:null};
 function support(x,y,z,t,fell,foot){
   foot=foot||FOOT;
-  var best=null,i,o,h;under.ride=null;
-  for(i=0;i<course.solid.length;i++){
-    o=course.solid[i];h=o.h;
+  var best=null,i,o,h,still=course.near(x,z).solid;under.ride=null;
+  for(i=0;i<still.length;i++){
+    o=still[i];h=o.h;
     if((best===null||h>best)&&(y>=h-.34||(fell!=null&&fell>=h))&&over(o,x,z,o.x,o.z,foot))best=h;
   }
   for(i=0;i<course.rides.length;i++){
@@ -285,7 +280,8 @@ function step(p,h,wx,wz,speed,t){
   var k=clamp(h*(p.tum>0?1.6:12),0,1);
   p.vx+=(wx*speed-p.vx)*k;p.vz+=(wz*speed-p.vz)*k;
   p.x+=p.vx*h;p.z+=p.vz*h;bumpMove(p,h);
-  for(i=0;i<course.solid.length;i++){o=course.solid[i];pushOut(p,o,o.x,o.z,o.h);}
+  var still=course.near(p.x,p.z).solid;
+  for(i=0;i<still.length;i++){o=still[i];pushOut(p,o,o.x,o.z,o.h);}
   for(i=0;i<course.rides.length;i++){
     o=course.rides[i];
     if(Math.abs(p.z-o.z)<8&&Math.abs(p.x-o.x)<8)pushOut(p,o,rideAt(o,t,'x'),rideAt(o,t,'z'),rideAt(o,t,'y'));

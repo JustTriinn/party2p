@@ -26,7 +26,7 @@ export const MODES={
   tag:{name:'HOT POTATO',col:PAL.magenta,time:95,tag:'Pass the potato before it bursts — throw rocks to stun, stay out of its blast ring'},
   lava:{name:'FLOOR IS LAVA',col:PAL.orange,time:85,last:15,tag:'A new parkour tower each round — reach the summit, first one up wins'},
   race:{name:'MAD DASH',col:PAL.cyan,time:150,last:60,tag:'Race to the finish — fall in and you start over'},
-  craze:{name:'COLOR CRAZE',col:PAL.violet,time:180,by:'Tiss',tag:'A color is called — get to its square before the others drop'},
+  craze:{name:'COLOR CRAZE',col:PAL.violet,time:180,by:'Tiss',tag:'A color is called — get to one of its squares before the rest drop'},
   hill:{name:'KING OF THE HILL',col:'#ffc83c',time:120,tag:'Take the hilltop and keep it — first to hold the crown for 25 seconds wins'},
   /* no clock: the zone closes completely after about two and a half minutes. time is only a backstop */
   royale:{name:'LAST MAN STANDING',col:PAL.acid,time:900,tag:'Find a gun, stay inside the zone — last one alive wins'}
@@ -41,14 +41,14 @@ export const MKEYS=['tile','freeze','tag','lava','race','craze','hill','royale']
 /* rock = rocks thrown by Hot Potato bots: wait = seconds they take to aim, off = degrees they miss by */
 /* give = seconds someone must be in reach before a Hot Potato bot hands it over from a distance */
 /* dash = MAD DASH bots, see race-bots.js */
-/* craze = COLOR CRAZE: run = seconds to reach the first called color, less = seconds less on
-   each floor after it; the rest is for its bots, see craze-bots.js */
+/* craze = COLOR CRAZE: run = seconds to reach the first called color, less = the share of it
+   that goes on each floor after it; the rest is for its bots, see craze-bots.js */
 /* hill = KING OF THE HILL bots, see hill-bots.js */
 /* tempo = how fast the whole game runs, for everyone in it (it used to be its own setting) */
 export const DIFFS={
-  chill:{tempo:.85,bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rock:{wait:1.1,off:9},give:.9,rise:.125,slip:.1,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},craze:{run:6,less:.38,see:.8,slip:.1,leap:.3},hill:{react:1,off:26,push:.82,pace:1.1,pads:.2},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
-  classic:{tempo:1,bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rock:{wait:.7,off:5.5},give:.55,rise:.175,slip:.055,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},craze:{run:5.1,less:.34,see:.55,slip:.06,leap:.6},hill:{react:.6,off:14,push:.95,pace:1.2,pads:.4},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
-  chaos:{tempo:1.18,bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rock:{wait:.4,off:3},give:.3,rise:.24,slip:.028,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},craze:{run:4.3,less:.29,see:.4,slip:.03,leap:.9},hill:{react:.32,off:7,push:1.08,pace:1.16,pads:.6},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
+  chill:{tempo:.85,bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rock:{wait:1.1,off:9},give:.9,rise:.125,slip:.1,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},craze:{run:4.2,less:.10,see:.8,slip:.1,leap:.3},hill:{react:1.6,off:26,push:.55,pace:1.1,pads:.2},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
+  classic:{tempo:1,bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rock:{wait:.7,off:5.5},give:.55,rise:.175,slip:.055,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},craze:{run:3.6,less:.12,see:.55,slip:.06,leap:.6},hill:{react:1.1,off:14,push:.68,pace:1.2,pads:.4},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
+  chaos:{tempo:1.18,bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rock:{wait:.4,off:3},give:.3,rise:.24,slip:.028,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},craze:{run:3,less:.12,see:.4,slip:.03,leap:.9},hill:{react:.6,off:7,push:.85,pace:1.16,pads:.6},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
 };
 /* What happens when two players run into each other, see bump.js. They are solid in
    every mode; hit 0 means nothing more than that.
@@ -83,22 +83,28 @@ export const TILE_FALL=1.5;   /* seconds from the first step on a TNT Run tile u
 /* how hard you brake on a Floor is Lava pad: you slide speed/LAVA_GRIP metres. 12 is what most
    other modes do and what bots do here (Josh, 2026-12-29: it felt like gliding off) */
 export const LAVA_GRIP=35;
-/* PASS_CD = seconds before the new holder can pass the potato on, PASS_CD_FEW the
-   same with three beans or fewer left */
-/* GIVE = metres within which the holder can give the potato away with a button (Josh, 2026-12-29);
+/* ---- Hot Potato ---- */
+/* seconds before the new holder can pass the potato on; _FEW with three beans or fewer left */
+export const PASS_CD=2.8,PASS_CD_FEW=1.4;
+/* metres within which the holder can give the potato away with a button (Josh, 2026-12-29);
    touching passes it by itself, see give.js */
 export const GIVE=3;
 /* The holder's screen flashes, with big text, once they have held the potato for HURRY_HELD
    seconds (Josh, 2026-12-29), or once it bursts within HURRY_LEFT. 0 turns either one off */
 export const HURRY_HELD=5,HURRY_LEFT=0;
-/* BLAST = metres around the holder that go out with them when the potato bursts */
-/* CHAOS_FUSE = seconds longer that each potato cooks on the big map of a Chaos lobby (Josh, 2026-12-29) */
-/* CHAOS_HOLD = how much faster still whoever holds the potato runs in a Chaos lobby, bots too (Josh, 2026-12-28) */
-/* UNDER_MIN = Hot Potato has tunnels under the ground with more players and bots than this (Josh, 2026-12-28) */
-/* The end of a Hot Potato round in a Chaos lobby (Josh, 2026-12-29): with LAST_FAST beans or
+/* metres around the holder that go out with them when the potato bursts */
+export const BLAST=3.2;
+/* there are tunnels under the ground with more players and bots than this (Josh, 2026-12-28) */
+export const UNDER_MIN=5;
+/* In a Chaos lobby: seconds longer that each potato cooks on the big map (Josh, 2026-12-29), and
+   how much faster still whoever holds it runs, bots too (Josh, 2026-12-28) */
+export const CHAOS_FUSE=3,CHAOS_HOLD=1.1;
+/* The end of a round in a Chaos lobby (Josh, 2026-12-29): with LAST_FAST beans or
    fewer left all run LAST_PACE times as fast, with LAST_SEEN or fewer all are outlined */
 export const LAST_FAST=4,LAST_PACE=1.1,LAST_SEEN=3;
-export const UNDER_MIN=5,CHAOS_FUSE=3,CHAOS_HOLD=1.1,BLAST=3.2,PASS_CD=2.8,PASS_CD_FEW=1.4,LAVA_LIMIT=20,LAVA_START=-1.5;
+/* ---- Floor is Lava: how far out the tower goes, and where the lava starts ---- */
+export const LAVA_LIMIT=20,LAVA_START=-1.5;
+/* what keys 1 to 3 say */
 export const QUICK=['GG!','LOL','RUN!!'];
 export const CAUSE_TEXT={fell:'Fell into the void',moved:'Moved on red light',color:'Stood on the wrong color',boom:'Held the potato too long',blast:'Caught in the potato blast',lava:'Sank into the lava',
   zone:'Caught outside the zone',shot:'Shot',punch:'Knocked out'};

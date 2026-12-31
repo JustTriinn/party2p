@@ -1,6 +1,6 @@
 /* party2p — world module (split from the original single-file build) */
 import {GOAL_Z,PAL,MAP,GRID,TILE,NT,LAVA_START,TILE_FALL} from './constants.js';
-import {lin,clamp,lerp,rnd,mulberry32,now} from './utils.js';
+import {lin,clamp,lerp,rnd,mulberry32,now,nearby} from './utils.js';
 import {scene} from './renderer.js';
 import {setLighting} from './lighting.js';
 import {GEO,glow,mesh} from './assets.js';
@@ -13,7 +13,7 @@ import {burst} from './confetti.js';
 import {A} from './audio.js';
 import {G} from './state.js';
 import {surfaceAt,SEA} from './royale-map.js';
-import {loadTag,tagMap,tagGround,TOP} from './potato-map.js';
+import {loadTag,tagGround,TOP} from './potato-map.js';
 import {CRUST,SIDES} from './potato-dig.js';
 import {raceGround,loadRace} from './race.js';
 import {buildRace,clearRace} from './race-look.js';
@@ -171,6 +171,12 @@ export function tileStay(x,z){
   }
   return best;
 }
+/* the pads or pieces of track close to a spot, for the steps in sim.js */
+var padsOf=null,padsN=0,padsAt=null;
+export function padsNear(x,z){
+  if(padsOf!==obstacles||padsN!==obstacles.length){padsOf=obstacles;padsN=obstacles.length;padsAt=nearby({pads:obstacles},1.5);}
+  return padsAt(x,z).pads;
+}
 export function groundAt(mode,x,y,z,prevY){
   var i,o,best;
   if(mode==='craze'){
@@ -197,7 +203,8 @@ export function groundAt(mode,x,y,z,prevY){
   if(mode==='tag')return tagGround(x,y,z,prevY);
   if(mode==='lava'||mode==='freeze'){
     best=null;
-    for(i=0;i<obstacles.length;i++){o=obstacles[i];
+    var pads=padsNear(x,z);
+    for(i=0;i<pads.length;i++){o=pads[i];
       /* swept landing: prevY>=top && y<=top catches fast falls that would
          otherwise tunnel straight through the pad in a single frame */
       if(Math.abs(x-o.x)<o.w/2+.28&&Math.abs(z-o.z)<o.d/2+.28&&
@@ -638,7 +645,7 @@ function buildPodiumStage(){
 }
 export function buildArena(mode,seed){
   destroyWorld();
-  var i,j,m;
+  var i,j;
   if(mode==='tile'){
     tileMesh=new THREE.InstancedMesh(GEO.rbox.clone(),crackMaterial(),NT);
     tileMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

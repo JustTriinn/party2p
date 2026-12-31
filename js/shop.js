@@ -2,7 +2,7 @@
    Opens from the main menu and the lobby. Your bean stands beside the list, and can be
    turned by dragging. What there is to buy: wear.js. The wallet: coins.js. */
 import {G,S,CAM,me,mkPlayer,setPos} from './state.js';
-import {$,el,clamp,lin} from './utils.js';
+import {$,el} from './utils.js';
 import {canvas,camera,renderer} from './renderer.js';
 import {buildAvatar,destroyAvatar,avatarUpdate,lobbyAvatars,SHOP_ID} from './avatars.js';
 import {ITEMS,SLOTS,goodWear,pieces,clothMat} from './wear.js';

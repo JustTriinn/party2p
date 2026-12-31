@@ -1,6 +1,7 @@
 /* party2p — coins: what a player earns, and where it is kept.
    Every mode ends in the same roundend and podium events, so a new mode pays out by itself.
-   Each browser counts only its own player's coins; nothing about them is sent to others. */
+   Each browser adds only its own player's coins to its wallet. What the others earn is worked out
+   the same way, just to show it (Josh, 2026-12-31); a bot shows what a player in its place would get. */
 import {MANY_BOTS,MKEYS} from './constants.js';
 import {S,G,players,winners} from './state.js';
 import {$} from './utils.js';
@@ -22,7 +23,7 @@ function rates(order,ids){
   if(ids.length<2)return {all:0,bonus:0,solo:true};
   var modes=new Set(order).size||1;
   var bots=ids.filter(function(id){var p=players.get(id);return p&&p.bot;}).length;
-  var real=ids.length-bots-1;
+  var real=Math.max(0,ids.length-bots-1);
   var few=Math.min(bots,MANY_BOTS),more=bots-few;
   var match=(1+(DIFF_PAY[S.diff]||0))*(.5+.5*(modes-1)/(MKEYS.length-1));
   if(!real){match*=1+SOLO.up*few-SOLO.down*more;return {all:match*SOLO.base,bonus:match,solo:true};}
@@ -35,10 +36,7 @@ export function rateText(order,ids){
   var r=rates(order,ids),n=Math.round(r.bonus*100)-100,what=r.solo?'bot rewards':'rewards';
   return n===-100?'No rewards alone':n?(n>0?'+':'−')+Math.abs(n)+'% '+what:'No extra rewards';
 }
-function pay(n,rows){
-  var ids=rows.map(function(q){return q[0];});
-  earn(Math.max(1,Math.round(n*coinRate(G.order,ids))));
-}
+function amount(n,rows){return n&&Math.max(1,Math.round(n*coinRate(G.order,rows.map(function(q){return q[0];}))));}
 
 /* The only code that knows where the wallet is kept: with accounts, replace load and save.
    It holds coins, owned (item names, see wear.js) and wear (the outfit). */
@@ -55,28 +53,42 @@ function save(w){mem=w;try{localStorage.setItem(KEY,JSON.stringify(w));}catch(e)
 export function coins(){var n=Math.floor(load().coins);return n>0?n:0;}
 function earn(n){
   var w=load();w.coins=coins()+n;save(w);   /* read again each time: another tab may have earned too */
-  got.round+=n;got.match+=n;showCoins();
+  showCoins();
   var c=$('coinChip');c.classList.remove('got');void c.offsetWidth;c.classList.add('got');
 }
-var got={round:0,match:0};   /* earned in the last round, and in this match */
-export function roundCoins(){return got.round;}
-export function matchCoins(){return got.match;}
-export function newMatch(){got.round=got.match=0;}
+/* player id: coins from the last round, and from this match. The match totals are in the roster too,
+   for whoever joins halfway. */
+var lastRound=new Map(),total=new Map();
+export function roundCoins(id){return lastRound.get(id)||0;}
+export function matchCoins(id){return total.get(id)||0;}
+export function setMatchCoins(id,n){if(n>=0)total.set(id,Math.floor(n));}
+export function newMatch(){lastRound.clear();total.clear();}
 /* rows as in the event, best first, with the player id first in each; [4] is -1 for a DNF. Playing alone pays nothing. */
 export function payRound(rows,id){
-  got.round=0;
-  var r=rows.find(function(q){return q[0]===id;});
-  if(r&&rows.length>1)pay((r[4]!==-1&&COIN_PLACE[r[1]])||COIN_REST,rows);
+  lastRound.clear();
+  if(rows.length>1)rows.forEach(function(r){
+    var n=amount((r[4]!==-1&&COIN_PLACE[r[1]])||COIN_REST,rows);
+    lastRound.set(r[0],n);total.set(r[0],matchCoins(r[0])+n);
+    if(r[0]===id)earn(n);
+  });
 }
 /* For winning the match, before the rate. Nothing against bots only (Josh, 2026-12-28), and
    half when someone else has the same points, a bot or another real player. */
 export function winBonus(rows,id){
   var others=rows.filter(function(q){return q[0]!==id;});
-  var friends=others.some(function(q){var p=players.get(q[0]);return p&&!p.bot;});
+  var friends=rows.filter(function(q){var p=players.get(q[0]);return p&&!p.bot;}).length>1;
   if(!friends||winners(rows).indexOf(id)<0)return 0;
   return others.some(function(q){return q[1]===rows[0][1];})?COIN_TIE:COIN_WIN;
 }
-export function payMatch(rows,id){var n=winBonus(rows,id);if(n)pay(n,rows);}
+/* the host adds everyone's match total to the podium rows, as [2] */
+export function addTotals(rows){
+  rows.forEach(function(r){r[2]=matchCoins(r[0])+amount(winBonus(rows,r[0]),rows);});
+  return rows;
+}
+export function payMatch(rows,id){
+  rows.forEach(function(r){setMatchCoins(r[0],r[2]);});
+  var n=amount(winBonus(rows,id),rows);if(n)earn(n);
+}
 export function showCoins(){
   var n=coins();$('coinVal').textContent=n.toLocaleString('en-US');
   $('coinChip').title=n+(n===1?' coin':' coins');

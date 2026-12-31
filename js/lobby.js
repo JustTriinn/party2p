@@ -2,7 +2,7 @@
    Public party directory with no backend.
 
    Hosts announce themselves as RETAINED MQTT messages on a well-known topic;
-   a guest opening JOIN RANDOM subscribes to that topic and the broker instantly
+   a guest opening the SERVER SELECTOR subscribes to that topic and the broker instantly
    replays every retained announcement. It rides the same public brokers the
    relay fallback already uses, so it works from a phone on mobile data too.
 
@@ -46,8 +46,13 @@ function ensure(){
     if(!payload){entries.delete(code);emit();return;}   /* retained delete */
     var d;try{d=JSON.parse(payload);}catch(e){return;}
     if(!d||!d.code)return;
+    /* A new timestamp means the host is alive right now, so from then on our own clock
+       counts: a host whose clock is wrong still shows up, and still expires. */
+    var old=entries.get(code),sent=+d.t||0;
     entries.set(code,{code:String(d.code).toUpperCase().slice(0,5),n:d.n|0,
-      name:String(d.name||'Host').slice(0,14),mode:String(d.mode||''),chaos:!!d.chaos,t:d.t||0});
+      name:String(d.name||'Host').slice(0,14),mode:String(d.mode||''),chaos:!!d.chaos,
+      diff:String(d.diff||''),rounds:d.rounds|0,bots:d.bots|0,sent:sent,
+      t:!old?Math.min(sent,Date.now()):old.sent===sent?old.t:Date.now()});
     emit();
   });
   return sess;
@@ -71,9 +76,10 @@ function publish(){
   }
   /* only mark as listed if the publish actually went out, so a socket that is
      mid-reconnect gets retried on the next beat instead of silently skipping */
-  listed=sess.pub(DIR+'/'+hostCode,{code:hostCode,n:info.n,name:info.name,mode:info.mode,chaos:info.chaos?1:0,t:Date.now()},true)!==false;
+  listed=sess.pub(DIR+'/'+hostCode,{code:hostCode,n:info.n,name:info.name,mode:info.mode,chaos:info.chaos?1:0,
+    diff:info.diff,rounds:info.rounds,bots:info.bots,t:Date.now()},true)!==false;
 }
-/* Host side. get() returns {n,name,mode} while the party should be listed, or
+/* Host side. get() returns {n,name,mode,chaos,diff,rounds,bots} while the party should be listed, or
    null while it should not (code-only, mid-match, full, solo). The beat keeps
    calling it, so flipping the toggle or starting a round delists automatically
    and returning to the lobby relists without any extra bookkeeping. */
@@ -95,11 +101,11 @@ export function delistParty(){
   if(beat){clearInterval(beat);beat=0;}
   maybeClose();
 }
-/* Guest side. */
+/* Guest side. Fullest first; the code settles ties, so rows never swap by themselves. */
 export function openParties(){
   var cut=Date.now()-TTL,out=[];
   entries.forEach(function(e){if(e.t>cut&&e.n<MAXP)out.push(e);});
-  return out.sort(function(a,b){return (a.n-b.n)||(b.t-a.t);});
+  return out.sort(function(a,b){return (b.n-a.n)||(a.code<b.code?-1:1);});
 }
 export function watchParties(cb){
   watchers.push(cb);
@@ -113,6 +119,8 @@ export function watchParties(cb){
     maybeClose();
   };
 }
+/* false while the list itself cannot be reached */
+export function listOnline(){return !!sess&&sess.state==='online';}
 export function pickRandom(){
   var l=openParties();
   return l.length?l[(Math.random()*l.length)|0]:null;

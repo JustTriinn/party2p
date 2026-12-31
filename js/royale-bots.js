@@ -11,11 +11,13 @@
      push  = how eagerly it goes after fights and noise, 0 to 1
    State is p.rb, made anew each round. */
 import {DIFFS} from './constants.js';
-import {clamp,rnd,pick} from './utils.js';
+import {clamp,rnd,pick,turnTo} from './utils.js';
+import {heapPush,heapPop} from './heap.js';
 import {S,G,players,aliveList,LOW} from './state.js';
 import {stepPlayer,crouchStep} from './sim.js';
-import {map,heightAt,solidAt,bushAt,clearLine,zoneAt} from './royale-map.js';
-import {GUNS,SCOPES,items,heldGun,eyeY,shoot,startHeal,startReload,wants,hiddenFrom} from './royale.js';
+import {map,heightAt,solidAt,clearLine,zoneAt} from './royale-map.js';
+import {GUNS,items,heldGun,eyeY,shoot,startHeal,startReload,wants,hiddenFrom} from './royale.js';
+import {ATTACH} from './attach.js';
 
 /* ---- path grid ---- */
 var N=176,H=N/2,grid=null,gridFor=null;
@@ -51,31 +53,15 @@ function straight(ax,az,bx,bz){
   for(var i=1;i<=n;i++)if(!open(ax+(bx-ax)*i/n,az+(bz-az)*i/n))return false;
   return true;
 }
-function push(k,f){
-  var i=heap.length;heap.push([f,k]);
-  while(i){var p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;var t=heap[p];heap[p]=heap[i];heap[i]=t;i=p;}
-}
-function pop(){
-  var top=heap[0],last=heap.pop();if(!heap.length)return top[1];
-  heap[0]=last;
-  for(var i=0;;){
-    var l=2*i+1,m=i;
-    if(l<heap.length&&heap[l][0]<heap[m][0])m=l;
-    if(l+1<heap.length&&heap[l+1][0]<heap[m][0])m=l+1;
-    if(m===i)break;
-    var t=heap[m];heap[m]=heap[i];heap[i]=t;i=m;
-  }
-  return top[1];
-}
 var DI=[1,-1,0,0,1,1,-1,-1],DJ=[0,0,1,-1,1,-1,1,-1];
 function findPath(ax,az,bx,bz){
   nav();
   var a=near(ax,az),b=near(bx,bz),k,c;if(a<0||b<0)return null;
   var ti=b%N,tj=(b/N)|0;
   function far(k){var x=Math.abs(k%N-ti),y=Math.abs(((k/N)|0)-tj);return Math.max(x,y)+.414*Math.min(x,y);}
-  run++;heap.length=0;stamp[a]=run;cost[a]=0;from[a]=-1;push(a,far(a));
+  run++;heap.length=0;stamp[a]=run;cost[a]=0;from[a]=-1;heapPush(heap,far(a),a);
   for(var seen=0;heap.length&&seen<14000;seen++){
-    k=pop();if(k===b)break;
+    k=heapPop(heap)[1];if(k===b)break;
     var i=k%N,j=(k/N)|0;
     for(var n=0;n<8;n++){
       var x=i+DI[n],y=j+DJ[n];if(x<0||y<0||x>=N||y>=N)continue;
@@ -83,7 +69,7 @@ function findPath(ax,az,bx,bz){
       if(n>3&&(grid[j*N+x]||grid[y*N+i]))continue;   /* no squeezing past corners */
       c=cost[k]+(n>3?1.414:1);
       if(stamp[q]===run&&cost[q]<=c)continue;
-      stamp[q]=run;cost[q]=c;from[q]=k;push(q,c+far(q));
+      stamp[q]=run;cost[q]=c;from[q]=k;heapPush(heap,c+far(q),q);
     }
   }
   if(stamp[b]!==run)return null;
@@ -119,7 +105,7 @@ function sees(p,q,d,b){
   var l=Math.hypot(q.x-p.x,q.z-p.z),far=d.sight*clamp(.3+G.zt/45,0,1)*(q.cr===1&&b.tgt!==q?.7:1),ey=eyeY(p);   /* crouched is harder to notice */
   if(l>(q.r.reveal>0?far*1.3:far)||hiddenFrom(q,p))return false;
   if(l>7&&b.tgt!==q){                      /* not behind its back */
-    var a=Math.atan2(q.x-p.x,q.z-p.z)*180/Math.PI,o=Math.abs(((a-b.yaw+540)%360+360)%360-180);
+    var a=Math.atan2(q.x-p.x,q.z-p.z)*180/Math.PI,o=Math.abs(turnTo(b.yaw,a));
     if(o>75)return false;
   }
   return clearLine(p.x,ey,p.z,q.x,q.y+1-.3*q.low,q.z)||clearLine(p.x,ey,p.z,q.x,q.y+1.6-LOW*q.low,q.z);
@@ -134,18 +120,18 @@ export function botPunch(p,k){
   var b=p.rb;if(!b)return;
   b.punch=Math.min(1.2,b.punch+k);b.yaw+=(Math.random()<.5?-1:1)*rnd(12,24)*k;b.restT=Math.max(b.restT,.35*k);
 }
-/* a gunshot carries: some come to look */
-export function botsHear(who){
+/* a gunshot carries: some come to look. far = metres it can be heard */
+export function botsHear(who,far){
   players.forEach(function(p){
     var b=p.rb;if(!p.bot||!p.alive||!b||p===who||b.tgt)return;
     var l=Math.hypot(who.x-p.x,who.z-p.z);
-    if(l<45&&Math.random()<DIFFS[S.diff].roy.push*.12){b.goal=[who.x+rnd(-5,5),who.z+rnd(-5,5)];b.goalT=9;b.kind='noise';}
+    if(l<far&&Math.random()<DIFFS[S.diff].roy.push*.12){b.goal=[who.x+rnd(-5,5),who.z+rnd(-5,5)];b.goalT=9;b.kind='noise';}
   });
 }
 function pickGoal(p,b,d){
   var r=p.r,z=zoneAt(G.zt+9),best=null,bs=0,armed=r.slots[0]||r.slots[1];
   items.forEach(function(o){
-    if(SCOPES[o.t]||!wants(p,o))return;     /* scopes only if it happens to walk over one */
+    if(ATTACH[o.t]||!wants(p,o))return;     /* attachments only if it happens to walk over one */
     var l=Math.hypot(o.x-p.x,o.z-p.z);
     if(l>(armed?38:90)||Math.hypot(o.x-z.x,o.z-z.z)>z.r-1)return;
     var s=heldGun(p),v=GUNS[o.t]?(armed?(o.t==='pistol'?12:30):100):o.t==='med'?(r.hp<60?90:26):(s&&s.s<GUNS[s.g].mag?50:8);
@@ -225,7 +211,7 @@ export function royaleBot(p,dt){
       }
     }
     if(b.sees&&b.seen>d.react&&b.turnT<=.5){
-      var off=Math.abs(((want-b.yaw+540)%360+360)%360-180);
+      var off=Math.abs(turnTo(b.yaw,want));
       if(loaded&&off<14&&b.restT<=0){
         var err=d.aim*(1+t.speed/9)*(1+1.4*Math.exp(-(b.seen-d.react)*1.4))*(tl<6?1.5:1)+9*b.punch;
         if(shoot(p,want,pitch,tl>10,err)){
@@ -270,7 +256,7 @@ export function royaleBot(p,dt){
   if(c)bs*=c;
   stepPlayer(p,dt,dir[0]*pace,dir[1]*pace,hop,bs);
   if(want!==null){
-    var turn=((want-b.yaw+540)%360+360)%360-180,max=(t?300:420)*dt;
+    var turn=turnTo(b.yaw,want),max=(t?300:420)*dt;
     b.yaw+=clamp(turn,-max,max);
   }
   p.yaw=b.yaw;

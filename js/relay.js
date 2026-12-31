@@ -238,7 +238,7 @@ RelayConn.prototype.close=function(){
   if(!this.open)return;this.open=false;
   try{this.sess.pub(this.out,{t:'bye'});}catch(e){}
   if(this._off)this._off();
-  var self=this;this.h.close.forEach(function(f){try{f();}catch(e){}});
+  this.h.close.forEach(function(f){try{f();}catch(e){}});
 };
 /* Remove the per-session listener without emitting a parting 'bye'. */
 RelayConn.prototype.detach=function(){if(this._off)this._off();this.open=false;};

@@ -1,0 +1,42 @@
+/* party2p — help module: the controls panel in the corner of the screen
+   Key H or a click on it opens and closes it; it stays the way you left it (settings.js).
+   A new key in a gamemode goes in KEYS below: [key, what it does]. Not on phones, which
+   have buttons. Whoever is out sees the keys for watching. */
+import {$,el} from './utils.js';
+import {G,S,isOut} from './state.js';
+import {A} from './audio.js';
+import {setHelp} from './settings.js';
+
+const MOVE=[['W A S D','move'],['SPACE','jump'],['SHIFT','sprint']],
+      REST=[['V','camera'],['ENTER','chat'],['TAB','scores'],['P','pause']],
+      KEYS={
+  out:[['Q / E','switch player'],['← →','switch player'],['DRAG','look around'],['ENTER','chat'],['TAB','scores'],['P','pause']],
+  all:MOVE.concat([['MOUSE','look'],['WHEEL','field of view']],REST),
+  tag:MOVE.concat([['C','crouch, hides your name'],['E','give the potato'],['CLICK / F','throw your rock']],REST),
+  hill:MOVE.concat([['CLICK / F','shove']],REST),
+  royale:MOVE.concat([['C','crouch or slide'],['CLICK','shoot'],['RIGHT CLICK','aim'],['R','reload'],['Q / WHEEL','switch gun'],
+    ['E','pick up gun'],['T','inventory'],['F','heal']],REST)
+};
+var shown='';
+/* every frame, so it only touches the page when the gamemode or the panel changes */
+export function helpHud(){
+  var list=isOut()?'out':KEYS[G.mode]?G.mode:'all',now=list+S.help;
+  if(now===shown)return;
+  shown=now;
+  $('help').classList.toggle('open',!!S.help);
+  $('helpTab').setAttribute('aria-expanded',!!S.help);
+  $('helpDo').textContent=S.help?'hide':'show';
+  $('helpKeys').replaceChildren(...KEYS[list].flatMap(function(k){return [el('b','',k[0]),el('span','',k[1])];}));
+}
+export function toggleHelp(){setHelp(!S.help);A.sfx('switch');}
+/* the button must not take the focus: SPACE would press it again */
+$('helpTab').addEventListener('mousedown',function(e){e.preventDefault();});
+$('helpTab').addEventListener('click',toggleHelp);
+/* --help: how much of the right side the panel takes, so that pop-up messages stay beside it */
+function place(){
+  var r=$('help').getBoundingClientRect();
+  $('ui').style.setProperty('--helpH',Math.round(r.height)+'px');
+  $('ui').style.setProperty('--help',(r.width?Math.round($('ui').getBoundingClientRect().right-r.left):0)+'px');
+}
+new ResizeObserver(place).observe($('help'));
+addEventListener('resize',place);

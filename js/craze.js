@@ -1,9 +1,8 @@
 /* party2p — COLOR CRAZE (mode key craze)
-   The floor is 6 big squares, 3 by 2, each in its own colour. A colour is called, everyone
-   runs to that square, and the other five drop. Then all six come back with the colours
-   shuffled and less time to run, until one bean is left.
-   It uses the TNT Run grid (GRID, G.tiles): false = no floor there right now,
-   and never any outside the six squares.
+   The floor is 16 squares, 4 by 4 (SIDE), in four colours: four squares of each (SAME). A colour
+   is called, everyone runs to one of its squares, and the rest drop. Then all of them come back
+   with new colours in new places and less time to run, until one bean is left.
+   It uses the TNT Run grid (GRID, G.tiles): false = no floor there right now.
    G.cz = {n: floors so far, ph: 0 look, 1 run, 2 dropped, t: seconds left of ph,
    T: how long ph is, f: one digit per square, its colour in CRAZE, c: called colour or -1}.
    Only the host draws floors and keeps the beat; every change goes out as a craze event,
@@ -22,34 +21,41 @@ export const CRAZE=[
   {name:'YELLOW',col:'#ffdc1f',ink:'#20130a'},{name:'GREEN',col:'#1f9d3f',ink:'#ffffff'},
   {name:'PURPLE',col:'#7a26c9',ink:'#ffffff'},{name:'ORANGE',col:'#ff7a0c',ink:'#20130a'}];
 export const CRAZE_DEEP=-9;      /* fallen this far: out */
-const DOWN=1.9;                  /* seconds the other squares are gone; a fall to CRAZE_DEEP takes .9 */
+/* squares along one side, and squares of each colour. SIDE*SIDE/SAME colours are in play at
+   once, so that must be a whole number and CRAZE must have as many */
+const SIDE=4,SAME=4;
+export const SQUARES=SIDE*SIDE;
 
-/* tiles along the long side, a multiple of 6 */
-export function crazeGrid(players){return players>8?24:18;}
-/* seconds to run on floor n (0 = the first). It never stops shrinking, so a round always ends */
-export function crazeTime(n){var c=DIFFS[S.diff].craze;return Math.max(.45,c.run-c.less*n);}
-function lookTime(n){return Math.max(.6,1.5-.09*n);}
+/* tiles along one side, a multiple of SIDE */
+export function crazeGrid(players){return players>8?16:12;}
+/* seconds to run on floor n (0 = the first): each floor takes its share off the one before.
+   The pause to look and the time the squares are gone shrink along with it */
+export function crazeTime(n){var c=DIFFS[S.diff].craze;return Math.max(.35,c.run*Math.pow(1-c.less,n));}
+function downTime(n){return +Math.max(1.15,1.6-.05*n).toFixed(2);}
+function lookTime(n){return Math.max(.4,1.4*Math.pow(.9,n));}
 
 /* metres along one side of a square, and the middle of square q */
-export function crazeSide(){return GRID*TILE/3;}
-export function crazeMid(q){var s=crazeSide();return [(((q/2)|0)-1)*s,(q%2-.5)*s];}
-/* which of the six squares tile k belongs to, or -1 */
-export function crazeSquare(k){
-  var n=GRID/3,j=Math.floor((k%GRID-n/2)/n);
-  return j<0||j>1?-1:Math.floor(((k/GRID)|0)/n)*2+j;
-}
-function allUp(){for(var k=0;k<NT;k++)G.tiles[k]=crazeSquare(k)>=0;}
+export function crazeSide(){return GRID*TILE/SIDE;}
+export function crazeMid(q){var s=crazeSide();var o=(SIDE-1)/2;return [(((q/SIDE)|0)-o)*s,(q%SIDE-o)*s];}
+/* which of the squares tile k belongs to */
+export function crazeSquare(k){var n=GRID/SIDE;return Math.floor(((k/GRID)|0)/n)*SIDE+Math.floor(k%GRID/n);}
 var plan=-1;      /* the colour this floor will call: known to the host only until then */
+function shuffle(a){
+  for(var i=a.length-1;i>0;i--){var j=(Math.random()*(i+1))|0,v=a[i];a[i]=a[j];a[j]=v;}
+  return a;
+}
+/* I am the host from now on, and the old one had not said which colour comes next */
+export function crazeTakeOver(){if(G.cz&&G.cz.ph===0)plan=+pick(G.cz.f.split(''));}
 function drawFloor(){
-  var a=[0,1,2,3,4,5];
-  for(var i=5;i>0;i--){var j=(Math.random()*(i+1))|0,v=a[i];a[i]=a[j];a[j]=v;}
+  var a=shuffle(CRAZE.map(function(c,i){return i;})).slice(0,SQUARES/SAME),f=[];
+  a.forEach(function(c){for(var i=0;i<SAME;i++)f.push(c);});
   plan=pick(a);
-  return a.join('');
+  return shuffle(f).join('');
 }
 /* goes out with the round event, so that the first floor is there during the countdown */
 export function crazeFirst(){return drawFloor();}
 export function crazeStart(f){
-  G.cz={n:0,ph:0,t:1.2,T:1.2,f:f,c:-1};allUp();
+  G.cz={n:0,ph:0,t:1.2,T:1.2,f:f,c:-1};G.tiles.fill(true);
 }
 /* metres from p to the closest standing tile */
 function toFloor(p){
@@ -69,7 +75,7 @@ export function crazeHost(){
   });
   if(z.t>0||G.ending>0)return;
   if(z.ph===0)netEvent('craze',{ph:1,c:plan,s:+crazeTime(z.n).toFixed(2)});
-  else if(z.ph===1)netEvent('craze',{ph:2,s:DOWN});
+  else if(z.ph===1)netEvent('craze',{ph:2,s:downTime(z.n)});
   else netEvent('craze',{ph:0,n:z.n+1,s:+lookTime(z.n+1).toFixed(2),f:drawFloor()});
 }
 /* everywhere */
@@ -77,7 +83,7 @@ export function crazeEvent(d){
   var z=G.cz;if(!z)return;
   z.ph=d.ph;z.t=z.T=d.s;
   if(d.ph===0){
-    z.n=d.n;z.f=d.f;z.c=-1;allUp();A.sfx('switch');
+    z.n=d.n;z.f=d.f;z.c=-1;G.tiles.fill(true);A.sfx('switch');
   }else if(d.ph===1){z.c=d.c;beat=9;A.sfx('tag');}
   else{
     for(var k=0;k<NT;k++)G.tiles[k]=crazeSafe(k);
@@ -110,5 +116,5 @@ export function crazeHud(){
     setStyle(box.lastChild,'transform','scaleX('+(z.ph===1?clamp(z.t/z.T,0,1):0).toFixed(3)+')');
     box.classList.toggle('held',z.ph===2);
   }
-  return 'Floor '+(z.n+1)+' · '+(z.ph===0?'Get ready…':z.ph===1?'Run to '+CRAZE[z.c].name+'!':'Stay on '+CRAZE[z.c].name+'!');
+  return 'Floor '+(z.n+1)+' · '+(z.ph===0?crazeTime(z.n).toFixed(1)+' s to run':z.ph===1?'Run to '+CRAZE[z.c].name+'!':'Stay on '+CRAZE[z.c].name+'!');
 }

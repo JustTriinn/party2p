@@ -1,7 +1,7 @@
 /* party2p — loop module (split from the original single-file build) */
 import {PAL,DIFFS} from './constants.js';
 import {now,clamp,lerp,angLerp,rnd,pick,$,setText,setStyle} from './utils.js';
-import {S,G,CAM,players,me,aliveList,partList,beans,IN,ME,CID,inRound} from './state.js';
+import {S,G,CAM,players,me,aliveList,partList,beans,IN,ME,inRound} from './state.js';
 import {NET,netSend,netBroadcast,netEvent,netShutdown,joinStatus,removeGuest} from './net.js';
 import {beginRound} from './match.js';
 import {simMe,simBots,hostModes,issuePotato} from './sim.js';
@@ -14,8 +14,9 @@ import {Post,lavaLight,canvas} from './renderer.js';
 import {cameraUpdate} from './camera.js';
 import {updateLighting} from './lighting.js';
 import {watchQuality} from './graphics.js';
-import {UI,updateHUD,updateFps,showScreen,toast,leaveToMenu,exitLock} from './ui.js';
+import {UI,updateHUD,updateFps,showScreen,exitLock} from './ui.js';
 import {resolveSpectate} from './spectate.js';
+import {addTotals} from './coins.js';
 import {shopTick} from './shop.js';
 import {royaleMe,royaleTick,royaleSnap} from './royale.js';
 import {raceClock} from './race.js';
@@ -25,9 +26,12 @@ import {giveTick} from './give.js';
 import {rocksTick,rocksDraw,rockMask} from './rocks.js';
 import {raceFx} from './race-look.js';
 import {crazeTick} from './craze.js';
+import {bestTick} from './bests.js';
 import {crazeFx} from './craze-look.js';
 import {royaleFx} from './royale-look.js';
 import {musicUpdate} from './music.js';
+import {stepsTick} from './ears.js';
+import {moving,hostGone,hello} from './handover.js';
 
 var prevT=performance.now();
 export function frame(){
@@ -38,13 +42,13 @@ export function frame(){
   Post.render();
 }
 function tick(dt){
-  var soloPause=G.paused&&NET.role==='host'&&NET.conns.size===0,gdt=dt*DIFFS[S.diff].tempo;
+  var soloPause=moving()||(G.paused&&NET.role==='host'&&NET.conns.size===0),gdt=dt*DIFFS[S.diff].tempo;
   if(NET.role==='guest'){
     /* netShutdown() flips role to 'off', so this branch only runs while a peer id is
        reserved and an attempt is really in flight — never after a handled failure. */
     if(!NET.welcomed){
       G.joinT-=dt;
-      if(G.joinT<=0){G.joinT=.7;netSend(NET.hostConn,{t:'hello',n:S.name,c:S.col,w:S.wear,cid:CID});}
+      if(G.joinT<=0){G.joinT=.7;netSend(NET.hostConn,hello());}
       /* Backstop only. net.js owns the give-up decision: it runs up to three
          direct attempts (each with its own ICE watchdog) and then the relay
          fallback. A 20s timer here used to fire mid-attempt and kill the join
@@ -63,7 +67,7 @@ function tick(dt){
         joinStatus('No answer from the host — most likely '+why+'. Re-check the 5-letter code, keep both tabs open, then try again (or switch to a mobile hotspot). Solo Practice always works.',true);
         netShutdown();showScreen('join');
       }
-    }else if(now()-G.lastHost>(NET.relay&&NET.relay.guest?22:8)){toast('Lost the host',PAL.red);leaveToMenu();}
+    }else if(!moving()&&now()-G.lastHost>(NET.relay&&NET.relay.guest?22:8))hostGone();
   }
   if(NET.role==='host'){
     NET.conns.forEach(function(conn,id){
@@ -86,7 +90,7 @@ function tick(dt){
   }else if(G.phase==='play'&&!soloPause){
     if(G.mode==='race')raceClock(gdt);
     simMe(gdt);players.forEach(function(p){p.low=lerp(p.low,p.cr?1:0,clamp(gdt*13,0,1));});
-    rocksTick(gdt);giveTick(gdt);crazeTick(gdt);
+    stepsTick(gdt);rocksTick(gdt);giveTick(gdt);crazeTick(gdt);bestTick(gdt);
     if(G.mode==='hill')hillTick(gdt);
     if(G.mode==='royale'){royaleTick(gdt);royaleMe(gdt);}
     if(NET.role==='host'){
@@ -118,14 +122,14 @@ function tick(dt){
       var k=clamp(dt*12,0,1);
       players.forEach(function(q){
         if(q.id===ME)return;
-        if((G.mode==='race'||G.mode==='hill')&&Math.hypot(q.tx-q.x,q.tz-q.z)>7){q.x=q.tx;q.y=q.ty;q.z=q.tz;} /* back at the start */
+        if((G.mode==='race'||G.mode==='hill')&&Math.hypot(q.tx-q.x,q.tz-q.z)>(G.mode==='hill'?14:7)){q.x=q.tx;q.y=q.ty;q.z=q.tz;} /* back at the start */
         q.x=lerp(q.x,q.tx,k);q.y=lerp(q.y,q.ty,k);q.z=lerp(q.z,q.tz,k);
         q.yaw=angLerp(q.yaw,q.tyaw,k);
       });
       if(G.mode==='tag')G.passCd-=gdt;
     }
   }else if(G.phase==='results'){
-    G.reT-=dt;
+    if(!soloPause)G.reT-=dt;
     if(NET.role==='host'){
       setText($('resNext'),(UI.resNext?'Next round':'Final results')+' in '+Math.max(0,Math.ceil(G.reT))+'…');
       if(G.reT<=0){
@@ -134,7 +138,7 @@ function tick(dt){
           /* on equal points a real player goes before a bot; winners() in state.js says who shares the win */
           var rows=partList().sort(function(a,b){return b.score-a.score||a.bot-b.bot||a.id.localeCompare(b.id);})
             .map(function(p){return [p.id,p.score];});
-          netEvent('podium',{rows:rows});
+          netEvent('podium',{rows:addTotals(rows)});
         }
       }
     }else setText($('resNext'),'Waiting for the host…');

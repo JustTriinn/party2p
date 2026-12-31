@@ -8,21 +8,22 @@
      shove {id,hits}     player id shoved; hits = [player, x, z, m/s] for each one hit
    A guest only asks: 'shove' with its yaw. Seconds go out with the snapshot. */
 import {PAL,DIFFS} from './constants.js';
-import {clamp,now} from './utils.js';
+import {clamp,now,isTouch} from './utils.js';
 import {S,G,CAM,IN,ME,players,me,aliveList,partList,touch,keys,isOut} from './state.js';
 import {NET,netEvent,netSend} from './net.js';
 import {onBump} from './bump.js';
 import {burst} from './confetti.js';
-import {announce,isTouch} from './ui.js';
+import {announce} from './ui.js';
 import {A} from './audio.js';
+import {soundBy} from './ears.js';
 import {hill} from './hill-map.js';
 
 export const HOLD=25;                      /* seconds with the crown that win the round */
 export const REACH=2.2;                    /* metres a shove reaches */
 const AGAIN=1,                             /* seconds between two shoves */
       SAFE=.9,                             /* seconds after being shoved before the next one counts */
-      PUSH=17.5,UP=4.6,                      /* m/s away and up; it slides PUSH/BUMP.hill.fade metres */
-      DAZE=.65,                            /* seconds before they have their feet under them again */
+      PUSH=64,UP=12,                       /* m/s away and up; it slides PUSH/BUMP.hill.fade metres */
+      DAZE=1.2,                            /* seconds before they have their feet under them again */
       GRACE=.35,                           /* seconds off the top before the crown is lost: a hop does not cost it */
       SOON=5;                              /* seconds left at which everybody is warned */
 var warned={},told=-9;
@@ -106,7 +107,7 @@ export function hillEvent(d){
   }
   if(!p||!Array.isArray(d.hits))return;
   p.shA=.28;
-  A.noise(.13,9,1000,.3*near(p));
+  soundBy(p,34,function(){A.noise(.13,9,1000,.4);});
   d.hits.forEach(function(h){
     var q=players.get(h[0]);if(!q)return;
     if(q.id===ME||(q.bot&&NET.role==='host')){
@@ -114,10 +115,9 @@ export function hillEvent(d){
     }
     if(q.parts)q.parts.sqV-=3;
     if(q.id===ME){CAM.red=1;CAM.shake=Math.max(CAM.shake,.6);A.sfx('bonk');}
-    else{burst(q.rx,q.ry+.9,q.rz,8,PAL.ink,3,3);if(p.id===ME)A.sfx('hit');A.tone(190,.14,'triangle',-90,0,.5*near(q));}
+    else{burst(q.rx,q.ry+.9,q.rz,8,PAL.ink,3,3);if(p.id===ME)A.sfx('hit');soundBy(q,34,function(){A.tone(190,.14,'triangle',-90,0,.65);});}
   });
 }
-function near(p){var m=players.get(G.camTarget)||p;return clamp(1-Math.hypot(p.x-m.x,p.z-m.z)/20,.08,1);}
 /* ran into each other: whoever was hit flies further, and bots only nudge one another */
 function hillBump(p,nx,nz,speed,q){
   var mine=clamp(-(p.vx*nx+p.vz*nz)/Math.max(speed,.1),0,1),k=1.15-.8*mine;

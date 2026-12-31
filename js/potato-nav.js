@@ -6,11 +6,12 @@
    the spot nearby that is furthest from the holder along the paths, not as the crow flies,
    and that they reach first. That is what gets them through tunnels and up stairs.
    They look again every DIFFS.br seconds, which is their reaction time. State is p.pb. */
-import {DIFFS,BLAST,GRAV,HOLDSPD,SPD} from './constants.js';
+import {BLAST,GRAV,HOLDSPD} from './constants.js';
 import {clamp,rnd,pick,now} from './utils.js';
-import {S,G,players,aliveList,holdBoost} from './state.js';
+import {G,players,aliveList,holdBoost} from './state.js';
 import {tagMap,tagSolid,tagGround,tagClear,tagUnder} from './potato-map.js';
 import {giveBot} from './give.js';
+import {heapPush,heapPop} from './heap.js';
 import {ROCK_V,rockSpots,rockThrow} from './rocks.js';
 
 const WALK=0,JUMPS=1,GAP=2,FALL=3;              /* kinds of link */
@@ -26,7 +27,7 @@ function walkLine(ax,ay,az,bx,by,bz){
   return Math.abs(y-by)<.3;
 }
 function build(){
-  var h=tagMap.half,N=2*h,nodes=[],cells=[],i,j,k;
+  var h=tagMap.half,N=2*h,nodes=[],cells=[],i,j;
   var m=tagMap,built=m.boxes.filter(function(o){return o.kind!=='earth'&&o.kind!=='slab';}),things=built.concat(m.ramps);
   function busy(x,z){                            /* anything but bare ground near here? */
     return things.some(function(o){return Math.abs(x-o.x)<o.w/2+1.9&&Math.abs(z-o.z)<o.d/2+1.9;});
@@ -46,7 +47,7 @@ function build(){
     cells.push(c);
   }
   function at(i,j){return i<0||j<0||i>=N||j>=N?[]:cells[j*N+i];}
-  nodes.forEach(function(a,n){
+  nodes.forEach(function(a){
     var gapDirs=[];
     for(var di=-1;di<=1;di++)for(var dj=-1;dj<=1;dj++){
       if(!di&&!dj)continue;
@@ -86,36 +87,20 @@ export function potatoNav(){return nav&&nav.map===tagMap?nav:build();}
 /* ---- shortest ways from one node ---- */
 function mkField(n){return {cost:new Float64Array(n).fill(Infinity),from:new Int32Array(n),kind:new Uint8Array(n),seen:[],start:-1};}
 var heap=[];
-function push(k,f){
-  var i=heap.length;heap.push([f,k]);
-  while(i){var p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;var t=heap[p];heap[p]=heap[i];heap[i]=t;i=p;}
-}
-function pop(){
-  var top=heap[0],last=heap.pop();if(!heap.length)return top;
-  heap[0]=last;
-  for(var i=0;;){
-    var l=2*i+1,m=i;
-    if(l<heap.length&&heap[l][0]<heap[m][0])m=l;
-    if(l+1<heap.length&&heap[l+1][0]<heap[m][0])m=l+1;
-    if(m===i)break;
-    var t=heap[m];heap[m]=heap[i];heap[i]=t;i=m;
-  }
-  return top;
-}
 /* may(node, cost): false = do not go there */
 function search(f,start,max,may){
   var nodes=nav.nodes,i;
   for(i=0;i<f.seen.length;i++)f.cost[f.seen[i]]=Infinity;
   f.seen.length=0;f.start=start;heap.length=0;
-  f.cost[start]=0;f.from[start]=-1;f.seen.push(start);push(start,0);
+  f.cost[start]=0;f.from[start]=-1;f.seen.push(start);heapPush(heap,0,start);
   while(heap.length){
-    var e=pop(),k=e[1];if(e[0]>f.cost[k])continue;
+    var e=heapPop(heap),k=e[1];if(e[0]>f.cost[k])continue;
     var to=nodes[k].to;
     for(i=0;i<to.length;i++){
       var q=to[i][0],c=e[0]+to[i][1];
       if(c>=f.cost[q]||c>max||(may&&!may(q,c)))continue;
       if(f.cost[q]===Infinity)f.seen.push(q);
-      f.cost[q]=c;f.from[q]=k;f.kind[q]=to[i][2];push(q,c);
+      f.cost[q]=c;f.from[q]=k;f.kind[q]=to[i][2];heapPush(heap,c,q);
     }
   }
   return f;

@@ -1,18 +1,20 @@
 /* party2p — wiring module (split from the original single-file build) */
-import {PAL,PCOLS,MKEYS,CHAOS_BOTS,MANY_BOTS} from './constants.js';
-import {$,clamp,el} from './utils.js';
-import {S,G,me,inRound,isChaos} from './state.js';
+import {PAL,PCOLS,MKEYS,MODES,CHAOS_BOTS,MANY_BOTS} from './constants.js';
+import {$,clamp,el,isTouch,shuffled} from './utils.js';
+import {S,G,me,inRound,isChaos,allModes} from './state.js';
 import {A} from './audio.js';
 import {NET,netSend,netShutdown,netEvent,broadcastRoster,broadcastSettings,hostParty,joinParty,joinStatus} from './net.js';
 import {cycleSpectate} from './spectate.js';
 import {syncBots,botRoom,startMatch} from './match.js';
 import {lobbyAvatars,refreshName} from './avatars.js';
-import {UI,showScreen,fitScreen,isTouch,refreshLobby,refreshSound,refreshSettings,refreshGraphics,toast,leaveToMenu,goMenu,renderRandom} from './ui.js';
-import {watchParties,pickRandom,refreshListing} from './lobby.js';
+import {UI,showScreen,fitScreen,refreshLobby,refreshSound,refreshSettings,refreshGraphics,toast,leaveToMenu,goMenu,renderServers} from './ui.js';
+import {watchParties,refreshListing,listOnline} from './lobby.js';
 import {renderer,camera,Post,applyPixelRatio} from './renderer.js';
 import {setPreset,setOption} from './graphics.js';
 import {setVolume,keepVolume,setMusicVol,setSfxVol,setMuted,setFov,setSens,setInvert,setView,setRaw} from './settings.js';
 import {openShop,closeShop} from './shop.js';
+import {quickPlay,quickBots,quickCancel} from './quick.js';
+import {invite,copyText} from './invite.js';
 
 export function applyName(){
   var v=$('myName').value.trim().slice(0,14);if(!v)return;
@@ -38,6 +40,10 @@ export function doJoin(){
   var nm=$('joinName').value.trim().slice(0,14);if(nm)S.name=nm;
   joinParty(code);
 }
+/* a row of buttons to choose from: pick gets the data-<key> of the one clicked */
+function choices(id,key,pick){
+  Array.from($(id).children).forEach(function(b){b.onclick=function(){A.sfx('click');pick(b.dataset[key]);};});
+}
 export function bindUI(){
   var sw=$('swatches');
   PCOLS.forEach(function(c,i){
@@ -45,6 +51,7 @@ export function bindUI(){
     b.onclick=function(){A.sfx('click');setColor(i);};sw.appendChild(b);
   });
   function click(id,fn){var e=$(id);if(e)e.onclick=function(){A.init();A.resume();A.sfx('click');fn();};}
+  click('btnQuick',quickPlay);click('btnQuickBots',quickBots);click('btnQuickBack',quickCancel);
   click('btnSolo',function(){hostParty(true);});
   click('btnHost',function(){hostParty(false);});
   click('btnJoin',function(){
@@ -52,31 +59,36 @@ export function bindUI(){
     joinStatus('Peer-to-peer over WebRTC. Both players need internet for the handshake; after that game data flows directly between you.');
     showScreen('join');setTimeout(function(){$('joinCode').focus();},80);
   });
-  var stopRandom=null;
-  function closeRandom(){if(stopRandom){stopRandom();stopRandom=null;}}
-  function joinFromRandom(code){
-    var nm=$('randName').value.trim().slice(0,14);if(nm)S.name=nm;
-    closeRandom();
+  /* the server selector: stopServers is set while the list is being watched */
+  var stopServers=null;
+  function leaveServers(){
+    if(stopServers){stopServers();stopServers=null;}
+    var nm=$('srvName').value.trim().slice(0,14);if(nm)S.name=nm;
+  }
+  function joinServer(code){
+    A.init();A.resume();A.sfx('click');
+    leaveServers();
     $('joinCode').value=code;$('joinName').value=S.name;
     showScreen('join');
     joinParty(code);
   }
-  click('btnRandom',function(){
-    $('randName').value=S.name;
-    showScreen('random');
-    closeRandom();
-    stopRandom=watchParties(function(list){renderRandom(list,joinFromRandom);});
+  click('btnServers',function(){
+    $('srvName').value=S.name;
+    if(stopServers)stopServers();
+    var since=Date.now();
+    showScreen('servers');
+    stopServers=watchParties(function(list){
+      renderServers(list,joinServer,Date.now()-since<3500?'looking':listOnline()?'':'offline');
+    });
   });
-  click('btnRandomBack',function(){closeRandom();goMenu();});
-  click('btnRandomGo',function(){
-    var p=pickRandom();
-    if(!p){toast('No open parties right now — try again in a moment',PAL.amber);return;}
-    joinFromRandom(p.code);
-  });
+  click('btnServersBack',function(){leaveServers();goMenu();});
+  click('btnServersHost',function(){leaveServers();hostParty(false);});
   click('btnPrivacy',function(){
-    S.listed=!S.listed;refreshListing();refreshLobby();
-    toast(S.listed?'Party is PUBLIC — it can appear in JOIN RANDOM':'Party is CODE ONLY — share the code to invite',PAL.cyan);
+    S.listed=!S.listed;refreshListing();broadcastSettings();
+    toast(S.listed?'Party is PUBLIC — it shows in the SERVER SELECTOR':'Party is CODE ONLY — share the code to invite',PAL.cyan);
   });
+  click('btnNews',function(){showScreen('news');});
+  click('btnNewsBack',function(){showScreen('menu');});
   click('btnHow',function(){UI.howBack='menu';showScreen('howto');});
   click('btnHowBack',function(){showScreen(UI.howBack);});
   click('btnJoinBack',function(){netShutdown();goMenu();});
@@ -84,11 +96,8 @@ export function bindUI(){
   click('btnStart',function(){startMatch();});
   click('btnStartAny',function(){startMatch(true);});
   click('btnLeave',leaveToMenu);
-  click('btnCopy',function(){
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(NET.code).then(function(){toast('Code copied: '+NET.code,PAL.acid);},function(){toast('Select the code and copy it manually',PAL.amber);});
-    }else toast('Select the code and copy it manually',PAL.amber);
-  });
+  click('btnInvite',invite);
+  click('btnCopy',function(){copyText(NET.code,'Code copied: '+NET.code);});
   /* counted from the number there is now, so that a press always shows */
   function moreBots(by){
     S.bots=clamp(Math.min(S.bots,botRoom())+by,0,botRoom());
@@ -98,15 +107,28 @@ export function bindUI(){
   click('botsPlus',function(){moreBots(1);});
   /* what makes a Chaos lobby is its number of bots, so the switch only sets that */
   var before=5;
-  Array.prototype.forEach.call($('lobbySeg').children,function(b){b.onclick=function(){
-    var on=b.dataset.l==='chaos';A.sfx('click');if(on===isChaos())return;
+  choices('lobbySeg','l',function(v){
+    var on=v==='chaos';if(on===isChaos())return;
     if(on)before=S.bots;
     S.bots=on?CHAOS_BOTS:Math.min(before,MANY_BOTS-1);moreBots(0);refreshListing();
-  };});
+  });
   click('roundsMinus',function(){S.rounds=clamp(S.rounds-1,1,MKEYS.length);broadcastSettings();});
   click('roundsPlus',function(){S.rounds=clamp(S.rounds+1,1,MKEYS.length);broadcastSettings();});
-  click('btnShuffle',function(){S.order=MKEYS.slice().sort(function(){return Math.random()-.5;});broadcastSettings();});
-  Array.prototype.forEach.call($('diffSeg').children,function(b){b.onclick=function(){A.sfx('click');S.diff=b.dataset.d;broadcastSettings();};});
+  /* the first pick replaces the shuffle, more picks join it in that order, and without any it is
+     the shuffle again. Every pick gets a round. */
+  MKEYS.forEach(function(m){
+    var b=el('button','',MODES[m].name);b.dataset.mode=m;
+    b.onclick=function(){
+      A.sfx('click');
+      var o=allModes()?[]:S.order.filter(function(q){return q!==m;});
+      if(allModes()||S.order.indexOf(m)<0)o.push(m);
+      S.order=o.length?o:shuffled(MKEYS);
+      S.rounds=Math.max(S.rounds,o.length);broadcastSettings();
+    };
+    $('modePicks').appendChild(b);
+  });
+  click('btnShuffle',function(){S.order=shuffled(MKEYS);broadcastSettings();});
+  choices('diffSeg','d',function(v){S.diff=v;broadcastSettings();});
   click('btnReady',function(){var p=me();if(!p)return;p.ready=!p.ready;netSend(NET.hostConn,{t:'ev',k:'ready',v:p.ready});refreshLobby();});
   $('myName').addEventListener('change',applyName);
   $('myName').addEventListener('blur',applyName);
@@ -121,11 +143,9 @@ export function bindUI(){
   click('btnSettings',function(){UI.setBack='menu';showScreen('settings');});
   click('btnPauseSettings',function(){UI.setBack='pause';showScreen('settings');});
   click('btnSetBack',function(){showScreen(UI.setBack);});
-  Array.prototype.forEach.call($('setTabs').children,function(b){
-    b.onclick=function(){A.sfx('click');UI.setPane=b.dataset.pane;refreshSettings();$('scr-settings').scrollTop=0;fitScreen();};
-  });
-  Array.prototype.forEach.call($('gfxPreset').children,function(b){b.onclick=function(){A.sfx('click');setPreset(b.dataset.p);refreshGraphics();};});
-  Array.prototype.forEach.call(document.querySelectorAll('#scr-settings [data-gfx] button'),function(b){
+  choices('setTabs','pane',function(v){UI.setPane=v;refreshSettings();$('scr-settings').scrollTop=0;fitScreen();});
+  choices('gfxPreset','p',function(v){setPreset(v);refreshGraphics();});
+  document.querySelectorAll('#scr-settings [data-gfx] button').forEach(function(b){
     b.onclick=function(){A.sfx('click');setOption(b.parentNode.dataset.gfx,+b.dataset.v);refreshGraphics();};
   });
   $('resRange').oninput=function(e){$('resVal').textContent=e.target.value;};
@@ -141,9 +161,9 @@ export function bindUI(){
   });
   $('sensRange').oninput=function(e){setSens(+e.target.value);$('sensVal').textContent=S.sens.toFixed(2);};
   $('fovRange').oninput=function(e){setFov(+e.target.value);$('fovVal').textContent=Math.round(S.fov);};
-  Array.prototype.forEach.call($('invSeg').children,function(b){b.onclick=function(){A.sfx('click');setInvert(+b.dataset.i);refreshSettings();};});
-  Array.prototype.forEach.call($('rawSeg').children,function(b){b.onclick=function(){A.sfx('click');setRaw(+b.dataset.r);refreshSettings();};});
-  Array.prototype.forEach.call($('viewSeg').children,function(b){b.onclick=function(){A.sfx('click');setView(+b.dataset.w);refreshSettings();};});
+  choices('invSeg','i',function(v){setInvert(+v);refreshSettings();});
+  choices('rawSeg','r',function(v){setRaw(+v);refreshSettings();});
+  choices('viewSeg','w',function(v){setView(+v);refreshSettings();});
   /* phones only, and not on an iPhone that lacks it; hides the browser's bars */
   if(isTouch()&&document.fullscreenEnabled){
     $('fsBtn').hidden=false;

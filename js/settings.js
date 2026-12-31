@@ -8,7 +8,7 @@ const KEY='party2p.settings';
 var kept=A.volume;   /* 40% for new players (Josh, 2026-12-29); the volume that comes back when the sound is switched on again */
 
 function save(){
-  try{localStorage.setItem(KEY,JSON.stringify({volume:kept,muted:A.muted,music:A.musicVol,sfx:A.sfxVol,fov:S.fov,sens:S.sens,invert:S.invert,view:S.view,raw:S.raw}));}catch(e){}
+  try{localStorage.setItem(KEY,JSON.stringify({volume:kept,muted:A.muted,music:A.musicVol,sfx:A.sfxVol,fov:S.fov,sens:S.sens,invert:S.invert,view:S.view,raw:S.raw,help:S.help}));}catch(e){}
 }
 (function(){
   var d=null;
@@ -23,6 +23,7 @@ function save(){
   S.invert=d.invert?1:0;
   S.view=d.view===1?1:0;
   if(d.raw===0||d.raw===1)S.raw=d.raw;
+  if(d.help===0)S.help=0;
 })();
 
 /* while the slider moves; all the way down is the same as muted */
@@ -40,3 +41,5 @@ export function setInvert(v){S.invert=v;save();}
 export function setRaw(v){S.raw=v;save();}
 /* 0 first person, 1 third person */
 export function setView(v){S.view=v?1:0;save();}
+/* the controls panel during a round: 0 closed, 1 open, see help.js */
+export function setHelp(v){S.help=v?1:0;save();}

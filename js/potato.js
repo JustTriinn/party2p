@@ -11,6 +11,7 @@ import {tagUnder} from './potato-map.js';
 import {AGEO,stdA,soft} from './avatars.js';
 import {burst} from './confetti.js';
 import {A} from './audio.js';
+import {soundBy} from './ears.js';
 
 /* 0 = just out of the oven, 1 = about to burst */
 export function potatoHeat(){return clamp(1-G.fuse/Math.max(1,G.tt),0,1);}
@@ -109,7 +110,7 @@ function puff(size){
     p.m.visible=true;return;}
 }
 
-var from=new THREE.Vector3(),to=new THREE.Vector3(),fly=0,flyFor=.26,lift=0,spin=0,jolt=0,tickT=0,flash=0;
+var from=new THREE.Vector3(),to=new THREE.Vector3(),fly=0,flyFor=.26,lift=0,jolt=0,tickT=0,flash=0;
 /* it changed hands (or a fresh one dropped in): start the throw */
 export function potatoTo(id,fresh){
   var p=players.get(id);if(!p)return;
@@ -159,7 +160,7 @@ export function potatoUpdate(dt){
     fly=Math.max(0,fly-dt);
     var k=1-fly/flyFor;
     pot.position.lerpVectors(from,to,lift?k:k*k);pot.position.y+=Math.sin(Math.PI*k)*lift;
-    pot.rotation.x+=dt*13;spin=pot.rotation.y;
+    pot.rotation.x+=dt*13;
     if(!fly&&!lift)burst(to.x,to.y,to.z,8,PAL.orange,2,3);
   }else{
     pot.position.copy(to);
@@ -190,7 +191,6 @@ export function potatoUpdate(dt){
   tickT-=dt;
   if(tickT<=0){
     tickT=G.fuse<3?.16:lerp(1,.32,heat);
-    var near=p.id===ME?1:clamp(1-Math.hypot(p.rx-camera.position.x,(p.ry+1.6-camera.position.y)*2,p.rz-camera.position.z)/16,.12,.8);
-    A.tone(560+heat*420,.05,'triangle',-120,0,.34*near);
+    soundBy(p,32,function(){A.tone(560+heat*420,.05,'triangle',-120,0,.34);},.1);
   }
 }

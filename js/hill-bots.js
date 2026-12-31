@@ -12,7 +12,7 @@ import {G,players,aliveList} from './state.js';
 import {hill} from './hill-map.js';
 import {REACH,onTop,hillShove} from './hill.js';
 
-const SLIDE=4.8;                            /* metres a shove moves somebody, roughly */
+const SLIDE=19;                             /* metres a shove moves somebody, roughly */
 
 export function hillBot(p,dt,d){
   var t=d.hill,b=p.hb,r=Math.hypot(p.x,p.z);

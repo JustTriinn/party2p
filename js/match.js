@@ -1,6 +1,6 @@
 /* party2p — match module (split from the original single-file build) */
 import {PAL,MODES,MKEYS,DIFFS,PTS,BOTNAMES,PCOLS,MAXP,NT,GRID,setGrid,gridFor,LAVA_START,CHAOS_FUSE} from './constants.js';
-import {rnd,clamp} from './utils.js';
+import {rnd,clamp,shuffled} from './utils.js';
 import {S,G,CAM,players,me,aliveList,partList,mkPlayer,setPos,realPlayers,isChaos,waitingPlayers,winners,mustFinish,standUp,touch} from './state.js';
 import {buildArena,tileXZ} from './world.js';
 import {SPAWN_Z} from './course.js';
@@ -46,7 +46,7 @@ export function spawnsFor(mode,pl){
   }
   pl.forEach(function(p,k){
     if(mode==='craze'){
-      var ca=k/Math.max(1,n)*Math.PI*2,cs=crazeSide();out.set(p.id,[Math.sin(ca)*cs,.1,Math.cos(ca)*cs*.6]);
+      var ca=k/Math.max(1,n)*Math.PI*2,cs=crazeSide()*1.4;out.set(p.id,[Math.sin(ca)*cs,.1,Math.cos(ca)*cs]);
     }else if(mode==='tile'){
       var a=k/Math.max(1,n)*Math.PI*2;
       var i=clamp(Math.round(GRID/2+Math.sin(a)*GRID/3),0,GRID-1),j=clamp(Math.round(GRID/2+Math.cos(a)*GRID/3),0,GRID-1);
@@ -103,14 +103,14 @@ export function beginRound(){
   /* this island decides where people start, so its seed is needed first */
   if(mode==='royale'){
     G.lavaSeed=islandSeed(((Math.random()*4294967295)>>>0)||1,pl.length,isChaos());
-    pl.sort(function(){return Math.random()-.5;});
+    pl=shuffled(pl);
   }
   /* so does this arena, which is bigger in a Chaos lobby or a crowd, and has
      tunnels below with more than UNDER_MIN players and bots (Josh, 2026-12-28) */
   if(mode==='tag')G.lavaSeed=tagSeed((Math.random()*4294967295)>>>0,isChaos()||pl.length>8,pl.length);
-  if(mode==='hill'){G.lavaSeed=hillSeed((Math.random()*4294967295)>>>0,pl.length>8);pl.sort(function(){return Math.random()-.5;});}
+  if(mode==='hill'){G.lavaSeed=hillSeed((Math.random()*4294967295)>>>0,pl.length>8);pl=shuffled(pl);}
   /* nobody always starts in the corner, or in the second row */
-  if(mode==='race'||(mode==='freeze'&&pl.length>8))pl.sort(function(){return Math.random()-.5;});
+  if(mode==='race'||(mode==='freeze'&&pl.length>8))pl=shuffled(pl);
   var sp=spawnsFor(mode,pl);
   /* The host must choose the course seed BEFORE broadcasting it. applyRound()
      runs resetRound() (which rolls a seed) and then overwrites it with the seed
@@ -210,7 +210,7 @@ export function syncBots(trim){
     if(seen.has(b.col)){b.col=freeCol();cols.add(b.col);changed=true;}
     seen.add(b.col);
   });
-  var names=BOTNAMES.filter(function(n){return !used.has(n);}).sort(function(){return Math.random()-.5;});
+  var names=shuffled(BOTNAMES.filter(function(n){return !used.has(n);}));
   for(var i=bots.length,k=1;i<want;i++){
     while(players.has('B'+k))k++;
     var b=mkPlayer('B'+k,names.pop()||'Bot '+k,freeCol(),true);

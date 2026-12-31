@@ -2,7 +2,7 @@
 import {PAL,MODES,DIFFS,GRID,NT,GOAL_Z,CHAOS_FUSE,PASS_CD,PASS_CD_FEW,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,LAVA_START,LAVA_GRIP,TILE_FALL} from './constants.js';
 import {clamp,rnd,pick,$} from './utils.js';
 import {G,S,CAM,players,me,aliveList,setPos,keys,touch,sprinting,ME,inRound,canCrouch,canSlide,holdBoost,lastPace} from './state.js';
-import {tileIJ,tileXZ,tileStay,groundAt,obstacles,course} from './world.js';
+import {tileIJ,tileXZ,tileStay,groundAt,padsNear,obstacles,course} from './world.js';
 import {NET,netEvent,netSend} from './net.js';
 import {TRACK_Z0,TRACK_Z1,SEC_N,sectionAt,checkpointZ} from './course.js';
 import {raceStep,raceHost} from './race.js';
@@ -483,6 +483,12 @@ function lavaBotPick(p,cur){
     }
     opts.push([s,l[0]]);
   });
+  /* rather a pad with nobody on it, or on the way to it */
+  if(p.id)players.forEach(function(q){
+    if(q===p||!q.alive||q.spec)return;
+    var on=q.grounded?lavaPadUnder(q):-1;
+    opts.forEach(function(o){if(on===o[1]||(q.bot&&q.ak===o[1]))o[0]+=1;});
+  });
   opts.sort(function(a,b){return a[0]-b[0];});
   for(var i=0;i<opts.length&&i<5;i++){
     var t=obstacles[opts[i][1]],hw=t.w/2-LAVA_INSET,hd=t.d/2-LAVA_INSET;
@@ -625,7 +631,7 @@ export function botWish(p,dt){
 export function stepPlayer(p,dt,wx,wz,jump,speed){
   if(G.mode==='race'){raceStep(p,dt,wx,wz,jump,speed);return;}
   if(G.mode==='hill'){hillStep(p,dt,wx,wz,jump,speed);return;}
-  var k=clamp(dt*12,0,1),i,o,px,pz;
+  var k=clamp(dt*12,0,1),i,o,px,pz,near;
   /* on a lava pad you stop where you land: let go or turn back and your feet grip.
      Only for real players; bots plan their hops around the longer stop */
   if(G.mode==='lava'&&p.id===ME&&!p.bot&&p.grounded&&wx*p.vx+wz*p.vz<=0)k=1-Math.exp(-LAVA_GRIP*dt);
@@ -647,8 +653,8 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
        but solid at the sides: push out when the body overlaps a slab while
        standing or falling, so you can't walk/clip through pad edges */
     if(p.vy<=0){
-      for(i=0;i<obstacles.length;i++){
-        o=obstacles[i];
+      for(i=0,near=padsNear(p.x,p.z);i<near.length;i++){
+        o=near[i];
         var hw=o.w/2+.3,hd=o.d/2+.3,dx=p.x-o.x,dz=p.z-o.z;
         if(Math.abs(dx)<hw&&Math.abs(dz)<hd&&p.y<o.h-.25&&p.y+1.6>o.h-.6){
           px=hw-Math.abs(dx);pz=hd-Math.abs(dz);
@@ -658,8 +664,8 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
       }
     }
   }else if(G.mode==='freeze'){
-    for(i=0;i<obstacles.length;i++){
-      o=obstacles[i];
+    for(i=0,near=padsNear(p.x,p.z);i<near.length;i++){
+      o=near[i];
       if(p.y>=o.h-.25||Math.abs(p.x-o.x)>=o.w/2+.32||Math.abs(p.z-o.z)>=o.d/2+.32)continue;
       px=o.w/2+.32-Math.abs(p.x-o.x);pz=o.d/2+.32-Math.abs(p.z-o.z);
       /* nothing gets past the side of a full-width piece, so never push that way */

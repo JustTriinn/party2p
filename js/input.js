@@ -1,26 +1,29 @@
 /* party2p — input module (split from the original single-file build) */
 import {QUICK} from './constants.js';
-import {$,now} from './utils.js';
-import {keys,IN,touch,G,CAM,S,isOut,inRound} from './state.js';
+import {$,now,isTouch} from './utils.js';
+import {keys,IN,touch,G,S,isOut,inRound} from './state.js';
 import {A} from './audio.js';
 import {setFov,setView} from './settings.js';
 import {canvas} from './renderer.js';
 import {typing} from './sim.js';
 import {sendChat} from './events.js';
 import {cycleSpectate} from './spectate.js';
-import {UI,showScreen,isTouch} from './ui.js';
+import {UI,showScreen} from './ui.js';
 import {hasRock} from './rocks.js';
+import {toggleHelp} from './help.js';
 import {hillOn} from './hill.js';
 import {givePress} from './give.js';
 import {royaleAct,setAim,aiming} from './royale.js';
+import {bagOpen,setBag,toggleBag,bagFreed} from './royale-bag.js';
 import {mouseEvent,mouseParts,mouseReset,mouseLock} from './mouse.js';
 import {toggleMute,applyName,doJoin,resume} from './wiring.js';
 
 addEventListener('keydown',function(e){
   A.init();A.resume();
   var k=e.key.toLowerCase();
+  if(e.shiftKey&&/^Digit[1-3]$/.test(e.code)&&!typing())k=e.code.slice(5);   /* sprinting: Shift turns 1 into ! */
   /* ignore OS key-repeat for discrete actions (mute, pause, chat, spectate…) */
-  if(e.repeat&&['m','p','v','escape','enter','q','e','t','[',']','1','2','3','tab'].indexOf(k)>=0)return;
+  if(e.repeat&&['m','p','v','h','escape','enter','q','e','t','[',']','1','2','3','tab'].indexOf(k)>=0)return;
   if(typing()){
     if(k==='escape'){document.activeElement.blur();e.preventDefault();}
     if(k==='enter'&&document.activeElement===$('chatin')){sendChat($('chatin').value);$('chatin').value='';$('chatin').classList.remove('on');$('chatin').blur();e.preventDefault();}
@@ -36,8 +39,12 @@ addEventListener('keydown',function(e){
   }
   if(k==='m'){toggleMute();return;}
   if(k==='v'&&G.screen==='hud'&&!isOut()){setView(!S.view);A.sfx('switch');return;}
+  if(k==='h'&&G.screen==='hud'&&!isTouch()){toggleHelp();return;}
+  if(k==='escape'&&bagOpen){setBag(false,true);return;}
   if(k==='p'||k==='escape'){
+    setBag(false,false);
     if(G.screen==='howto'){showScreen(UI.howBack);return;}
+    if(G.screen==='news'){showScreen('menu');return;}
     if(G.screen==='settings'){showScreen(UI.setBack);return;}
     if(G.screen==='shop'){showScreen(UI.shopBack);return;}
     if(G.screen==='pause'){resume();return;}
@@ -48,12 +55,13 @@ addEventListener('keydown',function(e){
     var ci=$('chatin');ci.classList.add('on');ci.focus();e.preventDefault();return;
   }
   if(k==='e'&&G.mode==='tag'&&G.screen==='hud'){if(!e.repeat)givePress();return;}
+  if(k==='t'&&armed()){if(!e.repeat)toggleBag();return;}
   if(armed()){
-    var act={r:'reload',q:'next',e:'swap',f:'heal',t:'scope','1':'slot','2':'slot'}[k];
+    var act={r:'reload',q:'next',e:'swap',f:'heal','1':'slot','2':'slot'}[k];
     if(act){if(!e.repeat)royaleAct(act,k==='2'?1:0);return;}
   }
   if(G.screen==='hud'&&G.phase==='play'&&!isOut()&&['1','2','3'].indexOf(k)>=0)sendChat(QUICK[+k-1]);
-  if(k==='tab')$('scoreboard').classList.add('on');
+  if(k==='tab'&&G.screen==='hud')$('scoreboard').classList.add('on');
 });
 addEventListener('keyup',function(e){
   var k=e.key.toLowerCase();keys[k]=false;
@@ -61,7 +69,7 @@ addEventListener('keyup',function(e){
 });
 /* playing LAST MAN STANDING, and not out */
 function armed(){return G.mode==='royale'&&G.screen==='hud'&&G.phase==='play'&&!isOut();}
-addEventListener('blur',function(){IN.fire=false;setAim(false);for(var k in keys)keys[k]=false;IN.dragging=false;touchEnd();});
+addEventListener('blur',function(){$('scoreboard').classList.remove('on');IN.fire=false;setAim(false);for(var k in keys)keys[k]=false;IN.dragging=false;touchEnd();});
 canvas.addEventListener('pointerdown',function(e){
   A.init();A.resume();
   if(G.screen!=='hud')return;
@@ -70,6 +78,7 @@ canvas.addEventListener('pointerdown',function(e){
     else lookStart(e);
     return;
   }
+  if(bagOpen&&e.pointerType!=='touch')setBag(false,false);     /* a click beside it closes it */
   if(!IN.locked&&e.button===0&&!isTouch()&&!isOut())mouseLock();
   IN.dragging=true;IN.lastPX=e.clientX;IN.lastPY=e.clientY;
   if(canvas.setPointerCapture){try{canvas.setPointerCapture(e.pointerId);}catch(err){}}
@@ -99,6 +108,7 @@ document.addEventListener('pointerlockchange',function(){
   var was=IN.locked;IN.locked=document.pointerLockElement===canvas;
   mouseReset();
   if(IN.locked)IN.lockAt=now();
+  else if(bagFreed())return;
   else if(was&&now()-IN.lockAt>.5&&G.screen==='hud'&&inRound()&&!G.paused&&!isTouch()&&!isOut()){
     G.paused=true;showScreen('pause');
   }
@@ -164,13 +174,13 @@ function touchEnd(){stickEnd();touch.lookId=null;touch.jumpHeld=false;touch.fire
   });
   f.addEventListener('pointermove',lookMove);
   ['pointerup','pointercancel','lostpointercapture'].forEach(function(t){f.addEventListener(t,function(){touch.fire=false;});});
-  [['giveBtn',givePress],['aimBtn',function(){setAim(!aiming);}],['duckBtn',function(){touch.crouch=!touch.crouch;}],['healBtn',function(){royaleAct('heal');}],['scopeBtn',function(){royaleAct('scope');}],
+  [['giveBtn',givePress],['aimBtn',function(){setAim(!aiming);}],['duckBtn',function(){touch.crouch=!touch.crouch;}],['healBtn',function(){royaleAct('heal');}],['bagBtn',toggleBag],
     ['gunBtn',function(){royaleAct($('gunBtn').textContent==='TAKE'?'swap':'next');}]].forEach(function(b){
     $(b[0]).addEventListener('pointerdown',function(e){e.preventDefault();A.init();A.resume();b[1]();});
   });
   $('pauseTouch').addEventListener('click',function(){G.paused=true;showScreen('pause');});
   /* no magnifier, text selection or page gestures while playing */
-  [canvas,j,f,$('giveBtn'),$('duckBtn'),$('aimBtn'),$('scopeBtn'),$('healBtn'),$('gunBtn')].forEach(function(n){n.addEventListener('touchstart',function(e){if(G.screen==='hud')e.preventDefault();},{passive:false});});
+  [canvas,j,f,$('giveBtn'),$('duckBtn'),$('aimBtn'),$('bagBtn'),$('healBtn'),$('gunBtn')].forEach(function(n){n.addEventListener('touchstart',function(e){if(G.screen==='hud')e.preventDefault();},{passive:false});});
   document.addEventListener('visibilitychange',function(){if(document.hidden)touchEnd();});
 })();
 /* Keep a phone's screen on: watching or waiting in the lobby involves no touching,

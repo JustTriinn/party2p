@@ -1,6 +1,6 @@
 /* party2p — avatars module (split from the original single-file build) */
 import {PAL,PCOLS,BOTNAMES,SPD} from './constants.js';
-import {clamp,lerp,angLerp,now,pick,lin} from './utils.js';
+import {clamp,lerp,angLerp,turnTo,now,pick,lin} from './utils.js';
 import {scene} from './renderer.js';
 import {GEO,mesh} from './assets.js';
 import {G,CAM,ME,players,beans,mkPlayer,setPos,inRound,firstPerson,standUp,lastSeen,nameHidden} from './state.js';
@@ -123,7 +123,7 @@ export function buildAvatar(p){
   smile.rotation.z=-Math.PI/2-1.05;
   /* antenna: stem + glowing bobble */
   mesh(AGEO.cyl,stdA(PAL.deep,.5),0,1.93,0,.04,.18,.04,an.in);
-  var bob=mesh(GEO.sphere,glowA(soft(pick(PCOLS))),0,2.05,0,.19,.19,.19,an.in);
+  mesh(GEO.sphere,glowA(soft(pick(PCOLS))),0,2.05,0,.19,.19,.19,an.in);
   /* round feet */
   var f1=mesh(GEO.sphere,stdA(PAL.deep,.55),-.19,.15,.05,.26,.18,.36,r);f1.castShadow=true;
   var f2=mesh(GEO.sphere,stdA(PAL.deep,.55),.19,.15,.05,.26,.18,.36,r);f2.castShadow=true;
@@ -212,7 +212,7 @@ export function avatarUpdate(p,dt){
   /* tighter in the race, where what you ride and dodge is drawn without any delay */
   var race=G.mode==='race'&&inRound();
   if((race||G.mode==='hill')&&Math.hypot(p.x-p.rx,p.z-p.rz)>7){p.rx=p.x;p.ry=p.y;p.rz=p.z;}
-  var k=clamp(dt*(race?40:14),0,1),ox=p.rx,oy=p.ry,oz=p.rz,turn=((p.yaw-p.ryaw+540)%360+360)%360-180;
+  var k=clamp(dt*(race?40:14),0,1),ox=p.rx,oy=p.ry,oz=p.rz,turn=turnTo(p.ryaw,p.yaw);
   p.rx=lerp(p.rx,p.x,k);p.ry=lerp(p.ry,p.y,k);p.rz=lerp(p.rz,p.z,k);
   p.ryaw=angLerp(p.ryaw,p.yaw,k);
   var fpHide=firstPerson(p);

@@ -1,26 +1,31 @@
 /* party2p — events module (split from the original single-file build) */
+import {isTouch} from './utils.js';
 import {PAL,MODES,CAUSE_TEXT,PASS_CD,LAST_FAST,LAST_SEEN} from './constants.js';
-import {G,S,players,me,winners,mustFinish,CAM,ME,standUp,aliveList,isChaos} from './state.js';
+import {G,players,me,winners,mustFinish,CAM,ME,standUp,aliveList,isChaos} from './state.js';
 import {crumble,statuePhase,buildArena} from './world.js';
 import {lobbyAvatars} from './avatars.js';
 import {burst} from './confetti.js';
 import {potatoTo,potatoBoom} from './potato.js';
 import {NET,netBroadcast,netSend,mergeRoster,takeSettings} from './net.js';
 import {applyRound,podiumScene} from './match.js';
-import {isTouch,UI,announce,toast,chatLine,showScreen,refreshLobby,leaveToMenu,exitLock} from './ui.js';
+import {UI,announce,toast,chatLine,showScreen,refreshLobby,leaveToMenu,exitLock} from './ui.js';
 import {A} from './audio.js';
+import {soundAt,soundBy} from './ears.js';
 import {timeText} from './race.js';
 import {newMatch,payRound,payMatch} from './coins.js';
+import {bestStart,bestKill,bestFinish,settle} from './bests.js';
 import {takeBump} from './bump.js';
 import {royaleEvent} from './royale.js';
 import {crazeEvent} from './craze.js';
 import {hillEvent} from './hill.js';
 import {rockEvent} from './rocks.js';
+import {hostGone} from './handover.js';
 
 export function handleEvent(d){
   var p;
+  if(d.k==='roundend'||d.k==='podium')NET.last=d;
   switch(d.k){
-    case 'round':applyRound(d);break;
+    case 'round':applyRound(d);bestStart();break;
     case 'start':newMatch();G.order=d.order;players.forEach(function(q){q.score=0;});break;
     case 'count':announce(String(d.n),PAL.amber,'count');break;
     case 'go':G.phase='play';announce('GO!',PAL.acid,'go');break;
@@ -35,8 +40,9 @@ export function handleEvent(d){
       G.holder=d.id;
       potatoTo(d.id,d.fresh);
       if(d.fresh){G.tt=d.tt||G.tt;G.fuse=G.tt;G.passCd=1.0;announce('FRESH POTATO!',PAL.orange,'tag');}
-      else{G.passCd=d.cd||PASS_CD;A.sfx('tag');}
+      else{G.passCd=d.cd||PASS_CD;}
       p=players.get(d.id);
+      if(p&&!d.fresh){if(d.from===ME)A.sfx('tag');else soundBy(p,50,function(){A.sfx('tag');},.3);}
       if(d.id===ME)announce('YOU HAVE THE POTATO!',PAL.orange);
       else if(p&&d.from===ME)announce('PASSED TO '+p.name.toUpperCase()+'!',PAL.acid);
       else if(p)toast(p.name+(d.fresh?' has a fresh potato!':' caught the potato!'),PAL.orange);
@@ -45,13 +51,15 @@ export function handleEvent(d){
       potatoBoom(d.pos[0],d.pos[1],d.pos[2]);
       p=d.spared&&players.get(d.spared);
       if(p)toast((d.spared===ME?'You were':p.name+' was')+' farthest from the blast and made it!',PAL.acid);
-      CAM.shake=1;A.sfx('boom');break;
+      CAM.shake=1;soundAt(d.pos[0],d.pos[1],d.pos[2],90,function(){A.sfx('boom');},.6);break;
     case 'elim':
       p=players.get(d.id);if(!p)break;
       p.alive=false;p.place=d.place||0;standUp(p);
       burst(p.rx,p.ry+1,p.rz,26,d.cause==='lava'?PAL.orange:p.col,5,7);
       if(G.spectateId===d.id)G.spectateId=null;
+      if(d.by===ME&&d.id!==ME)bestKill();
       if(d.id===ME){
+        settle();
         var by=d.by&&players.get(d.by);
         G.deadCause=(CAUSE_TEXT[d.cause]||'Eliminated')+(by?' by '+by.name:'');
         announce('ELIMINATED!',PAL.red,'dead');CAM.shake=Math.max(CAM.shake,.7);
@@ -61,7 +69,7 @@ export function handleEvent(d){
         var k=d.by&&players.get(d.by);
         if(k)toast((d.by===ME?'You':k.name)+(d.cause==='punch'?' knocked out ':' shot ')+p.name,d.by===ME?PAL.acid:PAL.dim);
         else toast(p.name+' '+(CAUSE_TEXT[d.cause]||'is out').toLowerCase(),PAL.dim);
-        A.sfx(d.cause==='lava'?'splash':'pop');
+        soundBy(p,60,function(){A.sfx(d.cause==='lava'?'splash':'pop');},.25);
       }
       if(G.mode==='tag'&&isChaos()){
         var left=aliveList().length;
@@ -71,7 +79,8 @@ export function handleEvent(d){
       break;
     case 'finish':
       p=players.get(d.id);if(!p)break;
-      p.finished=true;p.place=d.place;burst(p.rx,p.ry+1,p.rz,20,PAL.cyan,4,6);
+      p.finished=true;p.place=d.place;if(d.time!=null)p.time=d.time;burst(p.rx,p.ry+1,p.rz,20,PAL.cyan,4,6);
+      if(d.id===ME)bestFinish(d.time);
       if(mustFinish()){
         var top=G.mode==='lava';
         if(d.id===ME){announce((top?(d.place===1?'FIRST TO THE TOP':'AT THE TOP #'+d.place):'FINISHED #'+d.place)+' · '+timeText(d.time),PAL.acid,'finish');if(!top)CAM.pitch=0;}
@@ -90,7 +99,7 @@ export function handleEvent(d){
     case 'roundend':
       G.phase='results';G.reT=6.5;
       d.rows.forEach(function(r){var q=players.get(r[0]);if(q){q.score=r[3];q.place=r[1];}});
-      payRound(d.rows,ME);
+      payRound(d.rows,ME);settle();
       UI.resRows=d.rows;UI.resNext=d.nxt;showScreen('results');
       if(d.rows.length){p=players.get(d.rows[0][0]);
         var row=d.rows.find(function(r){return r[0]===ME;});
@@ -109,7 +118,7 @@ export function handleEvent(d){
     case 'lobby':
       G.phase='lobby';G.mode='tag';G.holder=null;G.spectateId=null;
       buildArena('tag');lobbyAvatars();showScreen('lobby');refreshLobby();break;
-    case 'roster':mergeRoster(d.roster);refreshLobby();if(G.phase==='lobby')lobbyAvatars();break;
+    case 'roster':mergeRoster(d.roster);NET.bl=Array.isArray(d.bl)?d.bl:[];refreshLobby();if(G.phase==='lobby')lobbyAvatars();break;
     case 'set':takeSettings(d.settings);refreshLobby();break;
     case 'shot':case 'hurt':case 'drop':case 'take':case 'inv':if(G.mode==='royale')royaleEvent(d);break;
     case 'grab':case 'toss':case 'stun':rockEvent(d);break;
@@ -125,6 +134,7 @@ export function handleEvent(d){
       toast('The host removed you from the party',PAL.red);
       leaveToMenu();break;
     case 'full':toast('That party is full',PAL.red);leaveToMenu();break;
+    case 'newhost':hostGone(d);break;
     case 'closed':toast('Host closed the party',PAL.red);leaveToMenu();break;
   }
 }

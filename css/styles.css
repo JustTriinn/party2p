@@ -28,8 +28,8 @@
 /* one main button per screen, the rest quiet */
 #ui:not([data-screen=hud]) :is(.btn.p,.btn.c,.btn.a,.btn.g,.btn.v){background:var(--panel);border-color:var(--line);color:var(--ink)}
 #ui:not([data-screen=hud]) :is(.btn.p,.btn.c,.btn.a,.btn.g,.btn.v):hover{border-color:var(--amber);filter:none}
-#ui:not([data-screen=hud]) :is(#btnSolo,#btnHowBack,#btnJoinGo,#btnRandomGo,#btnStart,#btnReady,#btnAgain,#btnResume,#btnSetBack,#btnShopBuy){background:var(--amber);border-color:var(--amber);color:#1a1307}
-#ui:not([data-screen=hud]) :is(#btnSolo,#btnHowBack,#btnJoinGo,#btnRandomGo,#btnStart,#btnReady,#btnAgain,#btnResume,#btnSetBack,#btnShopBuy):hover{filter:brightness(1.1)}
+#ui:not([data-screen=hud]) :is(#btnQuick,#btnQuickBots,#btnHowBack,#btnNewsBack,#btnJoinGo,.srv .btn,#btnStart,#btnReady,#btnAgain,#btnResume,#btnSetBack,#btnShopBuy){background:var(--amber);border-color:var(--amber);color:#1a1307}
+#ui:not([data-screen=hud]) :is(#btnQuick,#btnQuickBots,#btnHowBack,#btnNewsBack,#btnJoinGo,.srv .btn,#btnStart,#btnReady,#btnAgain,#btnResume,#btnSetBack,#btnShopBuy):hover{filter:brightness(1.1)}
 #ui:not([data-screen=hud]) .btn.ghost{background:transparent}
 #ui:not([data-screen=hud]) .howcard p{opacity:1}
 #ui:not([data-screen=hud]) .btn.ghost:hover{background:var(--panel)}
@@ -121,11 +121,28 @@ h1.title svg{height:1em;width:auto;max-width:100%}
 [data-mode=hill]{--mode:#e8c547}
 :is(.mchip,.howcard) svg{color:var(--mode)}
 .mchip svg{width:52px;height:39px}
+/* your personal best, see js/bests.js */
+.mlab{min-width:0}
+.mlab small{display:block;margin-top:3px;font-size:.92em;font-weight:500;letter-spacing:0;color:var(--amber)}
+@media(pointer:fine) and (max-height:800px){.mchip:has(.mlab){gap:4px;padding:7px 8px 6px}.mlab small{margin-top:1px}}
+#resBest{margin:-6px 0 12px;font-size:13.5px;color:var(--dim)}
+#resBest.new{color:var(--amber);font-weight:700}
 .howcard svg{width:48px;height:36px;margin-bottom:8px;display:block}
 .menu-grid{display:grid;gap:10px;grid-template-columns:repeat(6,1fr);max-width:780px;margin:0 auto}
-.menu-grid .btn{grid-column:span 2}
+.menu-grid .btn{grid-column:span 3}
 .menu-grid .btn:nth-child(1){grid-column:1/-1;padding:17px 20px;font-size:18px}
-.menu-grid .btn:nth-child(n+5){grid-column:span 2;padding:10px 12px}
+.menu-grid .btn:nth-child(n+6){grid-column:span 3;padding:10px 12px}
+/* what's new, see js/changelog.js: the list scrolls, the button stays */
+#scr-news>.card{width:min(820px,100%)}
+#newsList{margin-top:14px;padding-right:12px;max-height:max(220px,calc(100vh - 270px));overflow:auto;outline-offset:4px}
+.news+.news{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+.news .when{font-size:14px;color:var(--amber);font-weight:700}
+.news h3{margin:2px 0 12px;font-size:20px;letter-spacing:0;text-transform:none;color:var(--ink)}
+.news h4{margin:16px 0 6px;font-size:16px;color:var(--ink)}
+.news ul{list-style:none}
+.news li{display:grid;grid-template-columns:170px minmax(0,1fr);gap:0 14px;padding:6px 0;font-size:15.5px;line-height:1.5}
+.news li b{font-size:13.5px;line-height:23px;color:var(--mode,var(--ink))}
+@media(max-width:560px){.news li{grid-template-columns:1fr;padding:7px 0}}
 #scr-settings>.card{width:min(760px,100%)}
 #scr-settings h3{margin:14px 0 10px}
 #scr-settings .sub{text-align:left;margin:0 0 12px}
@@ -152,6 +169,11 @@ h1.title svg{height:1em;width:auto;max-width:100%}
   .gfxgrid .field{grid-column:span 2}
   .gfxgrid .field:nth-child(-n+4){grid-column:span 3}
 }
+/* with a mouse: the four ways to play side by side, under the minigames */
+@media(pointer:fine) and (min-width:641px){
+  .menu-grid{grid-template-columns:repeat(12,1fr)}
+  .menu-grid .btn{padding:13px 4px;font-size:14px}
+}
 @media(max-width:640px){.menu-grid .btn{grid-column:1/-1}}
 .foot{text-align:center;color:var(--dim);font-size:12px;margin-top:20px;font-family:var(--mono)}
 h2{font-size:clamp(22px,3vw,32px);margin-bottom:4px}
@@ -170,6 +192,11 @@ h3{font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)
 .row.me{border-color:var(--cyan);background:var(--me)}
 .row .dot{width:13px;height:13px;border-radius:3px;flex:0 0 auto}
 .row .nm{flex:1;font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* server selector: name with difficulty and details under it, then players and JOIN */
+.srv .who{flex:1;min-width:0}
+.srv .info{font-size:12px;color:var(--dim);margin-top:3px;line-height:1.5}
+.srv .tag{margin-right:7px;padding:1px 6px}
+.srv .num{font-family:var(--mono);font-size:14px;min-width:44px;text-align:right}
 .tag{font-family:var(--mono);font-size:10px;padding:3px 7px;border-radius:4px}
 .tag.host{background:rgba(255,176,32,.16);color:var(--amber);border:1px solid rgba(255,176,32,.4)}
 .tag.bot{background:rgba(123,77,255,.18);color:#c3b0ff;border:1px solid rgba(123,77,255,.45)}
@@ -204,6 +231,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;background:var(--cyan);border:none;cursor:pointer}
 .codebox{display:flex;align-items:center;gap:10px;background:var(--well);border:1px solid var(--cyan);border-radius:8px;padding:11px 14px;margin-bottom:12px}
 .codebox .code{font-family:var(--mono);font-size:clamp(22px,4vw,30px);font-weight:700;color:var(--cyan);letter-spacing:.24em;flex:1;-webkit-user-select:all;user-select:all}
+/* gamemode choice in the lobby, each in its colour from the main menu (--mode) */
+.picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--well);padding:4px;border-radius:8px;border:1px solid var(--line)}
+.picks button{padding:7px 4px;border-radius:4px;font-size:11px;line-height:1.15;font-weight:700;color:var(--mode)}
+.picks button:hover{background:var(--panel)}
+.picks button.on{background:var(--mode);color:#14161a}
+#ui #btnShuffle.on{color:var(--amber);border-color:var(--amber)}   /* all modes are in */
 .rotline{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;font-family:var(--mono)}
 .rotpill{padding:4px 8px;border-radius:4px;border:1px solid var(--line);background:var(--well);font-weight:700}
 .arrow{color:var(--dim)}
@@ -229,11 +262,22 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .sbrow .d{width:9px;height:9px;border-radius:2px;flex:0 0 auto}
 .sbrow .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sbrow .s{font-family:var(--mono);color:var(--cyan);font-weight:700}
-.sbrow.dead .n{color:#6d639a;text-decoration:line-through}
+.sbrow.dead .n{color:#a79dd0;text-decoration:line-through}
 .sbrow.watched{background:rgba(34,224,255,.14);border-radius:4px}
 .hudright{position:absolute;top:64px;right:12px;display:flex;flex-direction:column;gap:5px;align-items:flex-end}
-.hint{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-size:11.5px;color:var(--dim);background:rgba(11,6,32,.74);padding:7px 14px;border-radius:6px;border:1px solid var(--line);white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:760px){.sb{width:148px;top:58px}.hint{display:none}.hudtop{top:56px}}
+/* the controls panel, key H (js/help.js); its size follows the height of the screen */
+#help{position:absolute;right:12px;bottom:12px;font-size:clamp(13px,1.6vh,25px);width:max-content;max-width:min(21em,60vw);background:rgba(11,6,32,.86);border:1px solid var(--line);border-radius:8px;color:var(--ink)}
+#helpTab{display:flex;align-items:center;gap:.6em;width:100%;padding:.5em .7em;font-size:1em;font-weight:700;letter-spacing:.06em;color:var(--ink)}
+#helpTab i{margin-left:auto;padding-left:1em;font-style:normal;font-weight:500;letter-spacing:0;color:#cfc8ea}
+#helpTab:hover i{color:var(--cyan)}
+#help b{font-family:var(--mono);font-size:.88em;font-weight:700;letter-spacing:0;color:var(--cyan);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:.1em .45em;white-space:nowrap}
+#helpKeys{display:none;grid-template-columns:auto 1fr;gap:.24em .7em;align-items:center;justify-items:start;padding:.55em .7em .65em;border-top:1px solid var(--line);line-height:1.25}
+#help.open #helpKeys{display:grid}
+@media(max-height:760px){.royale #help.open{right:222px}}   /* beside the map, there is no room under it */
+@media(pointer:fine){#ui[data-screen=hud] #toasts{right:calc(var(--help,0px) + 12px)}
+  /* watching: above the panel, clear of the banner in the middle */
+  #ui.out[data-screen=hud] #toasts{right:12px;bottom:calc(var(--helpH,0px) + 22px)}}
+@media(max-width:760px){.sb{width:148px;top:58px}.hudtop{top:56px}}
 #crosshair{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;opacity:.9;transition:opacity .2s}
 #crosshair:before,#crosshair:after{content:'';position:absolute;background:var(--ink)}
 #crosshair:before{left:50%;top:0;width:2px;height:100%;margin-left:-1px}
@@ -247,7 +291,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 #rush{position:fixed;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,60,20,.12) 25%,rgba(255,40,10,.75) 100%)}
 #rushTxt{position:absolute;left:50%;top:75%;transform:translate(-50%,-50%);white-space:nowrap;font-size:clamp(34px,6.4vw,84px);font-weight:800;color:#ffd23c;text-shadow:3px 3px 0 #7a1204,0 0 18px rgba(255,60,20,.9);pointer-events:none}
 #giveTip{position:absolute;left:50%;top:58%;transform:translateX(-50%);white-space:nowrap;font-size:18px;font-weight:700;color:var(--acid);text-shadow:1px 1px 0 var(--deep),0 0 8px var(--deep);pointer-events:none}
-#roy,#royMap,#hitMark,#royHits,#royDmg,#royArrow,#scope,#fireBtn,.royBtn{display:none}
+#roy,#royMap,#hitMark,#royHits,#royDmg,#royArrow,#scope,#fireBtn,.royBtn,#bag{display:none}
 .royale #roy.on{display:block;position:absolute;left:50%;bottom:52px;transform:translateX(-50%);width:min(360px,60vw);text-align:center}
 .out #roy.on{bottom:152px;width:200px}
 #royTip{font-size:14px;font-weight:700;color:var(--acid);margin-bottom:6px;text-shadow:1px 1px 0 var(--deep)}
@@ -268,6 +312,34 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .royslot.med{flex:0 0 58px;flex-direction:column;flex-wrap:nowrap;align-items:center;justify-content:flex-end;color:var(--acid)}
 .royslot.med em{font-style:normal;font-size:20px;line-height:26px}
 .royslot.med.none{color:var(--dim)}
+/* the inventory, on top of the hotbar and below the crosshair */
+.royale #bag.on{display:block;position:absolute;left:50%;bottom:196px;transform:translateX(-50%);width:min(560px,94vw);max-height:calc(100% - 210px);overflow-y:auto;background:rgba(11,6,32,.93);border:1px solid var(--line);border-radius:10px;padding:10px 12px 11px;color:var(--ink);user-select:none;-webkit-user-select:none}
+.bagTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;letter-spacing:.08em;font-size:14px}
+#bagX{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 9px;font-weight:700;font-size:12px}
+#bagGuns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.bagGun{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 8px;background:var(--well);border:2px solid var(--line);border-radius:8px;padding:7px 9px;color:#cfc8ea;cursor:pointer;min-height:78px}
+.bagGun.sel{border-color:var(--cyan);color:var(--ink)}
+.bagGun.none{border-style:dashed;cursor:default;color:var(--dim);justify-content:center}
+.bagGun b{font-size:12px;letter-spacing:.05em}
+.bagGun b i{font-style:normal;color:var(--cyan);font-size:10px;margin-left:4px}
+.bagGun.none b{grid-column:auto}
+.bagGun>svg{width:86px;height:28px}
+.bagSlots{grid-column:1/-1;display:flex;gap:5px}
+.bagSlot{flex:1 1 0;min-width:0;max-width:64px;height:44px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent;border:1.5px dashed var(--line);border-radius:6px;color:var(--dim);font-size:10px;font-weight:700}
+.bagSlot svg{width:22px;height:22px}
+.bagSlot u{text-decoration:none;font-size:17px;line-height:20px}
+.bagSlot.full{border:1.5px solid var(--amber);color:var(--amber);background:rgba(255,176,32,.1)}
+#bagGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.bagTile{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;min-height:82px;background:var(--surface);border:2px solid var(--line);border-radius:8px;padding:6px 4px;color:var(--ink);text-align:center}
+.bagTile svg{width:27px;height:27px}
+.bagTile b{font-size:11.5px;letter-spacing:.02em}
+.bagTile span{font-size:11px;line-height:1.25;color:#cfc8ea}
+.bagTile.on{border-color:var(--cyan);background:rgba(34,224,255,.12)}
+.bagTile.on svg,.bagTile.on span{color:var(--cyan)}
+.bagTile.no{opacity:.55}
+.bagTile.none{border-style:dashed;background:transparent}
+@media(hover:hover){.bagTile:not(.none):not(.no):hover,.bagGun:not(.none):hover,.bagSlot.full:hover,#bagX:hover{filter:brightness(1.25)}}
+#bagTip{margin-top:8px;font-size:12px;color:#cfc8ea;text-align:center}
 .royLife{display:flex;align-items:center;gap:9px;background:rgba(11,6,32,.78);border:1px solid var(--line);border-radius:8px;padding:7px 12px}
 #royHp{flex:1;height:12px;border-radius:3px;background:var(--line);overflow:hidden}
 #royHp i{display:block;height:100%;background:var(--acid);transform-origin:left}
@@ -309,7 +381,6 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .royale #crosshair:not(.scoped):before{background:linear-gradient(var(--ink) 7px,transparent 7px calc(100% - 7px),var(--ink) calc(100% - 7px))}
 .royale #crosshair:not(.scoped):after{background:linear-gradient(90deg,var(--ink) 7px,transparent 7px calc(100% - 7px),var(--ink) calc(100% - 7px))}
 /* along the bottom, clear of the player you are watching */
-.out .hint{display:none}
 #deadBanner{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none;text-align:center;
   padding:10px 18px 11px;border-radius:10px;background:rgba(22,6,14,.92);border:1px solid var(--red);max-width:min(560px,94vw)}
 #deadBanner.on{display:block;animation:deadIn .2s ease both}
@@ -369,6 +440,9 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 #scoreboard{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(11,6,32,.8)}
 #scoreboard.on{display:flex}
 #scoreboard .card{width:min(520px,92vw)}
+/* nothing big across it while TAB is held */
+#scoreboard.on~:is(#modeTitle,#announce){visibility:hidden}
+@media(min-height:1000px) and (min-width:1200px){#scoreboard .card{zoom:1.4}}
 .resrow{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:6px;background:var(--well);border:1px solid var(--line);margin-bottom:6px;animation:rin .25s ease both}
 @keyframes rin{from{opacity:0}to{opacity:1}}
 .resrow.me{border-color:var(--cyan);background:var(--me)}
@@ -389,6 +463,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .podcell b{font-family:var(--mono);color:var(--amber);font-size:12px}
 .podcell .pts{font-size:12px}
 .podcell .nm{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.podcell .coins{grid-column:1/-1;font-size:.92em}
+.resrow .coins{min-width:3.6em;text-align:right}
 .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .btnrow .btn{flex:1;min-width:140px}
 @media(max-width:560px){.btnrow .btn{min-width:100%}}
@@ -453,7 +529,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #muteBtn{background:var(--surface);border-color:var(--line);font-size:12px;padding:8px 12px}
   #muteBtn.off{border-color:var(--red)}
   .ontouch{display:flex}
-  .onkeys,.hint{display:none}
+  .onkeys,#help{display:none}
   #muteBtn{min-width:0;white-space:nowrap}
   #fsBtn[hidden]{display:none}
   #netChip{overflow:hidden;text-overflow:ellipsis}
@@ -516,7 +592,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .touchplay.royale:not(.out) .royBtn.on{display:block;position:absolute;width:52px;height:52px;border-radius:50%;pointer-events:auto;background:var(--violet);color:#fff;font-weight:700;font-size:11px;right:110px;bottom:134px}
   .touchplay.royale:not(.out) #gunBtn.on{bottom:74px}
   .touchplay.royale:not(.out) #duckBtn.on{right:170px;bottom:44px;font-size:9.5px}
-  .touchplay.royale:not(.out) #scopeBtn.on{right:170px;bottom:104px;font-size:10px}
+  .touchplay.royale:not(.out) #bagBtn.on{right:170px;bottom:104px}
   .touchplay.royale #duckBtn.held{background:var(--cyan);color:#06222a}
   .touchplay.royale:not(.out) #healBtn.on{bottom:14px;background:var(--acid);color:#12240a}
   .touchplay.royale #royDmg.on{left:8px;right:auto;top:190px;padding:3px 7px;font-size:10px}
@@ -535,7 +611,23 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .touchplay .royslot.med{flex-basis:34px}.touchplay .royslot.med em{font-size:14px;line-height:17px}
   .touchplay .royLife{padding:4px 9px}.touchplay #royHp{height:8px}.touchplay #royHpN{font-size:12px}
 }
+/* the inventory of LAST MAN STANDING, clear of the buttons on the right */
+@media(pointer:coarse){
+  .royale #bag.on{left:auto;right:230px;top:8px;bottom:auto;transform:none;width:min(400px,calc(100% - 238px));max-height:calc(100% - 16px);overflow-y:auto;touch-action:pan-y;padding:7px 8px 8px}
+  .bagTop{margin-bottom:5px}#bagX{padding:6px 14px}
+  #bagGuns,#bagGrid{gap:6px;margin-bottom:6px}
+  .bagGun{min-height:0;padding:5px 6px;gap:3px 6px}.bagGun>svg{width:58px;height:20px}.bagGun b{white-space:nowrap;font-size:11px;letter-spacing:0}.bagGun b i{font-size:9px;margin-left:1px}
+  .bagSlots{gap:2px}.bagSlot,.bagSlot.full{height:36px;font-size:7.5px;letter-spacing:-.02em;border-width:1px}.bagSlot svg{width:18px;height:18px}.bagSlot u{line-height:16px}
+  .bagTile{min-height:0;padding:5px 2px}.bagTile svg{width:22px;height:22px}.bagTile b{font-size:10px;letter-spacing:0}
+  .bagTile span{font-size:9.5px;line-height:1.15}#bagTip{margin-top:0;font-size:11px}
+}
+@media(pointer:coarse) and (max-width:560px){
+  .royale #bag.on{left:8px;right:8px;width:auto;top:66px;max-height:calc(100% - 326px)}
+}
+@media(pointer:coarse){#hud:has(#bag.on)~#toasts{visibility:hidden}}
 /* held upright */
+/* on a phone the whole page scrolls */
+@media(pointer:coarse) and (max-width:560px),(pointer:coarse) and (max-height:500px) and (orientation:landscape){#newsList{max-height:none;overflow:visible;padding-right:0}}
 @media(pointer:coarse) and (max-width:560px){
   .brandmark{display:none}
   #topbar{padding:8px;gap:8px}
@@ -550,7 +642,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .mchip svg{width:32px;height:24px;flex:0 0 auto}
   .menu-grid{gap:8px}
   .menu-grid .btn:nth-child(1){font-size:16px;padding:16px 10px}
-  .menu-grid .btn:nth-child(n+5){grid-column:span 2;padding:12px 2px;font-size:13px}
+  .menu-grid .btn:nth-child(n+6){padding:12px 2px;font-size:13px}
   .btnrow{margin-top:12px;gap:8px}
   .btnrow .btn{min-width:0;padding-left:8px;padding-right:8px}
   .seg button{padding:10px 2px;font-size:clamp(10.5px,3.1vw,12.5px)}
@@ -565,17 +657,22 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .pane{padding:14px;background:var(--card)}
   .roster{max-height:none}
   .row{padding:7px 10px}
-  #scr-lobby .btnrow,#scr-settings .btnrow,#scr-howto .btnrow{position:sticky;bottom:calc(-12px - env(safe-area-inset-bottom));padding:6px 0 calc(12px + env(safe-area-inset-bottom));margin-bottom:-14px;background:var(--card);z-index:1}
+  #scr-lobby .btnrow,#scr-settings .btnrow,#scr-howto .btnrow,#scr-news .btnrow{position:sticky;bottom:calc(-12px - env(safe-area-inset-bottom));padding:6px 0 calc(12px + env(safe-area-inset-bottom));margin-bottom:-14px;background:var(--card);z-index:1}
   /* players two by two, a row with a KICK button in full width */
   .roster{display:grid;grid-template-columns:1fr 1fr;padding:0;overflow:visible}
   .roster>*{min-width:0}
-  #randList>.row{grid-column:1/-1}
+  #srvList>.row{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 10px}
+  /* details below, over the whole width */
+  .srv .who{display:contents}
+  .srv .info{grid-area:2/1/3/4;margin:0}
   #scr-lobby .row{gap:6px;padding:7px 8px}
   #scr-lobby .row .nm{font-size:12.5px}
   #scr-lobby .row .tag{font-size:8.5px;padding:2px 5px}
   /* KICK becomes a cross */
   #scr-lobby .row .btn.sm{padding:3px 8px;font-size:0;margin:-3px -3px -3px 0}
   #scr-lobby .row .btn.sm:after{content:'\2715';font-size:13px}
+  #scr-lobby .row .btn.mk:after{content:'\265B'}
+  #scr-lobby .row:has(.mk){grid-column:1/-1}   /* two buttons: the name needs the room */
   .codebox{padding:7px 8px 7px 12px;margin:6px 0 8px}
   #lobbyHint,#privacyWrap{margin-bottom:8px!important}
   #codeWrap[style*="flex"]+#lobbyHint{display:none}
@@ -596,8 +693,17 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #hostSettings .stepper button{width:42px;height:32px}
   #hostSettings .rotline{gap:3px;font-size:9px}
   #hostSettings .rotpill{padding:2px 5px}
-  #hostSettings .field>.btn{margin:0!important;padding:8px 10px;font-size:0}
+  #hostSettings .picks button{padding:6px 1px;font-size:9.5px}
+  #hostSettings .field>.btn{margin:0!important;padding:8px 10px;font-size:0;gap:0}
   #hostSettings .field>.btn:after{content:'SHUFFLE';font-size:10.5px}
+  /* bots and rounds share a line, which makes room for the gamemodes */
+  #hostSettings{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 10px}
+  #hostSettings>*{grid-column:1/-1}
+  #hostSettings>.field:has(#botsVal){grid-column:1}
+  #hostSettings>.field:has(#roundsVal){grid-column:2}
+  #hostSettings>.field:has(#roundsVal)>.lbl{flex-basis:auto}
+  #hostSettings .stepper{gap:4px}
+  #hostSettings .stepper button{width:32px}
 }
 @media(max-width:560px){
   /* the buttons get their own line under the names */
@@ -650,8 +756,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .modechips{grid-template-columns:1fr 1fr;gap:6px;margin:0;align-self:end}
   .mchip{flex-direction:row;justify-content:flex-start;gap:6px;padding:7px 5px 6px 6px;font-size:9.5px;letter-spacing:0;text-align:left;min-width:0}
   .mchip svg{width:28px;height:21px;flex:0 0 auto}
-  .menu-grid{grid-column:2;grid-row:1/3;grid-template-columns:1fr 1fr;gap:7px;margin:0;max-width:none;width:100%}
-  .menu-grid .btn,.menu-grid .btn:nth-child(n+5){grid-column:auto;padding:10px 6px;font-size:13px}
+  .menu-grid{grid-column:2;grid-row:1/3;gap:7px;margin:0;max-width:none;width:100%}
+  .menu-grid .btn,.menu-grid .btn:nth-child(n+6){padding:10px 6px;font-size:13px}
   .menu-grid .btn:nth-child(1){grid-column:1/-1}
   .menu-grid .btn:nth-child(1){padding:12px 6px;font-size:15px}
 
@@ -674,9 +780,13 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #scr-lobby .row{padding:3px 8px}
   #scr-lobby .row .btn.sm{padding:1px 7px;font-size:0}
   #scr-lobby .row .btn.sm:after{content:'\2715';font-size:12px}
+  #scr-lobby .row .btn.mk:after{content:'\265B'}
   .codebox{padding:5px 6px 5px 10px;margin:4px 0 7px;gap:6px}
   .codebox .code{font-size:20px;letter-spacing:.14em}
-  .codebox .btn{padding:7px 9px;font-size:11px}
+  /* the code on its own line, INVITE LINK and COPY CODE below it */
+  .codebox{flex-wrap:wrap}
+  .codebox .code{flex:1 0 100%}
+  .codebox .btn{flex:1;padding:7px 3px;font-size:10px;white-space:nowrap}
   #codeWrap[style*="flex"]+#lobbyHint{display:none}
   #lobbyHint{font-size:10.5px;line-height:1.4;margin:0 0 7px!important}
   #privacyWrap{margin:0 0 7px!important}
@@ -703,7 +813,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #hostSettings .stepper button{width:42px;height:32px}
   #hostSettings .rotline{gap:3px;font-size:9px}
   #hostSettings .rotpill{padding:2px 5px}
-  #hostSettings .field>.btn{margin:0!important;padding:8px 10px;font-size:0}
+  #hostSettings .picks button{padding:6px 1px;font-size:9.5px}
+  #hostSettings .field>.btn{margin:0!important;padding:8px 10px;font-size:0;gap:0}
   #hostSettings .field>.btn:after{content:'SHUFFLE';font-size:10.5px}
   #hostSettings .field{margin-bottom:5px}
   #hostSettings .seg{padding:2px}
@@ -725,6 +836,12 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .setgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .setgrid .field:nth-child(n){grid-column:auto}
 
+  /* what's new: BACK beside the list, there is no height to spare */
+  #scr-news>.card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px}
+  #scr-news .btnrow{grid-column:2;grid-row:1/3;align-self:start;position:sticky;top:0;margin:0}
+  #newsList{margin-top:6px}
+  .news li{grid-template-columns:140px minmax(0,1fr);font-size:14.5px;padding:4px 0}
+  .news li b{font-size:12.5px}
   /* the closing button stays in reach on the long pages */
   #scr-howto .btnrow{position:sticky;bottom:calc(-12px - env(safe-area-inset-bottom));padding:6px 0 calc(12px + env(safe-area-inset-bottom));margin-bottom:-12px;background:var(--card);z-index:1}
   /* DONE beside the tabs, so the graphics fit without scrolling */
@@ -758,7 +875,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #scr-join .card{width:min(640px,100%)!important;display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
   #scr-join .card>*{grid-column:1/-1}
   #scr-join .card>.field{grid-column:auto}
-  #scr-join .sub,#scr-random .sub{margin:0 0 8px!important;font-size:12px}
+  #scr-join .sub,#scr-servers .sub{margin:0 0 8px!important;font-size:12px}
   #joinCode{font-size:19px!important;padding:5px 10px}
   #joinCode,#joinName{height:40px}
   #scr-join .btnrow{margin-top:2px}
@@ -786,6 +903,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .many .medal{width:24px;height:24px;font-size:11px}
 .many .resrow .tot{min-width:0;font-size:12px}
 .podgrid.many .podcell{padding:3px 6px;font-size:11.5px}
+/* small screens: the points of this round give way to the names, the total stays */
+@media(min-width:900px){#scr-results .card:has(.many){width:min(820px,100%)!important}}
+@media(max-width:560px),(pointer:coarse) and (max-height:500px) and (orientation:landscape){#resRows .pts{display:none}}
+@media(pointer:coarse) and (max-height:500px) and (orientation:landscape){#resRows.many .time{display:none}}
 @media(max-width:560px){
   #resRows.many,#fsRows.many{grid-template-columns:minmax(0,1fr);gap:3px}
   .many .resrow{padding:0 9px;font-size:12px}

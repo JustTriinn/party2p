@@ -2,6 +2,7 @@
    Holds the options, remembers them in this browser and applies them live. AUTO
    starts high and steps down by itself on a slow device; picking a preset or
    touching any single option turns that off. */
+import {isTouch} from './utils.js';
 import {renderer,scene,camera,key,Post,setResolution} from './renderer.js';
 import {sea,embers} from './decor.js';
 import {seaReflect,seaReflections} from './sky.js';
@@ -16,7 +17,7 @@ export const PRESETS={
 };
 /* the steps AUTO walks down, best first; phones start at the second */
 const AUTO=[PRESETS.high,PRESETS.medium,PRESETS.low,Object.assign({},PRESETS.low,{res:.45})];
-const COARSE=matchMedia('(pointer:coarse)').matches,KEY='party2p.gfx';
+const COARSE=isTouch(),KEY='party2p.gfx';
 
 export const GFX={preset:'auto',bright:1,fps:0,o:null};
 var level=COARSE?1:0,applied={};

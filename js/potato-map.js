@@ -11,7 +11,7 @@
      boxes  {x,z,w,d,y0,y1}  solid, walkable on top; y0 above 0 = you can pass below
      ramps  {x,z,w,d,ax,s}   stairs from y0 up to y1, rising along ax ('x' or 'z') towards s
                              (1, -1); l = how long, n = how many steps */
-import {clamp,mulberry32} from './utils.js';
+import {clamp,mulberry32,nearby,rayBoxes} from './utils.js';
 import {BLAST,UNDER_MIN} from './constants.js';
 import {dig,nearHole,SIDES,DEEP} from './potato-dig.js';
 
@@ -38,21 +38,11 @@ function finish(m){
     m.rail.push({x:w[0],z:w[1],w:w[2],d:w[3],y0:-1,y1:1.7});});
   m.solids=m.boxes.concat(m.rail);
   m.ramps.forEach(function(r){r.steps=steps(r);m.solids=m.solids.concat(r.steps);});
-  /* what stands in or close to each 4 m square, so that a step looks at a few boxes, not at all */
-  var n=Math.ceil(m.half/2)+2,g=[];
-  for(var j=0;j<n;j++)for(var i=0;i<n;i++){
-    var x=(i+.5)*4-n*2,z=(j+.5)*4-n*2,close=function(o){return Math.abs(x-o.x)<o.w/2+3&&Math.abs(z-o.z)<o.d/2+3;};
-    g.push({boxes:m.boxes.filter(close),ramps:m.ramps.filter(close)});
-  }
-  m.gridN=n;m.grid=g;
+  m.near=nearby({boxes:m.boxes,ramps:m.ramps},1);
   return m;
 }
-/* the boxes and ramps within a metre of here */
-function local(m,x,z){
-  if(!m.grid)return m;
-  var i=Math.floor(x/4+m.gridN/2),j=Math.floor(z/4+m.gridN/2);
-  return i<0||j<0||i>=m.gridN||j>=m.gridN?m:m.grid[j*m.gridN+i];
-}
+/* the boxes and ramps within a metre of here; all of them while the map is still being made */
+function local(m,x,z){return m.near?m.near(x,z):m;}
 function court(){
   var m=empty(0,13.7);
   [[-7,-5,2.4,2.4,1.6,0],[7,-6,2.4,2.4,1.6,1],[-6,7,2.4,2.4,1.6,1],[6,6,2.4,2.4,1.6,0],[0,-9,3.4,1.6,1.2,2],[0,9,3.4,1.6,1.2,2]].forEach(function(o){
@@ -306,7 +296,7 @@ function merge(boxes){
 }
 /* n starting places spread over the arena, player k's as [x,z] */
 export function tagSpawn(k,n){
-  var h=tagMap.half,a=k/Math.max(1,n)*Math.PI*2,x=0,z=0;
+  var h=tagMap.half,a=k/Math.max(1,n)*Math.PI*2,x,z;
   for(var r=.72;r<1;r+=.03){
     x=Math.sin(a)*h*r;z=Math.cos(a)*h*r;
     if(!solidIn(tagMap,x,0,z,.7)&&!nearHole(tagMap,x,z,.7))return [x,z];
@@ -380,21 +370,8 @@ export function tagStep(p,dt,grav){
 /* ---- rays ---------------------------------------------------------------- */
 /* how far a ray gets, at most max, before it meets something solid or the floor */
 export function tagRay(ox,oy,oz,dx,dy,dz,max){
-  var best=max,i,o,t0,t1,a,b;
-  if(dy<-1e-7&&oy>tagMap.floor)best=Math.min(best,(tagMap.floor-oy)/dy);
-  for(i=0;i<tagMap.solids.length;i++){
-    o=tagMap.solids[i];t0=0;t1=best;
-    if(Math.abs(dx)>1e-7){a=(o.x-o.w/2-ox)/dx;b=(o.x+o.w/2-ox)/dx;t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));}
-    else if(Math.abs(ox-o.x)>o.w/2)continue;
-    if(t0>t1)continue;
-    if(Math.abs(dz)>1e-7){a=(o.z-o.d/2-oz)/dz;b=(o.z+o.d/2-oz)/dz;t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));}
-    else if(Math.abs(oz-o.z)>o.d/2)continue;
-    if(t0>t1)continue;
-    if(Math.abs(dy)>1e-7){a=(o.y0-oy)/dy;b=(o.y1-oy)/dy;t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));}
-    else if(oy<o.y0||oy>o.y1)continue;
-    if(t0<=t1&&t0<best)best=t0;
-  }
-  return best;
+  if(dy<-1e-7&&oy>tagMap.floor)max=Math.min(max,(tagMap.floor-oy)/dy);
+  return rayBoxes(tagMap.solids,ox,oy,oz,dx,dy,dz,max);
 }
 /* nothing solid between two points */
 export function tagClear(ax,ay,az,bx,by,bz){

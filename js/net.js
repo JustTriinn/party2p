@@ -3,7 +3,7 @@ import {PAL,PCOLS,MAXP,MODES,MKEYS,DIFFS,LAVA_START,setGrid} from './constants.j
 import {takeBump} from './bump.js';
 import {raceSnap} from './race.js';
 import {shoveFromGuest,hillSnap,takeHill} from './hill.js';
-import {royaleState,restoreRoyale,royaleFromGuest,takeSnap} from './royale.js';
+import {royaleState,restoreRoyale,royaleFromGuest,royaleLeft,takeSnap,takeKit} from './royale.js';
 import {rockFromGuest,takeRockMask} from './rocks.js';
 import {giveFromGuest} from './give.js';
 import {hopFromGuest} from './sim.js';
@@ -18,9 +18,14 @@ import {toast,refreshLobby,showScreen,announce,leaveToMenu} from './ui.js';
 import {handleEvent} from './events.js';
 import {dropSession,relayBase,relayGuestSide,relayHostSide,h36} from './relay.js';
 import {listParty,delistParty} from './lobby.js';
+import {hostGone,endMove,hello,listen,knock,isBack,doorTaken,goBack} from './handover.js';
+import {matchCoins,setMatchCoins} from './coins.js';
 
 export const NET={role:'off',peer:null,conns:new Map(),hostConn:null,code:'',welcomed:false,retry:0,jretry:0,diag:'',lastError:'',
-  seed:'',relay:{hosts:new Map(),guest:null,seen:new Set()},blocked:new Set(),closing:false};
+  seed:'',relay:{hosts:new Map(),guest:null,seen:new Set()},blocked:new Set(),closing:false,
+  /* for when the host changes, see handover.js. link: the peer a new host had as a guest; keep: hold on to
+     this code; bl, listed: the host's kicked list and PUBLIC setting; last: the last results */
+  link:null,keep:false,tries:0,crowd:false,bl:[],listed:true,last:null};
 var CODECHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 /* Self-hosted PeerJS signaling (removes the free 0.peerjs.com cloud single point
    of failure). Served by Caddy reverse-proxy at /peerjs on the same host as the
@@ -33,7 +38,7 @@ function makeCode(){var s='';for(var i=0;i<5;i++)s+=CODECHARS[(Math.random()*COD
    Typing "abcdE" instead of "ABCDE" used to look exactly like a firewall problem —
    so normalise both sides (and strip anything that isn't a code character). */
 function normCode(c){return String(c||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);}
-function hostId(c){return 'party2p-'+normCode(c);}
+export function hostId(c){return 'party2p-'+normCode(c);}
 /* TURN relays so players behind strict NATs (campus wifi, CGNAT) can still connect.
    NOTE: PeerJS 1.x does a SHALLOW merge of `options.config`, so whatever we pass in
    the `config` option REPLACES its default config entirely — including
@@ -167,12 +172,29 @@ function rtcConfig(){
 }
 export function netSend(c,o){try{if(c&&c.open)c.send(o);}catch(e){}}
 export function netBroadcast(o){NET.conns.forEach(function(c){netSend(c,o);});}
+export function newPeer(id){
+  var p=new Peer(id,Object.assign({debug:0,config:rtcConfig()},PEER_OPTS));
+  listen(p);p.on('connection',onGuestConn);return p;
+}
+export function newDoor(){return new Peer(hostId(NET.code),Object.assign({debug:0,config:rtcConfig()},PEER_OPTS));}
+/* The host stops being the host: its code is free at once, and what it still had to say
+   gets half a second to arrive before the lines close. */
+export function netRelease(){
+  var peers=[NET.peer,NET.link],conns=Array.from(NET.conns.values()),hosts=Array.from(NET.relay.hosts.values());
+  NET.peer=NET.link=null;NET.conns.clear();NET.relay.hosts.clear();NET.relay.seen.clear();
+  peers.forEach(function(p){try{if(p)p.disconnect();}catch(e){}});
+  setTimeout(function(){
+    conns.forEach(function(c){try{if(c._relay)c.detach();else c.close();}catch(e){}});
+    hosts.forEach(function(h){try{h.close();dropSession(h.base);}catch(e){}});
+    peers.forEach(function(p){try{if(p)p.destroy();}catch(e){}});
+  },600);
+}
 export function netEvent(k,data){var d=Object.assign({t:'ev',k:k},data||{});netBroadcast(d);handleEvent(d);}
 export function netShutdown(){
   /* Closing our own channel below fires the peer's close handler while role and
      welcomed still say "connected", which used to report a phantom "host closed
      the party" on top of whatever really happened (e.g. a kick). */
-  NET.closing=true;
+  NET.closing=true;endMove();NET.keep=false;NET.last=null;
   /* Delist first, while the directory socket is still up, so the retained
      announcement is actually removed rather than left to expire. */
   try{delistParty();}catch(e){}
@@ -190,6 +212,8 @@ export function netShutdown(){
   }catch(e){}
   NET.relay.guest=null;NET.relay.seen.clear();NET.seed='';
   try{if(NET.peer)NET.peer.destroy();}catch(e){}
+  try{if(NET.link)NET.link.destroy();}catch(e){}
+  NET.link=null;
   NET.conns.clear();NET.hostConn=null;NET.peer=null;NET.role='off';NET.welcomed=false;NET.code='';NET.diag='';
   NET.closing=false;
   updateNetChip();
@@ -201,11 +225,12 @@ export function updateNetChip(){
   else c.textContent='offline';
 }
 export function rosterRows(){return Array.from(players.values()).map(function(p){
-  return {id:p.id,n:p.name,c:p.col,w:p.wear,bot:p.bot,host:p.host,ready:p.ready,score:p.score,spec:p.spec};});}
-export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order};}
+  return {id:p.id,n:p.name,c:p.col,w:p.wear,bot:p.bot,host:p.host,ready:p.ready,score:p.score,cn:matchCoins(p.id),spec:p.spec,pi:p.pi,wk:p.wk};});}
+export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order,li:S.listed?1:0};}
 /* the host's settings, taken only if they make sense: they end up on screen */
 export function takeSettings(s){
   if(!s)return;
+  NET.listed=s.li!==0;
   if(Object.prototype.hasOwnProperty.call(DIFFS,s.diff))S.diff=s.diff;
   if(s.rounds>=1&&s.rounds<=MKEYS.length)S.rounds=s.rounds|0;
   if(s.bots>=0&&s.bots<=MAXP)S.bots=s.bots|0;
@@ -218,12 +243,12 @@ export function currentRoundState(){
      mid-round sees them go too */
   return {mode:G.mode,idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),tw:Object.assign({},G.tileW),ph:G.ph,holder:G.holder,
     passCd:G.passCd,fuse:G.fuse,lavaH:G.lavaH,seed:G.lavaSeed,raceT:G.raceT,cz:G.cz,
-    timer:G.timer,tt:G.tt,alive:aliveList().map(function(p){return p.id;}),
+    timer:G.timer,tt:G.tt,cd:G.cd,alive:aliveList().map(function(p){return p.id;}),
     fin:partList().filter(function(p){return p.finished;}).map(function(p){return p.id;}),
     sudden:G.sudden,roy:G.mode==='royale'?royaleState():null,hl:G.mode==='hill'?hillSnap():null,
     spawns:partList().map(function(p){return [p.id,[p.x,p.y,p.z]];})};
 }
-export function broadcastRoster(){netBroadcast({t:'ev',k:'roster',roster:rosterRows()});refreshLobby();}
+export function broadcastRoster(){netBroadcast({t:'ev',k:'roster',roster:rosterRows(),bl:Array.from(NET.blocked)});refreshLobby();}
 export function broadcastSettings(){netBroadcast({t:'ev',k:'set',settings:settingsObj()});refreshLobby();}
 export function mergeRoster(rows){
   var seen=new Set();
@@ -233,7 +258,7 @@ export function mergeRoster(rows){
     var w=goodWear(r.w);
     if(!p){p=mkPlayer(r.id,r.n,r.c,r.bot,r.host);p.wear=w;players.set(p.id,p);if(G.phase!=='lobby')buildAvatar(p);}
     if(p.name!==r.n){p.name=r.n;refreshName(p);}
-    p.col=r.c;p.wear=w;p.ready=r.ready;p.spec=r.spec;p.score=r.score;p.host=r.host;p.bot=r.bot;
+    p.col=r.c;p.wear=w;p.ready=r.ready;p.spec=r.spec;p.score=r.score;setMatchCoins(r.id,r.cn);p.host=r.host;p.bot=r.bot;p.pi=r.pi||'';p.wk=r.wk|0;
   });
   Array.from(players.keys()).forEach(function(id){
     if(!seen.has(id)){destroyAvatar(players.get(id));players.delete(id);}
@@ -279,28 +304,33 @@ function ensureTurnCreds(){
 /* Add a guest to the roster. Shared by the WebRTC path and the broker relay so
    both routes produce exactly the same player state. */
 function greetGuest(conn,md,viaRelay){
-  if(conn._pid)return;                      /* hellos repeat until welcomed */
+  if(conn._pid||conn._no)return;            /* hellos repeat until welcomed */
   var cid=md&&md.cid;
+  var pi=conn._seed||conn.peer,back=md&&md.re&&players.get(md.re);
+  conn._no=1;
   if(cid&&NET.blocked.has(cid)){
     /* kicked earlier in this party — refuse the rejoin and say why, rather than
-       letting them straight back in through JOIN RANDOM or the code */
+       letting them straight back in through the SERVER SELECTOR or the code */
     netSend(conn,{t:'ev',k:'kicked'});
     setTimeout(function(){try{conn.close();}catch(e){}},350);
     return;
   }
   /* only real players count: a bot makes room for this one */
-  if(realPlayers()>=MAXP){
+  if(realPlayers()>=MAXP&&!back){
     netSend(conn,{t:'ev',k:'full'});
     setTimeout(function(){try{conn.close();}catch(e){}},350);
     return;
   }
+  conn._no=0;
+  /* somebody in this party who lost the host (or me), back in their own seat */
+  if(back&&!back.bot&&!back.host&&back.pi&&back.pi===pi){seat(conn,back,md,viaRelay);return;}
   var id;
   do id='C'+(NET.conns.size+1)+'_'+((Math.random()*90+10)|0);while(players.has(id)); /* never take over a seat in use */
   NET.conns.set(id,conn);conn._pid=id;
   var name=String((md&&(md.name||md.n))||'Player').slice(0,14);
   if(Array.from(players.values()).some(function(p){return p.name===name;}))name+=((Math.random()*9)|0);
   var p=mkPlayer(id,name,goodColour(md&&(md.col||md.c),PCOLS[players.size%PCOLS.length]));
-  p.cid=cid||'';p.wear=goodWear(md&&md.w);
+  p.cid=cid||'';p.wear=goodWear(md&&md.w);p.pi=pi;p.wk=(viaRelay?2:0)+(md&&md.ph?1:0);
   p.spec=inRound();p.last=now();players.set(id,p);
   if(G.phase==='lobby')syncBots();
   var wel={t:'welcome',id:id,roster:rosterRows(),phase:G.phase,settings:settingsObj()};
@@ -310,6 +340,16 @@ function greetGuest(conn,md,viaRelay){
   broadcastRoster();
   if(G.phase==='lobby')lobbyAvatars();else buildAvatar(p);
   updateNetChip();
+}
+function seat(conn,p,md,viaRelay){
+  var old=NET.conns.get(p.id);
+  NET.conns.set(p.id,conn);conn._pid=p.id;
+  if(old&&old!==conn){old._pid=null;try{if(old._relay)old.detach();else old.close();}catch(e){}}
+  p.last=now();p.cid=md.cid||'';p.wk=(viaRelay?2:0)+(md.ph?1:0);
+  if(G.mode==='royale'&&inRound())takeKit(p,md.kit);
+  netSend(conn,{t:'welcome',re:1,id:p.id,roster:rosterRows(),phase:G.phase,settings:settingsObj(),idx:G.ridx,last:NET.last,
+    round:inRound()?currentRoundState():undefined});
+  isBack(p);broadcastRoster();updateNetChip();
 }
 /* A guest whose ICE handshake is doomed (carrier NAT, no TURN reachable) never
    fires 'open'. Detect that per guest and open the broker channel for it, so a
@@ -328,19 +368,19 @@ function watchGuestRoute(conn){
   }
   setTimeout(go,16000);   /* ICE can stall silently instead of reporting 'failed' */
 }
-function openHostRelay(gseed){
+export function openHostRelay(gseed,quiet){
   if(NET.role!=='host'||!NET.code)return;
   if(NET.relay.hosts.has(gseed)||NET.relay.seen.has(gseed))return;
   NET.relay.seen.add(gseed);
   var hs;
   try{hs=relayHostSide(relayBase(NET.code,gseed),function(short,rc,first){
-    rc._relay=1;
+    rc._relay=1;rc._seed=gseed;
     rc.on('data',function(d){
-      if(!rc._pid){if(d&&d.t==='hello')greetGuest(rc,{name:d.n,col:d.c,cid:d.cid,w:d.w},true);return;}
+      if(!rc._pid){if(d&&d.t==='hello')greetGuest(rc,d,true);return;}
       hostData(rc,d);
     });
     rc.on('close',function(){if(!NET.closing)removeGuest(rc);});
-    if(first&&first.t==='hello'&&!rc._pid)greetGuest(rc,{name:first.n,col:first.c,cid:first.cid,w:first.w},true);
+    if(first&&first.t==='hello'&&!rc._pid)greetGuest(rc,first,true);
   });}catch(e){return;}
   NET.relay.hosts.set(gseed,hs);
   /* Every failed direct attempt carries a different peer id, so one guest can
@@ -352,7 +392,7 @@ function openHostRelay(gseed){
       NET.relay.hosts.delete(gseed);
     }
   },45000);
-  toast('A guest looks stuck behind strict NAT — opening relay route…',PAL.amber);
+  if(!quiet)toast('A guest looks stuck behind strict NAT — opening relay route…',PAL.amber);
 }
 /* Guest half of the fallback: same JSON, carried by an MQTT broker over WSS.
    Both sides derive the topic from the party code plus this peer's random id,
@@ -368,11 +408,11 @@ function startGuestRelay(code){
   G.lastHost=now();                         /* don't let the 20s stall watchdog cut us off */
   setDiag('relay route');
   joinStatus('Peer-to-peer was blocked by your networks, so both sides are routing through a public relay server. Expect a little extra lag.');
-  rc.on('data',function(d){guestData(d);});
+  rc.on('data',function(d){if(NET.hostConn===rc)guestData(d);});
   rc.on('error',function(){if(!NET.welcomed)joinStatus('Relay route dropped. Ask the host to reload and host again, then rejoin.',true);});
-  rc.send({t:'hello',n:S.name,c:S.col,w:S.wear,cid:CID});    /* loop.js keeps re-sending until welcomed */
+  rc.send(hello());    /* loop.js keeps re-sending until welcomed */
   setTimeout(function(){
-    if(NET.role==='guest'&&!NET.welcomed){
+    if(NET.role==='guest'&&!NET.welcomed&&NET.relay.guest===rc){
       setDiag('relay failed');
       joinStatus('The relay route found no host either. The host tab has to stay open on the party screen — reload it, host again, and rejoin.',true);
       netShutdown();showScreen('join');
@@ -389,23 +429,35 @@ function startDirectory(){
     if(G.phase!=='lobby')return null;
     var n=realPlayers();   /* bots give way */
     if(n>=MAXP)return null;
-    return {n:n,name:S.name,mode:S.order[0]||'',chaos:isChaos()};
+    return {n:n,name:S.name,mode:S.order[0]||'',chaos:isChaos(),
+      diff:S.diff,rounds:S.rounds,bots:players.size-n};
   });
 }
-function createHostPeer(code){
-  var peer=new Peer(hostId(code),Object.assign({debug:0,config:rtcConfig()},PEER_OPTS));NET.peer=peer;
-  peer.on('open',function(){NET.neterrs=0;startDirectory();updateNetChip();refreshLobby();});
-  peer.on('disconnected',function(){if(NET.peer===peer&&!peer.destroyed){try{peer.reconnect();}catch(e){}}});
-  peer.on('connection',function(conn){
-    watchGuestRoute(conn);
-    conn.on('open',function(){greetGuest(conn,conn.metadata||{});});
-    conn.on('data',function(d){hostData(conn,d);});
-    conn.on('close',function(){if(!NET.closing)removeGuest(conn);});
-    conn.on('error',function(){if(!NET.closing)removeGuest(conn);});
+/* a guest comes in, by the code or (after the host changed) by the peer I had as a guest */
+export function onGuestConn(conn){
+  if(conn.metadata&&conn.metadata.moved){if(NET.peer&&!G.solo)goBack();return;}
+  if(NET.role==='host')watchGuestRoute(conn);
+  conn.on('open',function(){if(NET.role==='host')greetGuest(conn,conn.metadata||{});});
+  conn.on('data',function(d){
+    if(conn._pid)hostData(conn,d);
+    else if(d&&d.t==='hello'){if(NET.role==='host')greetGuest(conn,d);else knock(conn);}
   });
+  conn.on('close',function(){if(!NET.closing)removeGuest(conn);});
+  conn.on('error',function(){if(!NET.closing)removeGuest(conn);});
+}
+/* ready: a peer that has the code already */
+export function createHostPeer(code,ready){
+  var peer=ready||newDoor();NET.peer=peer;
+  function opened(){peer._was=NET.keep=true;NET.tries=NET.neterrs=0;startDirectory();updateNetChip();refreshLobby();}
+  if(ready)opened();
+  peer.on('open',opened);
+  peer.on('disconnected',function(){if(NET.peer===peer&&!peer.destroyed){try{peer.reconnect();}catch(e){}}});
+  peer.on('connection',onGuestConn);
   peer.on('error',function(err){
     var t=err&&err.type;
-    if(t==='unavailable-id'&&NET.retry<2){NET.retry++;try{peer.destroy();}catch(e){}NET.code=makeCode();createHostPeer(NET.code);}
+    if(NET.peer!==peer)return;
+    if(t==='unavailable-id'&&NET.keep)doorTaken(peer);
+    else if(t==='unavailable-id'&&NET.retry<2){NET.retry++;try{peer.destroy();}catch(e){}NET.code=makeCode();createHostPeer(NET.code);}
     else if(t==='unavailable-id'){toast('Could not reserve a party code — offline mode',PAL.amber);NET.code='';G.solo=true;updateNetChip();refreshLobby();}
     else if(t==='network'||t==='server-error'||t==='socket-error'){
       /* The signalling socket dropped or the PeerServer blipped. Destroying the
@@ -448,10 +500,13 @@ export function kickGuest(pid){
   },350);
 }
 export function removeGuest(conn){
-  var id=conn._pid;if(!id)return;
+  var id=conn._pid;if(!id||NET.conns.get(id)!==conn)return;
   NET.conns.delete(id);
+  dropPlayer(id);
+}
+export function dropPlayer(id){
   var p=players.get(id);
-  if(p){toast(p.name+' left',PAL.dim);destroyAvatar(p);players.delete(id);}
+  if(p){royaleLeft(p);toast(p.name+' left',PAL.dim);destroyAvatar(p);players.delete(id);}
   if(G.holder===id){G.holder=null;G.reholder=.6;}
   if(G.spectateId===id)G.spectateId=null;
   if(G.phase==='lobby')syncBots();   /* a bot may come back in this place */
@@ -499,10 +554,11 @@ function relayPossible(pc){
 /* One WebRTC attempt: fresh peer, live ICE diagnostics, one ICE restart before falling back. */
 function guestAttempt(code){
   var peer=new Peer(Object.assign({debug:0,config:rtcConfig()},PEER_OPTS));NET.peer=peer;
+  listen(peer);peer.on('connection',onGuestConn);   /* in case I become the host, or someone looks for one */
   var gaveUp=false,restarted=false,watchdog=null,signalled=false,opened=false;
   function clearWatch(){if(watchdog){clearTimeout(watchdog);watchdog=null;}}
   function retry(reason){
-    if(gaveUp||NET.welcomed||NET.role!=='guest')return;gaveUp=true;clearWatch();
+    if(gaveUp||NET.welcomed||NET.role!=='guest'||NET.peer!==peer)return;gaveUp=true;clearWatch();   /* not once another join has begun */
     var lastPc=NET.hostConn&&NET.hostConn.peerConnection;
     try{peer.destroy();}catch(e){}
     if(NET.hostConn){try{NET.hostConn.close();}catch(e){}NET.hostConn=null;}
@@ -516,7 +572,7 @@ function guestAttempt(code){
       setDiag('retry '+NET.jretry+'/'+budget);
       joinStatus((reason||'Route failed')+' Trying again from scratch ('+NET.jretry+'/'+budget+')…');
       G.lastHost=now(); /* reset the give-up timer in loop.js */
-      setTimeout(function(){if(NET.role==='guest'&&!NET.welcomed)guestAttempt(code);},1200+NET.jretry*800);
+      setTimeout(function(){if(NET.role==='guest'&&!NET.welcomed&&NET.peer===peer)guestAttempt(code);},1200+NET.jretry*800);
     }else{
       /* Every direct route failed. Before telling the player it is hopeless,
          fall back to the broker relay — that is the path that survives CGNAT. */
@@ -531,10 +587,10 @@ function guestAttempt(code){
   }
   peer.on('disconnected',function(){if(NET.peer===peer&&!peer.destroyed&&!NET.welcomed){try{peer.reconnect();}catch(e){}}});
   peer.on('open',function(){
-    if(gaveUp)return;
+    if(gaveUp||NET.welcomed||NET.peer!==peer)return;   /* 'open' comes again after a lost server connection */
     NET.seed=peer.id||NET.seed;   /* the relay topic salt both sides need */
     signalled=true;setDiag('route…');
-    var conn=peer.connect(hostId(code),{reliable:true,serialization:'json',metadata:{name:S.name,col:S.col,w:S.wear,cid:CID}});
+    var conn=peer.connect(hostId(code),{reliable:true,serialization:'json',metadata:hello()});
     NET.hostConn=conn;
     var pc=conn.peerConnection;
     if(pc&&pc.addEventListener){
@@ -570,14 +626,14 @@ function guestAttempt(code){
       if(gaveUp)return;
       opened=true;clearWatch();setDiag('linked');
       joinStatus('Connected to the host — waiting for the lobby…');
-      netSend(conn,{t:'hello',n:S.name,c:S.col,w:S.wear,cid:CID});
+      netSend(conn,hello());
     });
-    conn.on('data',guestData);
+    conn.on('data',function(d){if(NET.hostConn===conn)guestData(d);});
     conn.on('close',function(){
       if(NET.closing)return;   /* our own teardown, not the host disappearing */
       if(opened&&!NET.welcomed)retry('The host tab closed before it answered. Ask them to reload and host again.');
       else if(!NET.welcomed)retry('The host did not answer.');
-      else if(G.screen!=='menu'){toast('Host closed the party',PAL.red);leaveToMenu();}
+      else if(NET.hostConn===conn)hostGone();
     });
     conn.on('error',function(){if(!NET.closing)retry('Connection error');});
     /* ICE can stall silently behind symmetric NATs. With a relay in play, allow
@@ -598,6 +654,7 @@ function guestAttempt(code){
   });
   peer.on('error',function(err){
     var t=err&&err.type;
+    if(NET.welcomed||NET.peer!==peer)return;   /* in the party already: listen() has these */
     NET.lastError=t||String(err&&err.message||err);
     if(t==='peer-unavailable'){
       setDiag('code not found');
@@ -623,11 +680,13 @@ function guestAttempt(code){
 }
 export function joinStatus(msg,err){var e=$('joinStatus');e.textContent=msg;e.className='notice'+(err?' err':'');}
 function hostData(conn,d){
-  var id=conn._pid,p=players.get(id);if(!p||!d)return;
+  var id=conn._pid,p=players.get(id);if(!p||!d||NET.conns.get(id)!==conn)return;
   p.last=now();
   if(d.t==='ps'){
+    /* a broken position would spread to everyone */
+    if(!Array.isArray(d.p)||!d.p.slice(0,3).every(Number.isFinite)||d.p.length<3)return;
     p.x=d.p[0];p.y=d.p[1];p.z=d.p[2];p.tx=p.x;p.ty=p.y;p.tz=p.z;
-    p.speed=d.s||0;p.yaw=p.tyaw=d.y||0;p.grounded=!!d.g;p.tum=d.k?.1:0;p.cr=clamp(d.c|0,0,2);
+    p.speed=+d.s||0;p.yaw=p.tyaw=+d.y||0;p.grounded=!!d.g;p.tum=d.k?.1:0;p.cr=clamp(d.c|0,0,2);
     /* m: heading of the movement, which is not where the player looks */
     var yr=(d.m==null?p.yaw:+d.m||0)*Math.PI/180;p.vx=Math.sin(yr)*p.speed;p.vz=Math.cos(yr)*p.speed;
     if(p.y<-14&&G.mode!=='craze'&&p.alive&&G.phase==='play')eliminate(p,'fell');
@@ -645,14 +704,14 @@ function hostData(conn,d){
     else if(d.k==='bump'){d.by=p.id;takeBump(d);}
   }else if(d.t==='bye')removeGuest(conn);
 }
-function guestData(d){
+export function guestData(d){
   if(!d)return;
   G.lastHost=now();
   if(d.t==='welcome'){
     /* On the relay path the guest repeats 'hello' until welcomed, so a second
        welcome can arrive. Re-applying it would re-seat our player id mid-game. */
     if(NET.welcomed)return;
-    NET.welcomed=true;setME(d.id);mergeRoster(d.roster);takeSettings(d.settings);
+    NET.welcomed=true;NET.last=null;setME(d.id);mergeRoster(d.roster);takeSettings(d.settings);
     if(['countdown','play'].indexOf(d.phase)>=0&&d.round){
       var r=d.round;setGrid(Math.round(Math.sqrt(r.tiles.length)));resetRound(r.mode);G.ridx=r.idx;G.order=r.order;
       if(r.seed!==undefined)G.lavaSeed=r.seed; /* join mid-round: rebuild the host's exact course */
@@ -672,16 +731,18 @@ function guestData(d){
         var s=sp.get(p.id)||[0,3,0];setPos(p,s[0],s[1],s[2]);
         p.alive=r.alive.indexOf(p.id)>=0;p.finished=r.fin.indexOf(p.id)>=0;buildAvatar(p);
       });
-      var m=me();if(m){m.spec=true;m.alive=false;}
+      var m=me();if(m&&!d.re){m.spec=true;m.alive=false;}
       if(r.hl)takeHill(r.hl);
       if(r.mode==='royale')restoreRoyale(r.roy);
-      G.phase='play';G.spectateId=null;showScreen('hud');announce('SPECTATING · you play next round',PAL.cyan);
+      G.phase='play';G.spectateId=null;showScreen('hud');if(!m||m.spec)announce('SPECTATING · you play next round',PAL.cyan);
+      if(d.phase==='countdown'){G.phase='countdown';G.cd=r.cd;}
     }else{
       G.phase='lobby';G.mode='tag';buildArena('tag');lobbyAvatars();showScreen('lobby');
       toast('Connected!',PAL.acid);A.sfx('join');
     }
     refreshLobby();updateNetChip();
   }else if(d.t==='ev')handleEvent(d);
+  else if(d.t==='bye')hostGone();   /* the relay's way to say the line is closed */
   else if(d.t==='snap'){
     d.ps.forEach(function(row){
       var id=row[0];if(id===ME)return;

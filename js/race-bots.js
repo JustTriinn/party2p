@@ -8,8 +8,8 @@
      dither = longest pause (s) before it goes for the next obstacle
      pace  = slowest speed of a bot, as a share of the full bot speed */
 import {DIFFS} from './constants.js';
-import {clamp,rnd,pick} from './utils.js';
-import {G,S,players} from './state.js';
+import {rnd} from './utils.js';
+import {G,S} from './state.js';
 import {course,raceStep,raceGround,rideAt,barAngle,FINISH_Z} from './race.js';
 
 const AHEAD=1.5,STEP=1/30,LOOK=.5;
@@ -55,7 +55,7 @@ function steer(p,b,how,t,out){
   }
   out[0]=dx*f;out[1]=dz*f;return out;
 }
-function reached(p,b,t){
+function reached(p,b){
   var w=course.ways[b.i];
   if(!w||!p.grounded||p.tum>0)return false;
   if(b.ride)return p.ride===b.ride;
@@ -78,7 +78,7 @@ function rehearse(p,b,how,jump,bs){
   g.hits=0;gb.i=b.i;gb.x=b.x;gb.ride=b.ride;gb.off=b.off;gb.pace=b.pace;gb.blunder=b.blind>0;
   for(k=0;k<AHEAD||(!g.grounded&&k<AHEAD+1);k+=STEP){
     t+=STEP;
-    if(gb.i<course.ways.length-1&&reached(g,gb,t)){next(g,gb,gb.i+1);if(k>.25)return 5;} /* safe there: think again then */
+    if(gb.i<course.ways.length-1&&reached(g,gb)){next(g,gb,gb.i+1);if(k>.25)return 5;} /* safe there: think again then */
     steer(g,gb,k>.75&&how==='hop'?'hold':how,t,gw);
     if(jump&&!k)gw[2]=true;
     raceStep(g,STEP,gw[0],gw[1],gw[2],bs,t);
@@ -107,7 +107,7 @@ export function dashBot(p,dt,t){
     var fx=b.x-p.x,fz=(b.z||FINISH_Z+5)-p.z,l=Math.hypot(fx,fz),f=l<.3?0:.5/l;
     out[0]=fx*f;out[1]=fz*f;out[2]=b.jig&&p.grounded&&l<1;return out;
   }
-  if(reached(p,b,t)&&b.i<course.ways.length-1){
+  if(reached(p,b)&&b.i<course.ways.length-1){
     next(p,b,b.i+1);b.think=0;b.stuck=0;b.best=1e9;
     if(Math.random()<.35)b.wait=rnd(0,d.dash.dither);
   }

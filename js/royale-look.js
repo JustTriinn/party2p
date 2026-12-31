@@ -4,15 +4,16 @@
    first use and kept; only the ground is rebuilt for each island. */
 import {PAL,MAP,SPD} from './constants.js';
 import {clamp,lerp,lin,now,mulberry32} from './utils.js';
-import {G,CAM,ME,players,me,inRound,firstPerson} from './state.js';
+import {G,CAM,ME,me,inRound,firstPerson} from './state.js';
 import {scene,camera} from './renderer.js';
 import {GEO,glow} from './assets.js';
 import {stone,noiseTex,rockGeo,rockMat} from './surfaces.js';
 import {uTime} from './sky.js';
 import {stdA,soft} from './avatars.js';
 import {outline} from './outline.js';
-import {map,loadMap,heightAt,solidAt,houseAt,bushAt,zoneAt,HALF,CELL,VN,WALL,ROOM_H} from './royale-map.js';
-import {GUNS,SCOPES,heldGun,hiddenFrom,aimZoom,scopeView} from './royale.js';
+import {loadMap,rayWorld,heightAt,solidAt,houseAt,bushAt,zoneAt,HALF,CELL,VN,WALL,ROOM_H} from './royale-map.js';
+import {GUNS,heldGun,hiddenFrom,aimZoom,scopeView} from './royale.js';
+import {KINDS,ATTACH,onGun,maskAt,powerOf} from './attach.js';
 
 var _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_p=new THREE.Vector3(),_s=new THREE.Vector3(),_a=new THREE.Vector3(),_b=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),FWD=new THREE.Vector3(0,0,1);
 var K=null;                                 /* shapes and materials, see kit() */
@@ -93,40 +94,78 @@ function gunShapes(){
     sniper:fuse([[B,wood,0,.0,.1,.065,.11,.6],[C,dark,0,.055,.72,.042,.78,.042,X],[C,mid,0,.06,1.13,.065,.1,.065,X],[B,wood,0,-.04,-.28,.06,.14,.32,.12],[C,dark,0,.15,.12,.07,.32,.07,X],[C,PAL.cyan,0,.15,.285,.06,.01,.06,X],[B,dark,0,-.1,.12,.045,.1,.1]])
   };
 }
-/* scopes, round their own middle, along +z; the foot goes down into the gun */
-function scopeShapes(){
+/* attachments (attach.js) by key. Scopes: round their own middle, along +z; the foot goes
+   down into the gun */
+function attachShapes(){
   var B=GEO.box,C=new THREE.CylinderGeometry(.5,.5,1,14),X=Math.PI/2,dark='#23252f',mid='#4d5263';
   function tube(r,l,ring){
     return fuse([[C,dark,0,0,0,r,l,r,X],[C,mid,0,0,l*.42,r*1.35,l*.22,r*1.35,X],[C,ring,0,0,l*.535,r*1.15,.01,r*1.15,X],[C,mid,0,0,-l*.42,r*1.2,l*.16,r*1.2,X],[C,ring,0,0,-l*.505,r,.01,r,X],
       [C,mid,0,r*.6,0,.03,.035,.03],[B,dark,0,-.055,l*.2,.03,.1,.035],[B,dark,0,-.055,-l*.2,.03,.1,.035]]);
   }
+  /* powerups: a glowing cell between two caps */
+  function cell(col){return fuse([[C,col,0,0,0,.036,.08,.036,X],[B,dark,0,0,.045,.044,.05,.022],[B,dark,0,0,-.045,.044,.05,.022],[B,mid,0,-.022,0,.03,.008,.09],[B,col,0,.027,.045,.02,.006,.014],[B,col,0,.027,-.045,.02,.006,.014]]);}
   return {
+    heavy:cell(ATTACH.heavy.col),knock:cell(ATTACH.knock.col),rapid:cell(ATTACH.rapid.col),leech:cell(ATTACH.leech.col),
     dot:fuse([[B,dark,0,-.056,0,.124,.014,.09],[B,dark,0,.056,0,.124,.012,.05],[B,dark,-.056,0,0,.012,.112,.05],[B,dark,.056,0,0,.012,.112,.05],[B,PAL.red,0,.064,0,.03,.006,.03],[B,mid,0,-.09,0,.04,.07,.08]]),
-    x3:tube(.066,.22,PAL.amber),x6:tube(.078,.4,PAL.cyan)
+    x3:tube(.066,.22,PAL.amber),x6:tube(.078,.4,PAL.cyan),
+    /* silencer: round the barrel, its middle in the middle */
+    sil:fuse([[C,dark,0,0,0,.078,.26,.078,X],[C,mid,0,0,-.115,.086,.03,.086,X],[C,mid,0,0,.05,.081,.012,.081,X],[C,mid,0,0,.085,.081,.012,.081,X],[C,'#0d0e13',0,0,.131,.04,.004,.04,X]]),
+    /* grips hang from their top, the laser sits round its middle */
+    vgrip:fuse([[B,mid,0,-.012,0,.05,.03,.13],[C,dark,0,-.1,0,.05,.16,.05],[C,mid,0,-.175,0,.058,.02,.058],[C,PAL.amber,0,-.05,0,.054,.012,.054]]),
+    agrip:fuse([[B,mid,0,-.012,0,.05,.03,.2],[B,dark,0,-.06,.02,.044,.05,.2,.5],[B,PAL.cyan,0,-.022,.095,.052,.012,.012]]),
+    laser:fuse([[B,dark,0,0,0,.042,.05,.13],[C,mid,0,0,.07,.026,.02,.026,X],[C,PAL.red,0,0,.081,.018,.006,.018,X],[B,PAL.red,0,.027,-.03,.016,.006,.03]])
   };
 }
-/* where a scope sits on each gun: height, and how far forward. The height is the line of
-   sight when aiming, see viewGun() */
-var MOUNT={pistol:[.19,.02],shotgun:[.19,.06],rifle:[.19,.1],sniper:[.17,.12]};
-/* puts scope x (or none) on a gun mesh */
-function mountScope(gun,g,x){
-  var m=gun.userData.scope;
-  if(!m){if(!x)return;m=gun.userData.scope=new THREE.Mesh(kit().scopes[x],kit().std);gun.add(m);}
-  m.visible=!!(x&&g);if(!m.visible)return;
-  m.geometry=kit().scopes[x];m.castShadow=gun.castShadow;m.position.set(0,MOUNT[g][0],MOUNT[g][1]);
+/* where each kind sits on each gun: height, how far forward and (if any) how far to the side. A scope's height is the
+   line of sight when aiming, see viewGun() */
+var MOUNT={power:{pistol:[.055,.07,.04],shotgun:[.03,.08,.05],rifle:[.04,.12,.05],sniper:[0,.08,.05]},
+  scope:{pistol:[.19,.02],shotgun:[.19,.06],rifle:[.19,.1],sniper:[.17,.12]},
+  grip:{shotgun:[-.035,.42],rifle:[0,.46],sniper:[-.05,.3]},
+  laser:{pistol:[-.045,.2],shotgun:[.03,.62,.05],rifle:[.045,.5,.058],sniper:[.01,.36,.055]},
+  muzzle:{pistol:[.05,.4],shotgun:[.05,.96],rifle:[.05,.88],sniper:[.06,1.24]}};
+/* puts attachments (s.at, see attach.js) on a gun mesh and takes the others off */
+function mountParts(gun,g,s){
+  for(var kind in KINDS){
+    var x=g?onGun(s,kind):'',m=gun.userData[kind];
+    if(!m){if(!x)continue;m=gun.userData[kind]=new THREE.Mesh(kit().attach[x],kit().std);gun.add(m);}
+    m.visible=!!x;if(!x)continue;
+    var at=MOUNT[kind][g];m.geometry=kit().attach[x];m.castShadow=gun.castShadow;m.position.set(at[2]||0,at[0],at[1]);
+  }
+}
+/* the laser on a gun mesh, if it has one, shows a beam this long (0 = none) */
+function beamOn(gun,long,thick){
+  var m=gun.userData.laser;if(!m)return null;
+  var b=m.userData.beam;
+  if(!b){b=m.userData.beam=new THREE.Mesh(kit().beam,kit().beamMat);b.position.z=.085;b.renderOrder=5;m.add(b);}
+  b.visible=long>0;b.scale.set(thick,thick,Math.max(.01,long));
+  return m.visible&&b.visible?b:null;
+}
+/* my own laser, from the hip: the beam ends in a dot on whatever the crosshair is on */
+function myBeam(){
+  camera.getWorldDirection(_a);
+  var c=camera.position,l=rayWorld(c.x,c.y,c.z,_a.x,_a.y,_a.z,90),b=aimT>.3?null:beamOn(K.vgun,1,.009);
+  if(!b)beamOn(K.vgun,0,0);
+  if(!K.dot){K.dot=new THREE.Mesh(GEO.sphere,K.beamMat);K.dot.renderOrder=5;K.view.add(K.dot);}
+  K.dot.visible=!!b&&l<90;
+  if(!b)return;
+  _a.multiplyScalar(l-.03).add(c);K.dot.position.set(0,0,.03-l);K.dot.scale.setScalar(.03+l*.007);
+  b.lookAt(_a);b.getWorldPosition(_b);b.scale.z=_b.distanceTo(_a)/.6;     /* .6 = the size of the gun in view */
 }
 function kit(){
   if(K)return K;
   var B=GEO.box,S=GEO.sphere,cone=new THREE.ConeGeometry(.5,1,8),cyl=new THREE.CylinderGeometry(.5,.5,1,8);
-  K={};
+  K={wall:new THREE.CylinderGeometry(1,1,1,96,1,true).translate(0,.5,0),zone:zoneMat()};
   K.std=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.08});
   K.wood=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0,flatShading:true});
   K.leaf=leafMat();K.ground=groundMat();
-  K.guns=gunShapes();K.scopes=scopeShapes();
+  K.guns=gunShapes();K.attach=attachShapes();
   K.items=Object.assign({
     med:fuse([[GEO.rbox,'#f4efe6',0,.16,0,.46,.32,.3],[B,PAL.red,0,.16,.151,.2,.065,.01],[B,PAL.red,0,.16,.151,.065,.2,.01],[B,PAL.red,0,.16,-.151,.2,.065,.01],[B,PAL.red,0,.16,-.151,.065,.2,.01],[B,'#c9c2b6',0,.35,0,.18,.05,.06]]),
     ammo:fuse([[GEO.rbox,'#4f6b3f',0,.14,0,.42,.28,.28],[B,MAP.gold,0,.2,0,.43,.05,.29],[cyl,MAP.gold,-.1,.33,0,.06,.16,.06],[cyl,MAP.gold,0,.33,0,.06,.16,.06],[cyl,MAP.gold,.1,.33,0,.06,.16,.06]])
-  },K.guns,K.scopes);
+  },K.guns,K.attach);
+  /* a laser's beam: along +z from its middle, 1 long */
+  K.beam=new THREE.BoxGeometry(1,1,1).translate(0,0,.5);
+  K.beamMat=new THREE.MeshBasicMaterial({color:lin('#ff2a3c').multiplyScalar(1.6),transparent:true,opacity:.6,depthWrite:false,fog:false});
   K.pine=fuse([[cyl,'#6d4a33',0,1.2,0,.42,2.6,.42],[cone,'#2c5f49',0,3.1,0,2.9,2.2,2.9],[cone,'#357256',0,4.2,0,2.3,1.9,2.3,0,.4],[cone,'#418663',0,5.2,0,1.6,1.7,1.6,0,.8]]);
   K.trunk=fuse([[cyl,'#7a5238',0,1.4,0,.4,3.2,.4],[cyl,'#7a5238',.35,2.7,0,.18,1.3,.18,0,0,-.7],[cyl,'#7a5238',-.3,2.8,.1,.16,1.2,.16,0,0,.6]]);
   K.crown=leafBall(3,150);K.bush=leafBall(8,130);
@@ -177,7 +216,7 @@ export function buildRoyale(seed,group,b){
   var M=loadMap(seed),k=kit(),i,j,rng=mulberry32((seed>>>0)^0x9e37),n;
   home=group;
   /* ground: coloured by height, slope and a little chance */
-  var pos=new Float32Array(VN*VN*3),col=new Float32Array(VN*VN*3),idx=[],nz=[];
+  var pos=new Float32Array(VN*VN*3),col=new Float32Array(VN*VN*3),idx=[];
   var grassA=lin('#5d9150'),grassB=lin('#93b058'),sand=lin('#e6cb98'),wet=lin('#a98f6c'),cliff=lin('#9a8474'),dirt=lin('#b08d62'),c=new THREE.Color();
   for(j=0;j<VN;j++)for(i=0;i<VN;i++){
     n=j*VN+i;var x=i*CELL-HALF,z=j*CELL-HALF,y=M.H[n];
@@ -245,8 +284,8 @@ export function buildRoyale(seed,group,b){
   }
   instances(k.grass,k.leaf,tufts,2,function(o){return o;});
   /* the zone */
-  zoneWall=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,96,1,true).translate(0,.5,0),zoneMat());
-  zoneWall.userData.own=true;zoneWall.renderOrder=6;zoneWall.position.y=-1.5;zoneWall.frustumCulled=false;group.add(zoneWall);
+  zoneWall=new THREE.Mesh(k.wall,k.zone);
+  zoneWall.renderOrder=6;zoneWall.position.y=-1.5;zoneWall.frustumCulled=false;group.add(zoneWall);
   /* loot */
   itemMeshes={};
   Object.keys(k.items).forEach(function(t){
@@ -257,13 +296,13 @@ export function buildRoyale(seed,group,b){
   shaftMesh.renderOrder=5;
   showItems([]);
 }
-var TINT={med:PAL.acid,ammo:PAL.cyan,dot:PAL.violet,x3:PAL.violet,x6:PAL.violet};
+var TINT={med:PAL.acid,ammo:PAL.cyan};
 /* the loot on the ground changed */
 export function showItems(list){
   if(!itemMeshes)return;
   shown=list.slice(0,160);
   shown.forEach(function(o,i){
-    var c=lin(TINT[o.t]||PAL.amber);
+    var c=lin(TINT[o.t]||(ATTACH[o.t]?ATTACH[o.t].col||PAL.violet:PAL.amber));
     ringMesh.setMatrixAt(i,_m.makeScale(1.1,1,1.1).setPosition(o.x,o.y+.07,o.z));ringMesh.setColorAt(i,c);
     shaftMesh.setMatrixAt(i,_m.makeScale(.5,1.9,.5).setPosition(o.x,o.y+.05,o.z));shaftMesh.setColorAt(i,c);
   });
@@ -274,13 +313,14 @@ var TR=48,trail=[],trN=0;
 export function tracer(p,shot){
   kit();
   var a=_a.set(shot.o[0],shot.o[1],shot.o[2]);
-  if(p&&p.id===G.camTarget&&p.id===ME&&K.view.visible)K.vgun.localToWorld(a.set(0,.05,MUZZLE[shot.g]));
+  if(p&&p.id===G.camTarget&&p.id===ME&&K.view.visible)K.vgun.localToWorld(a.set(0,.05,MUZZLE[shot.g]+(shot.q?.2:0)));
   else if(p){var y=p.yaw*Math.PI/180;a.set(shot.o[0]+Math.sin(y)*.8-Math.cos(y)*.25,shot.o[1]-.45,shot.o[2]+Math.cos(y)*.8+Math.sin(y)*.25);}
+  var pow=p&&p.r&&powerOf({at:maskAt(p.r.x)}),col=pow?lin(pow.col).multiplyScalar(1.6):null;
   shot.e.forEach(function(e){
-    trail[trN]={a:a.clone(),b:new THREE.Vector3(e[0],e[1],e[2]),t:shot.g==='sniper'?.28:.11,m:shot.g==='sniper'?.28:.11,w:shot.g==='sniper'?.045:shot.g==='shotgun'?.014:.022};
+    trail[trN]={c:col,a:a.clone(),b:new THREE.Vector3(e[0],e[1],e[2]),t:shot.g==='sniper'?.28:.11,m:shot.g==='sniper'?.28:.11,w:(shot.g==='sniper'?.045:shot.g==='shotgun'?.014:.022)*(shot.q?.45:1)};
     trN=(trN+1)%TR;
   });
-  if(p&&p.id===ME){kickT=1;flashT=.05;}
+  if(p&&p.id===ME){kickT=1;flashT=shot.q?0:.05;}
 }
 /* how hard each gun jumps in the hands */
 var JUMP={pistol:1.4,shotgun:2.4,rifle:1,sniper:2.6};
@@ -304,7 +344,7 @@ export function royaleAvatar(p){
     a.gunKey=sk;
     if(!a.gun){a.gun=new THREE.Mesh(kit().guns.pistol,kit().std);a.gun.castShadow=true;a.gun.position.set(.2,.84,.42);a.gun.scale.setScalar(1.15);a.up.in.add(a.gun);}
     a.gun.visible=!!g;if(g)a.gun.geometry=kit().guns[g];
-    mountScope(a.gun,g,p.r.x);
+    mountParts(a.gun,g,{at:maskAt(p.r.x)});beamOn(a.gun,3.5,.012);
   }
   return {hide:hide,noName:noName,armed:!!g};
 }
@@ -318,8 +358,8 @@ export function royaleFx(dt){
   for(var key in itemMeshes)count[key]=0;
   _q.setFromAxisAngle(UP,t*1.3);
   shown.forEach(function(o){
-    var im=itemMeshes[o.t],gun=!!GUNS[o.t],s=gun?1.45:SCOPES[o.t]?2.6:1.25;if(count[o.t]>=60)return;
-    im.setMatrixAt(count[o.t]++,_m.compose(_p.set(o.x,o.y+(gun||SCOPES[o.t]?.62:.42)+Math.sin(t*2+o.i)*.07,o.z),_q,_s.set(s,s,s)));
+    var im=itemMeshes[o.t],gun=!!GUNS[o.t],s=gun?1.45:ATTACH[o.t]?ATTACH[o.t].col?3.4:2.6:1.25;if(count[o.t]>=60)return;
+    im.setMatrixAt(count[o.t]++,_m.compose(_p.set(o.x,o.y+(gun||ATTACH[o.t]?.62:.42)+Math.sin(t*2+o.i)*.07,o.z),_q,_s.set(s,s,s)));
   });
   for(key in itemMeshes){itemMeshes[key].count=count[key];itemMeshes[key].instanceMatrix.needsUpdate=true;}
   /* tracers */
@@ -330,7 +370,7 @@ export function royaleFx(dt){
     var l=_b.copy(r.b).sub(r.a).length(),k=r.t/r.m;
     _q.setFromUnitVectors(FWD,_b.divideScalar(Math.max(.01,l)));
     K.tr.setMatrixAt(live,_m.compose(_p.copy(r.a).lerp(r.b,.5),_q,_s.set(r.w*k,r.w*k,l)));
-    K.tr.setColorAt(live++,_c.setRGB(1.6*k,1.1*k,.45*k));
+    K.tr.setColorAt(live++,r.c?_c.copy(r.c).multiplyScalar(k):_c.setRGB(1.6*k,1.1*k,.45*k));
   }
   K.tr.count=live;K.tr.visible=live>0;
   if(live){K.tr.instanceMatrix.needsUpdate=true;K.tr.instanceColor.needsUpdate=true;}
@@ -354,14 +394,16 @@ function viewGun(dt){
   var hm=stdA(soft(p.col),.42);K.vhands.forEach(function(h){h.material=hm;});
   K.vgun.visible=!!g;
   if(g){
-    K.vgun.geometry=K.guns[g];mountScope(K.vgun,g,s.x);
+    K.vgun.geometry=K.guns[g];mountParts(K.vgun,g,s);
     K.vgun.position.set(lerp(.2,0,aimT)+bx,lerp(-.21,-.115,aimT)+by-drawT*.3-low*.16,lerp(-.3,-.28,aimT)+kickT*.05*JUMP[g]);
     K.vgun.rotation.set(-(kickT*.09*JUMP[g])+drawT*.7+low*.55,Math.PI,low*.4);K.vgun.scale.setScalar(.6);
+    myBeam();
     var len=g==='pistol'?.05:.3;
     K.vhands[0].position.set(K.vgun.position.x+.01,K.vgun.position.y-.075,K.vgun.position.z+.03);
     K.vhands[1].position.set(K.vgun.position.x-.02,K.vgun.position.y-.045,K.vgun.position.z-len);
     K.vhands.forEach(function(h){h.scale.set(.085,.08,.1);});
   }else{
+    if(K.dot)K.dot.visible=false;
     /* bare fists, one going out with each punch */
     var out=Math.sin(Math.PI*clamp(punchT,0,1));
     [1,-1].forEach(function(side,i){

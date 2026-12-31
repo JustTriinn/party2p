@@ -1,11 +1,12 @@
 /* party2p — LAST MAN STANDING on-screen display: health, gun, medkits, minimap */
 import {PAL} from './constants.js';
-import {$,clamp,now,setText,setStyle} from './utils.js';
-import {G,CAM,ME,players,me,aliveList,isOut} from './state.js';
-import {map,zoneAt,heightAt,HALF,CELL,VN} from './royale-map.js';
-import {GUNS,SCOPES,heldGun,scopesFor,scopeView,swapFor,aimZoom,spreadOf,eyeY} from './royale.js';
+import {$,clamp,now,isTouch,setText,setStyle} from './utils.js';
+import {G,CAM,players,me,aliveList,isOut} from './state.js';
+import {map,zoneAt,HALF,CELL,VN} from './royale-map.js';
+import {GUNS,heldGun,scopeView,swapFor,aimZoom,spreadOf,eyeY} from './royale.js';
 import {aimFrom} from './view.js';
-import {isTouch} from './ui.js';
+import {ATTACH,onGun,powerOf} from './attach.js';
+import {setBag,drawBag} from './royale-bag.js';
 import {camera} from './renderer.js';
 
 var hitT=0,hurtT=0,hurtFrom=null,mapFor=null,back=null,mapT=0,shown=false;
@@ -42,7 +43,7 @@ function sizeCross(size,ring){
   setStyle(c,'width',size);setStyle(c,'height',size);setStyle(i,'width',ring);setStyle(i,'height',ring);
 }
 /* the hotbar: side views of the guns, 64 x 24, muzzle to the right */
-var ICON={
+export var ICON={
   pistol:'M19 4h27v6H33l-1 4h-5l-2 8h-8l3-12h-1z',
   shotgun:'M2 10l13-4h47v3H47v4H30v-1h-6l-3 3h-5L4 20H2z',
   rifle:'M2 8h10l3-2h6V3h12v3h13v2h16v2H46v3H35l3 8h-6l-3-8h-4l-3 7h-5l2-7h-5L2 16z',
@@ -56,7 +57,8 @@ function hotbar(k){
     e.classList.toggle('sel',sel);
     setText(c[2],s?GUNS[g].name:sel?'FISTS':'EMPTY');
     setText(c[3],s?sel&&k.relT>0?'reload':s.m+' / '+s.s:'');
-    setText(c[4],s&&s.x?SCOPES[s.x].tag:'');
+    setStyle(c[1],'color',powerOf(s)?powerOf(s).col:'');   /* the gun in the colour of its powerup */
+    setText(c[4],onGun(s,'scope')?ATTACH[onGun(s,'scope')].tag:'');
     c[3].classList.toggle('low',!!s&&s.m+s.s===0);
   }
   setText(box[2].lastChild,String(k.kits));
@@ -65,7 +67,8 @@ function hotbar(k){
 /* called every frame by updateHUD; returns what the shared parts of the HUD show */
 export function royaleHud(dt){
   var on=G.mode==='royale';
-  if(on!==shown){shown=on;$('ui').classList.toggle('royale',on);if(!on)sizeCross('','');}
+  drawBag();
+  if(on!==shown){shown=on;setBag(false,false);$('ui').classList.toggle('royale',on);if(!on)sizeCross('','');}
   if(!on)return null;
   var p=me(),out=isOut(),w=out?players.get(G.camTarget):p,r=w&&w.r,z=zoneAt(G.zt),left=aliveList().length;
   $('roy').classList.toggle('on',!!r);
@@ -99,17 +102,16 @@ export function royaleHud(dt){
       $('gunBtn').classList.toggle('on',!!o||!!swap);
       setText($('gunBtn'),swap?'TAKE':'SWAP');
       $('aimBtn').classList.toggle('on',!!s);
-      $('scopeBtn').classList.toggle('on',scopesFor(k,s).length>1);
-      setText($('fireBtn'),s?'FIRE':'PUNCH');
+      $('bagBtn').classList.toggle('on',Object.keys(k.sc).length>0);
     }
   }else setText($('royTip'),'');
   var sv=mine?scopeView():'',scoped=!!sv,held=mine&&heldGun(p);
   $('scope').classList.toggle('on',scoped);
   if(scoped&&$('scope').dataset.x!==sv){
-    $('scope').dataset.x=$('crosshair').dataset.x=sv;setText($('scope').firstChild,sv==='own'?'4x':SCOPES[sv].tag);
+    $('scope').dataset.x=$('crosshair').dataset.x=sv;setText($('scope').firstChild,sv==='own'?'4x':ATTACH[sv].tag);
   }
   /* the red dot sits in its frame on the gun, or alone in third person */
-  $('crosshair').classList.toggle('dot',!!held&&held.x==='dot'&&aimZoom()>0);
+  $('crosshair').classList.toggle('dot',!!held&&onGun(held,'scope')==='dot'&&aimZoom()>0);
   $('crosshair').classList.toggle('scoped',scoped);
   /* third person: something between your bean and what you aim at would catch the shot */
   $('crosshair').classList.toggle('blocked',!!mine&&CAM.third&&!aimFrom(p,p.x,eyeY(p),p.z,CAM.yaw,CAM.pitch).clear);
@@ -125,7 +127,7 @@ export function royaleHud(dt){
     setStyle(ar,'transform','rotate('+Math.round(a)+'deg)');setStyle(ar,'color',hurtT>0&&hurtFrom?PAL.red:PAL.acid);
   }
   mapT-=dt;if(mapT<=0){mapT=.08;drawMap(w,z,out);}
-  return {left:left,sub:sub,bad:bad,vig:Math.max(hurtT*.9,bad?.45+.2*Math.sin(now()*6):0,r&&r.hp<30&&!out?.35:0)};
+  return {left:left,sub:sub,fists:!!mine&&!held,bad:bad,vig:Math.max(hurtT*.9,bad?.45+.2*Math.sin(now()*6):0,r&&r.hp<30&&!out?.35:0)};
 }
 /* +z is up and so +x is to the left, matching what you see when you face +z */
 function paintBack(){

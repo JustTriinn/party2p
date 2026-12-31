@@ -15,6 +15,7 @@ import {tagMap,tagRay} from './potato-map.js';
 import {burst} from './confetti.js';
 import {announce,toast} from './ui.js';
 import {A} from './audio.js';
+import {soundAt,soundBy} from './ears.js';
 import {aimFrom} from './view.js';
 
 export const ROCK_V=19,STUN=.5;
@@ -89,7 +90,7 @@ export function rockEvent(d){
   }else if(d.k==='toss'){
     p.rock=false;
     flying.push({by:p.id,x:d.p[0],y:d.p[1],z:d.p[2],vx:d.v[0],vy:d.v[1],vz:d.v[2],t:0,a:rnd(0,6)});
-    A.noise(.14,9,1100,.3*near(p.x,p.z));
+    soundBy(p,34,function(){A.noise(.14,9,1100,.4);});
   }else if(d.k==='stun'){
     q=players.get(d.by);
     p.stunT=STUN;p.stunSafe=STUN+SAFE;
@@ -101,10 +102,9 @@ export function rockEvent(d){
     burst(p.rx,p.ry+1.3,p.rz,10,'#a9adb5',3,4);burst(p.rx,p.ry+1.6,p.rz,6,PAL.amber,2,4);
     if(p.id===ME){announce('STUNNED!',PAL.amber,'bonk');CAM.shake=Math.max(CAM.shake,.5);if(q)toast(q.name+' hit you with a rock',PAL.amber);}
     else if(d.by===ME){toast('You stunned '+p.name+'!',PAL.acid);A.sfx('hit');}
-    else{toast(q?q.name+' stunned '+p.name:p.name+' is stunned',PAL.amber);A.tone(210,.16,'triangle',-120,6,.6*near(p.x,p.z));}
+    else{toast(q?q.name+' stunned '+p.name:p.name+' is stunned',PAL.amber);soundBy(p,38,function(){A.tone(210,.16,'triangle',-120,6,.75);});}
   }
 }
-function near(x,z){return clamp(1-Math.hypot(x-camera.position.x,z-camera.position.z)/22,.05,1);}
 /* every machine, each step of play, on game time */
 export function rocksTick(dt){
   if(G.mode!=='tag')return;
@@ -124,7 +124,7 @@ export function rocksTick(dt){
       var v=Math.hypot(f.vx,f.vy,f.vz),l=v*h;
       if(tagRay(f.x,f.y,f.z,f.vx/v,f.vy/v,f.vz/v,l+.12)<l+.12||f.t>4||f.y<-6){
         flying.splice(flying.indexOf(f),1);
-        burst(f.x,f.y,f.z,7,'#a9adb5',2.2,3);A.noise(.09,16,700,.5*near(f.x,f.z));
+        burst(f.x,f.y,f.z,7,'#a9adb5',2.2,3);soundAt(f.x,f.y,f.z,34,function(){A.noise(.09,16,700,.65);});
         return;
       }
       f.x+=f.vx*h;f.y+=f.vy*h;f.z+=f.vz*h;

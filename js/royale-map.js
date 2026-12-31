@@ -3,7 +3,7 @@
    and where the loot lies. Pure layout and geometry sums, nothing is drawn here
    (royale-look.js does that), so every client gets the same island from the same
    seed. Use only the seeded rng, never Math.random. */
-import {clamp,mulberry32} from './utils.js';
+import {clamp,mulberry32,nearby,rayBoxes} from './utils.js';
 
 /* The kinds of island. starts = starting places, pistols = one lies close to each of those,
    extra = loot lying outside, scopes = scopes lying outside, on top of one in every fourth house (few: Josh wants them rare), guns = more guns further in, on top of a second one in every
@@ -11,6 +11,13 @@ import {clamp,mulberry32} from './utils.js';
    at the start, so it is a scramble and some die without one (Josh, 2026-12-28).
    Everyone builds the island from its seed alone, so the seed says which kind it is. */
 const KINDS=[{starts:8,pistols:true,extra:24,scopes:1,guns:0},{starts:8,pistols:false,extra:24,scopes:1,guns:1},{starts:15,pistols:false,extra:34,scopes:3,guns:14}];
+/* gun attachments other than scopes (attach.js): how many of each lie outside on each of
+   the three kinds of island. New lines go last, so that the others stay where they are */
+const GEAR={
+  vgrip:[2,2,3],agrip:[2,2,3],laser:[2,2,3],
+  sil:[2,2,3],
+  heavy:[1,1,2],knock:[1,1,2],rapid:[1,1,2],leech:[1,1,2]
+};
 export function islandSeed(seed,n,chaos){
   var k=n>8?2:chaos?1:0;
   return Math.floor(seed/8)*KINDS.length+k||KINDS.length+k;
@@ -33,7 +40,10 @@ function noise2(rng){
   };
 }
 export function loadMap(seed){
-  if(!map||map.seed!==seed)map=makeMap(seed);
+  if(!map||map.seed!==seed){
+    map=makeMap(seed);
+    map.near=nearby({boxes:map.boxes,cyls:map.cyls,bushes:map.bushes},3);
+  }
   return map;
 }
 function makeMap(seed){
@@ -152,6 +162,10 @@ function makeMap(seed){
     var q=spot(4,60,.9,onLand);if(!q)continue;
     loot(SC[(i+3)%SC.length],q.x,q.z);taken.push({x:q.x,z:q.z,r:1.5});
   }
+  for(var key in GEAR)for(i=0;i<GEAR[key][seed%KINDS.length];i++){
+    var ge=spot(4,60,.9,onLand);if(!ge)continue;
+    loot(key,ge.x,ge.z);taken.push({x:ge.x,z:ge.z,r:1.5});
+  }
   return M;
 }
 /* Walls are boxes. Doors sit in the middle of the two walls that face each other
@@ -186,6 +200,7 @@ export function heightAt(x,z){return map?heightOf(map,x,z):0;}
 /* is a body of radius r at (x,z) in something it cannot walk through? */
 function insideSolid(M,x,z,r){
   var i,o,y=heightOf(M,x,z);
+  if(M.near)M=M.near(x,z);            /* not while the island is still being made */
   for(i=0;i<M.boxes.length;i++){
     o=M.boxes[i];
     if(o.y0<y+1.6&&o.y1>y+.4&&Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)return true;
@@ -196,8 +211,9 @@ function insideSolid(M,x,z,r){
 export function solidAt(x,z,r){return insideSolid(map,x,z,r);}
 /* the bush that covers this spot, or null */
 export function bushAt(x,z){
-  if(map)for(var i=0;i<map.bushes.length;i++){
-    var b=map.bushes[i];if(Math.hypot(x-b.x,z-b.z)<b.r*.82)return b;
+  if(!map)return null;
+  for(var i=0,l=map.near(x,z).bushes;i<l.length;i++){
+    var b=l[i];if(Math.hypot(x-b.x,z-b.z)<b.r*.82)return b;
   }
   return null;
 }
@@ -210,51 +226,39 @@ export function houseAt(x,z){
 /* surface under someone whose feet are at y: the ground or the top of a crate or rock */
 export function surfaceAt(x,y,z,prevY){
   if(!map)return 0;
-  var best=heightAt(x,z),i,o,from=Math.max(y,prevY==null?y:prevY)+.36;
-  for(i=0;i<map.boxes.length;i++){
-    o=map.boxes[i];
+  var best=heightAt(x,z),i,o,from=Math.max(y,prevY==null?y:prevY)+.36,m=map.near(x,z);
+  for(i=0;i<m.boxes.length;i++){
+    o=m.boxes[i];
     if(o.y1>best&&o.y1<=from&&Math.abs(x-o.x)<o.w/2+.22&&Math.abs(z-o.z)<o.d/2+.22)best=o.y1;
   }
-  for(i=0;i<map.cyls.length;i++){
-    o=map.cyls[i];
+  for(i=0;i<m.cyls.length;i++){
+    o=m.cyls[i];
     if(o.y1>best&&o.y1<=from&&Math.hypot(x-o.x,z-o.z)<o.r+.2)best=o.y1;
   }
   return best;
 }
 /* push a body out of everything solid it overlaps */
 export function pushOut(p){
-  var R=.32,i,o,dx,dz;
-  for(i=0;i<map.boxes.length;i++){
-    o=map.boxes[i];dx=p.x-o.x;dz=p.z-o.z;
+  var R=.32,i,o,dx,dz,m=map.near(p.x,p.z);
+  for(i=0;i<m.boxes.length;i++){
+    o=m.boxes[i];dx=p.x-o.x;dz=p.z-o.z;
     var hw=o.w/2+R,hd=o.d/2+R;
     if(p.y>=o.y1-.36||p.y+1.65<=o.y0||Math.abs(dx)>=hw||Math.abs(dz)>=hd)continue;
     if(p.y<o.y0-.9){p.y=o.y0-1.65;if(p.vy>0)p.vy=0;continue;}   /* overhead: bump the head */
     if(hw-Math.abs(dx)<hd-Math.abs(dz))p.x=o.x+(dx>=0?hw:-hw);
     else p.z=o.z+(dz>=0?hd:-hd);
   }
-  for(i=0;i<map.cyls.length;i++){
-    o=map.cyls[i];
+  for(i=0;i<m.cyls.length;i++){
+    o=m.cyls[i];
     if(p.y>=o.y1-.36||p.y+1.65<=o.y0)continue;
-    dx=p.x-o.x;dz=p.z-o.z;var l=Math.hypot(dx,dz),m=o.r+R;
-    if(l<m){if(l<.001){dx=1;l=1;}p.x=o.x+dx/l*m;p.z=o.z+dz/l*m;}
+    dx=p.x-o.x;dz=p.z-o.z;var l=Math.hypot(dx,dz),far=o.r+R;
+    if(l<far){if(l<.001){dx=1;l=1;}p.x=o.x+dx/l*far;p.z=o.z+dz/l*far;}
   }
 }
 /* how far a ray gets, at most `max`, before it meets the ground or something solid */
 export function rayWorld(ox,oy,oz,dx,dy,dz,max){
   if(!map)return max;
-  var best=max,i,o,t0,t1,a,b;
-  for(i=0;i<map.boxes.length;i++){
-    o=map.boxes[i];t0=0;t1=best;
-    if(Math.abs(dx)>1e-7){a=(o.x-o.w/2-ox)/dx;b=(o.x+o.w/2-ox)/dx;t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));}
-    else if(Math.abs(ox-o.x)>o.w/2)continue;
-    if(t0>t1)continue;
-    if(Math.abs(dz)>1e-7){a=(o.z-o.d/2-oz)/dz;b=(o.z+o.d/2-oz)/dz;t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));}
-    else if(Math.abs(oz-o.z)>o.d/2)continue;
-    if(t0>t1)continue;
-    if(Math.abs(dy)>1e-7){a=(o.y0-oy)/dy;b=(o.y1-oy)/dy;t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));}
-    else if(oy<o.y0||oy>o.y1)continue;
-    if(t0<=t1&&t0<best)best=t0;
-  }
+  var best=rayBoxes(map.boxes,ox,oy,oz,dx,dy,dz,max),i,o,a,b;
   var flat=dx*dx+dz*dz;
   if(flat>1e-9)for(i=0;i<map.cyls.length;i++){
     o=map.cyls[i];
