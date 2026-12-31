@@ -4,7 +4,8 @@
 
    Version numbers (Josh, 2026-12-31): something new to play with raises the middle number
    (0.8.1 > 0.9.0), and the entry gets a title. Small fixes and small changes only raise the
-   last one (0.8.0 > 0.8.1), and the entry has no title, just `small`. The menu shows the
+   last one (0.8.0 > 0.8.1), and the entry has no title, just `small`. Very small updates,
+   such as a text, add a fourth number (0.8.3 > 0.8.3.1), also just `small`. The menu shows the
    newest number, with the title of the last big one. This list is the only place to change.
    An update that is not live yet: add to the newest entry (and make its number a big one if
    that fits now). Already live: a new entry at the TOP.
@@ -19,8 +20,9 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
-  {version:'0.8.4 BETA',date:'31 December',small:[
-    'WHAT’S NEW tells more about the very first day online.'
+  {version:'0.8.3.1 BETA',date:'31 December',small:[
+    'WHAT’S NEW tells more about the very first day online.',
+    'Very small updates now get a fourth number, like this one.'
   ]},
   {version:'0.8.3 BETA',date:'31 December',small:[
     'LAST MAN STANDING runs smoother on slow computers, most of all in Chaos lobbies.',
@@ -32,7 +34,7 @@ const NEWS=[
   {version:'0.8.2 BETA',date:'31 December',small:[
     'QUICK PLAY puts you together with other people who press it. Alone, you still play with bots.'
   ]},
-  {version:'0.8.1 BETA',date:'31 December',small:[
+  {version:'0.8.0.1 BETA',date:'31 December',small:[
     'WHAT’S NEW is easier to read: bigger text, shorter lines.',
     'Every update has its own version number, back to the very first test version.'
   ]},
