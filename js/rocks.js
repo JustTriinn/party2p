@@ -18,12 +18,13 @@ import {announce,toast} from './ui.js';
 import {A} from './audio.js';
 import {soundAt,soundBy} from './ears.js';
 import {aimFrom} from './view.js';
+import {beanSize} from './twist.js';
 
 export const ROCK_V=19,STUN=.5;
 const ROCK_BACK=11,SAFE=1.6,                    /* SAFE = seconds after a stun before the next one can hit */
-      FAT=.62,KNOCK=2.6;
+      FAT=.62,ROCK_R=.21,KNOCK=2.6;               /* FAT = how near its middle a rock hits a bean, the rock's own ROCK_R included */
 /* the hand comes down with a crouch, and so does the head: some rocks fly over */
-function handY(p){return p.y+1.55-LOW*p.low;}
+function handY(p){return p.y+(1.55-LOW*p.low)*beanSize();}
 var flying=[],held=false;                       /* held: the button is still down from the last throw */
 
 /* ---- looks: rocks on the ground, in hands and in the air share one pool ---- */
@@ -109,7 +110,7 @@ export function rockEvent(d){
 /* every machine, each step of play, on game time */
 export function rocksTick(dt){
   if(G.mode!=='tag')return;
-  var host=NET.role==='host',i,alive=aliveList();
+  var host=NET.role==='host',i,alive=aliveList(),size=beanSize(),fat=ROCK_R+(FAT-ROCK_R)*size;
   players.forEach(function(p){p.stunT=Math.max(0,p.stunT-dt);p.stunSafe=Math.max(0,p.stunSafe-dt);});
   myThrow();
   if(host)for(i=0;i<tagMap.rocks.length;i++){
@@ -131,7 +132,7 @@ export function rocksTick(dt){
       f.x+=f.vx*h;f.y+=f.vy*h;f.z+=f.vz*h;
       if(!host)continue;
       var q=alive.find(function(p){
-        return p.id!==f.by&&p.alive&&!(p.stunSafe>0)&&f.y>p.y-.1&&f.y<p.y+2.05-LOW*p.low&&Math.hypot(p.x-f.x,p.z-f.z)<FAT;});
+        return p.id!==f.by&&p.alive&&!(p.stunSafe>0)&&f.y>p.y-.1&&f.y<p.y+(2.05-LOW*p.low)*size&&Math.hypot(p.x-f.x,p.z-f.z)<fat;});
       if(q){
         var o=Math.hypot(f.vx,f.vz)||1;
         flying.splice(flying.indexOf(f),1);
@@ -156,7 +157,7 @@ export function rocksDraw(){
       if(!p.alive||p.spec||!p.parts)return;
       if(p.stunT>0&&!firstPerson(p))for(var i=0;i<4;i++){
         var a=t*7+i*Math.PI/2,s=take('star',starG,starM);
-        s.position.set(p.rx+Math.sin(a)*.62,p.ry+2.12-LOW*p.low+Math.sin(a*2)*.06,p.rz+Math.cos(a)*.62);s.rotation.set(0,a,0);s.scale.setScalar(.13);
+        s.position.set(p.rx+Math.sin(a)*.62,p.ry+(2.12-LOW*p.low)*beanSize()+Math.sin(a*2)*.06,p.rz+Math.cos(a)*.62);s.rotation.set(0,a,0);s.scale.setScalar(.13);
       }
       if(!p.rock)return;
       if(firstPerson(p)){

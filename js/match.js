@@ -8,7 +8,8 @@ import {buildAvatar,destroyAvatar,destroyAllAvatars} from './avatars.js';
 import {NET,netEvent,rosterRows,broadcastRoster} from './net.js';
 import {lavaNav} from './sim.js';
 import {loadMap,heightAt,islandSeed} from './royale-map.js';
-import {START,raceOrder} from './race.js';
+import {START,raceOrder,loadRace} from './race.js';
+import {raceTwistReset} from './race-twist.js';
 import {startRoyale} from './royale.js';
 import {tagSeed,loadTag,tagSpawn} from './potato-map.js';
 import {potatoNav} from './potato-nav.js';
@@ -20,6 +21,7 @@ import {crazeGrid,crazeSide,crazeFirst,crazeStart} from './craze.js';
 import {bumpReset} from './bump.js';
 import {pickTwist,setTwist,giftRock,twistPoints} from './twist.js';
 import {voting,firstVote,resultsVote} from './vote.js';
+import {leaders,setBounty,bountyWon,EXTRA} from './bounty.js';
 import {dealTeams,setTeams,sidesLeft,teamOrder} from './teams.js';
 import {showScreen,roundTitle,toast} from './ui.js';
 
@@ -35,7 +37,7 @@ export function resetRound(mode){
   G.tiles=new Array(NT).fill(true);G.tileW={};
   G.sudden=false;G.sudT=0;G.ph=0;G.phT=rnd(d.gr[0],d.gr[1]);G.graceT=d.grace;
   G.cz=null;G.holder=null;G.passCd=0;G.tt=d.tt;G.fuse=d.tt;G.reholder=0;G.finishN=0;G.raceT=-3.4;G.raceErr=0;G.ending=0;G.countN=99;rocksReset();hillReset();
-  G.lavaH=LAVA_START;G.lavaTarget=LAVA_START;G.lavaRise=d.rise;G.deadCause='';G.spectateId=null;
+  G.lavaH=LAVA_START;G.lavaTarget=LAVA_START;G.lavaT=0;G.padT={};G.fake=false;G.fakes=0;G.lavaRise=d.rise;G.deadCause='';G.spectateId=null;
   /* fresh random layout every round (seed is shared via the round event) */
   if(mode==='lava'||mode==='freeze'||mode==='race'||mode==='royale')G.lavaSeed=(Math.random()*4294967295)>>>0;
 }
@@ -58,7 +60,7 @@ export function spawnsFor(mode,pl){
     else if(mode==='tag'){loadTag(G.lavaSeed);var b=tagSpawn(k,n);out.set(p.id,[b[0],.1,b[1]]);}
     /* on the island at the foot of the tower, which is 11 m wide */
     else if(mode==='lava'){var c2=k/Math.max(1,n)*Math.PI*2,lr=n>8?4.4:2.2;out.set(p.id,[Math.sin(c2)*lr,.6,Math.cos(c2)*lr]);}
-    else if(mode==='race'){var g=line(k,8);out.set(p.id,[START.x-g[0],.1,START.z+g[1]]);}
+    else if(mode==='race'){var g=line(k,8);out.set(p.id,[START.x-g[0],START.y+.1,START.z+g[1]]);}
     else if(mode==='hill'){loadHill(G.lavaSeed);out.set(p.id,hillSpawn(k,n));}
     else if(mode==='royale'){
       /* spread over the starting places */
@@ -72,7 +74,7 @@ export function spawnsFor(mode,pl){
 export function applyRound(d){
   if(d.grid)setGrid(d.grid);
   G.ridx=d.idx;G.order=d.order;G.ballot=null;setTwist(d.twist);resetRound(d.mode);
-  setTeams(d.tm);
+  setTeams(d.tm);setBounty(d.bt);
   if(d.seed!==undefined)G.lavaSeed=d.seed; /* host's seed keeps every client on the same course */
   if(d.cz)crazeStart(d.cz);
   buildArena(d.mode,G.lavaSeed);
@@ -83,7 +85,7 @@ export function applyRound(d){
     /* freeze: face +z (yaw 0) — the statue and goal are down the track,
        not behind the start line */
     p.yaw=p.ryaw=d.mode==='freeze'||d.mode==='race'?0:Math.atan2(-p.x,-p.z)*180/Math.PI;
-    p.aiT=0;p.aiFail=0;p.ak=-1;p.ak2=-1;p.cpZ=SPAWN_Z;p.rsec=-2;p.ride=null;p.rb=null;p.pb=null;p.tum=0;p.falls=0;p.time=0;bumpReset(p);standUp(p);buildAvatar(p);
+    p.aiT=0;p.aiFail=0;p.ak=-1;p.ak2=-1;p.cpZ=SPAWN_Z;p.rsec=-2;p.ride=null;p.rb=null;p.pb=null;p.tum=0;p.falls=0;p.time=0;bumpReset(p);raceTwistReset(p);standUp(p);buildAvatar(p);
     p.rock=giftRock()&&!p.spec;
   });
   G.starters=partList().length;touch.crouch=false;
@@ -119,14 +121,16 @@ export function beginRound(){
   var twist=pickTwist(mode),tm=twist==='teams'?dealTeams(pl):undefined;
   /* teammates start next to each other */
   if(tm){var side=new Map(tm);pl.sort(function(a,b){return side.get(a.id)-side.get(b.id);});}
+  /* and this course, which starts somewhere else every time */
+  if(mode==='race'){G.lavaSeed=((Math.random()*4294967295)>>>0)||1;loadRace(G.lavaSeed,twist==='mirror');}
   var sp=spawnsFor(mode,pl);
   /* The host must choose the course seed BEFORE broadcasting it. applyRound()
      runs resetRound() (which rolls a seed) and then overwrites it with the seed
      from this event — so sending the stale value left every client on seed 0,
      which lavaPlatforms() treats as "no seed" and answers with its own
      Math.random(). Result: each player climbed a different tower. Never 0. */
-  if(mode==='lava'||mode==='freeze'||mode==='race')G.lavaSeed=((Math.random()*4294967295)>>>0)||1;
-  netEvent('round',{mode:mode,twist:twist,tm:tm,idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries()),seed:G.lavaSeed,grid:GRID,cz:mode==='craze'?crazeFirst():undefined});
+  if(mode==='lava'||mode==='freeze')G.lavaSeed=((Math.random()*4294967295)>>>0)||1;
+  netEvent('round',{mode:mode,twist:twist,tm:tm,bt:twist==='bounty'?leaders():undefined,idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries()),seed:G.lavaSeed,grid:GRID,cz:mode==='craze'?crazeFirst():undefined});
 }
 export function startMatch(force){
   if(NET.role!=='host')return;
@@ -173,11 +177,11 @@ export function endRound(){
     ranked=aliveList().sort(function(a,b){return b.finished-a.finished||(a.finished?a.place-b.place:b.y-a.y);})
       .concat(pl.filter(function(p){return !p.alive;}).sort(function(a,b){return a.place-b.place;}));
   }
-  var rows=ranked.map(function(p,i){
-    if(!p.place)p.place=i+1;
+  ranked.forEach(function(p,i){if(!p.place)p.place=i+1;});
+  var rows=ranked.map(function(p){
     /* MAD DASH and Floor is Lava: no finish, no points */
-    var dnf=mustFinish()&&!p.finished,pts=dnf?0:(PTS[p.place]||1)*twistPoints();p.score+=pts;
-    return [p.id,p.place,pts,p.score,mustFinish()?(dnf?-1:+p.time.toFixed(1)):G.mode==='hill'?+(p.held||0).toFixed(1):null];
+    var dnf=mustFinish()&&!p.finished,won=bountyWon(p),pts=dnf?0:(PTS[p.place]||1)*twistPoints()+(won?EXTRA:0);p.score+=pts;
+    return [p.id,p.place,pts,p.score,mustFinish()?(dnf?-1:+p.time.toFixed(1)):G.mode==='hill'?+(p.held||0).toFixed(1):null,won?EXTRA:0];   /* the last one: how many of the points are for a bounty */
   }).sort(function(a,b){return a[1]-b[1];});
   netEvent('roundend',{rows:rows,nxt:G.ridx+1<G.order.length});
   resultsVote();

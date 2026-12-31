@@ -10,7 +10,7 @@ import {now,clamp} from './utils.js';
 /* messages: [a second, at once]. A normal player sends 20 positions and at most some 40 shots a
    second; after a hiccup of a few seconds all of those arrive together. */
 const ALL=[160,1000],
-      KIND={chat:[.8,6],vote:[2,12],act:[12,40],step:[8,30],bump:[8,24],throw:[4,10],shove:[4,10],give:[12,40]},
+      KIND={chat:[.8,6],friend:[.2,5],vote:[2,12],act:[12,40],step:[8,30],bump:[8,24],throw:[4,10],shove:[4,10],give:[12,40],rocket:[1,4]},
       GONE=4000;            /* messages too many, without a pause, before the line is closed */
 const FAR=400;              /* no map reaches this far from its middle, in metres */
 
@@ -36,4 +36,6 @@ export function spot(a){
   for(var i=0;i<3;i++)if(num(a[i],null)===null)return null;
   return [clamp(a[0],-FAR,FAR),clamp(a[1],-FAR,FAR),clamp(a[2],-FAR,FAR)];
 }
+/* what friends.js shows of a player to the others in the party */
+export function goodTag(v){return typeof v==='string'&&/^[a-z0-9]{12}$/.test(v)?v:'';}
 export function text(v,most){return typeof v==='string'?v.slice(0,most):'';}

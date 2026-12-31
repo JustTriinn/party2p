@@ -10,7 +10,7 @@ import {now} from './utils.js';
 import {num} from './guard.js';
 import {G,CAM,ME,players} from './state.js';
 import {NET,netSend} from './net.js';
-import {twistBump} from './twist.js';
+import {twistBump,beanSize} from './twist.js';
 
 const WIDE=.8,          /* how close two players can stand, centre to centre */
       HIGH=1.3,         /* a jump this much above someone's feet goes over them */
@@ -22,8 +22,8 @@ export const onBump={};
 
 /* how close, centre to centre, two players knock each other. Normally when they touch */
 export function bumpReach(){
-  var b=BUMP[G.mode];
-  return b.grow&&G.cz?Math.min(b.most,WIDE+b.grow*G.cz.n):WIDE;
+  var b=BUMP[G.mode],w=WIDE*beanSize();
+  return b.grow&&G.cz?Math.min(b.most,w+b.grow*G.cz.n):w;
 }
 function mine(p){return p.id===ME||(p.bot&&NET.role==='host');}
 /* a guest hears where the others are, not how fast they go: use how it draws them */
@@ -39,20 +39,20 @@ export function bumpMove(p,dt){
     p.x+=p.kx*s;p.z+=p.kz*s;p.kx*=left;p.kz*=left;
     if(Math.abs(p.kx)+Math.abs(p.kz)<.05)p.kx=p.kz=0;
   }
-  var reach=bumpReach();
+  var reach=bumpReach(),wide=WIDE*beanSize(),high=HIGH*beanSize();
   players.forEach(function(q){
     /* those who are done must not stand in the way of those still going */
     if(q===p||!q.alive||q.spec||q.finished!==p.finished)return;
     var dx=p.x-q.x,dz=p.z-q.z,dy=Math.abs(p.y-q.y),l=Math.hypot(dx,dz);
-    if(l>=reach||dy>=HIGH)return;
+    if(l>=reach||dy>=high)return;
     if(l<.01){dx=p.id<q.id?.01:-.01;dz=0;l=.01;}
     var nx=dx/l,nz=dz/l,speed=(velX(q)-p.vx)*nx+(velZ(q)-p.vz)*nz;
     if(dy<1)knock(p,q,nx,nz,speed);
-    if(l>=WIDE)return;
+    if(l>=wide)return;
     var into=-(p.vx*nx+p.vz*nz);
     if(into>0){into*=1-Math.exp(-45*dt);p.vx+=nx*into;p.vz+=nz*into;}
     /* landed on someone's head: slide off instead of jumping aside */
-    var out=Math.min((WIDE-l)*(1-Math.exp(-25*dt)),(dy<1?10:4)*dt);
+    var out=Math.min((wide-l)*(1-Math.exp(-25*dt)),(dy<1?10:4)*dt);
     p.x+=nx*out;p.z+=nz*out;
   });
 }

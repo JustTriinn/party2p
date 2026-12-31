@@ -14,6 +14,7 @@ import {setPreset,setOption} from './graphics.js';
 import {setVolume,keepVolume,setMusicVol,setSfxVol,setMuted,setFov,setSens,setInvert,setView,setRaw} from './settings.js';
 import {openStats} from './stats.js';
 import {openBoard,boardMode,pickBoard,retryBoard} from './board.js';
+import {startFriends} from './friends.js';
 import {openShop,closeShop} from './shop.js';
 import {openBet,betLeft} from './bet.js';
 import {spinGoals,spinOff} from './goals.js';
@@ -71,6 +72,10 @@ export function bindUI(){
     showScreen('join');
     joinParty(code);
   }
+  startFriends(joinServer);
+  function openFriends(){UI.friendBack=G.phase==='lobby'?'lobby':'menu';showScreen('friends');}
+  click('btnFriends',openFriends);click('friendChip',openFriends);
+  click('btnFriendsBack',function(){showScreen(UI.friendBack);});
   click('btnServers',function(){
     if(stopServers)stopServers();
     var since=Date.now();

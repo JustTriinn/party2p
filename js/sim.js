@@ -21,6 +21,8 @@ import {royaleBot,botsTick} from './royale-bots.js';
 import {potatoBot} from './potato-nav.js';
 import {giveNow,touching} from './give.js';
 import {crouchStep,tired} from './slide.js';
+import {fakeTurn,twistGrace,isIce,iceStep} from './twist.js';
+import {crumbling,canCrumble,padLit,padGone,padLife,lavaLevel,lavaSoon} from './lava-twist.js';
 import {tagStep,tagMap,blastHits} from './potato-map.js';
 
 export function issuePotato(id){
@@ -61,9 +63,17 @@ function overSummit(p,su,side,up){
 function summitDone(p){
   if(p.finished||G.ending>0)return;
   p.finished=true;p.place=++G.finishN;
-  p.time=(G.lavaH-LAVA_START)/G.lavaRise; /* the lava is the clock: G.timer gets cut short */
+  p.time=G.lavaT; /* not G.timer, which gets cut short */
   netEvent('finish',{id:p.id,place:p.place,time:+p.time.toFixed(1)});
   if(G.finishN===1)G.timer=Math.min(G.timer,MODES.lava.last);
+}
+/* the same for CRUMBLING ROCKS: the pad they push off from starts to go */
+function padHop(p){
+  if(!crumbling()||G.phase!=='play'||players.get(p.id)!==p)return;
+  var k=lavaPadUnder(p);
+  if(k<0||padLit(k)||!canCrumble(obstacles[k]))return;
+  if(NET.role==='host')netEvent('pad',{i:k});
+  else if(p.id===ME)netSend(NET.hostConn,{t:'ev',k:'step',i:k});
 }
 function summitHop(p){
   if(p.finished||G.phase!=='play'||players.get(p.id)!==p)return;   /* bots rehearse hops with a ghost */
@@ -74,6 +84,11 @@ function summitHop(p){
 }
 export function hopFromGuest(p,d){
   if(G.mode==='lava'){
+    if(d.i!==undefined){
+      var n=d.i|0,o=obstacles[n];
+      if(crumbling()&&G.phase==='play'&&p.alive&&!p.spec&&canCrumble(o)&&!padLit(n)&&Math.hypot(o.x-p.x,o.z-p.z)<8&&Math.abs(o.h-p.y)<4)netEvent('pad',{i:n});
+      return;
+    }
     var su=lavaSummit();
     if(su&&G.phase==='play'&&p.alive&&!p.spec&&overSummit(p,su,2,2))summitDone(p);
     return;
@@ -108,8 +123,9 @@ export function hostModes(dt){
   }else if(G.mode==='freeze'){
     G.phT-=dt;
     if(G.phT<=0){
-      if(G.ph===0){G.phT=.7;netEvent('phase',{v:1});}
-      else if(G.ph===1){G.phT=rnd(d.rr[0],d.rr[1]);G.graceT=d.grace;netEvent('phase',{v:2});}
+      if(G.ph===0){G.fake=fakeTurn();G.phT=G.fake?rnd(.3,.65):.7;netEvent('phase',{v:1});}
+      else if(G.ph===1&&G.fake){G.fake=false;G.phT=rnd(.8,2);netEvent('phase',{v:0,f:1});}
+      else if(G.ph===1){G.phT=rnd(d.rr[0],d.rr[1]);G.graceT=d.grace+twistGrace();netEvent('phase',{v:2});}
       else{G.phT=rnd(d.gr[0],d.gr[1]);netEvent('phase',{v:0});}
     }
     if(G.ph===2){
@@ -143,7 +159,8 @@ export function hostModes(dt){
     }
     aliveList().forEach(function(p){if(p.y<-11)eliminate(p,'fell');});
   }else if(G.mode==='lava'){
-    G.lavaH+=G.lavaRise*dt;G.lavaTarget=G.lavaH;
+    G.lavaT+=dt;G.lavaH=G.lavaTarget=lavaLevel(G.lavaT);
+    if(crumbling())aliveList().forEach(function(p){if(p.grounded)padHop(p);});
     /* standing on the summit is finishing. The first one wins and starts the same
        countdown as in MAD DASH */
     var su=lavaSummit();
@@ -410,7 +427,8 @@ function lavaHopCost(a,b){
    Rebuilt whenever a new arena replaces the obstacles array. */
 export function lavaNav(){
   if(lavaNavFor===obstacles)return lavaNavMap;
-  var n=obstacles.length,links=[],cost=[],seen=[],i,j;
+  var n=obstacles.length,links=[],cost=[],seen=[],i,j,away=G.padT;
+  G.padT={};             /* pads that have crumbled come back: plan with all of them */
   for(i=0;i<n;i++){
     links.push([]);cost.push(Infinity);
     for(j=0;j<n;j++){
@@ -439,14 +457,14 @@ export function lavaNav(){
       if(cost[l[0]]+l[1]<cost[i]-1e-9){cost[i]=cost[l[0]]+l[1];changed=true;}
     });
   }
-  lavaNavFor=obstacles;
+  lavaNavFor=obstacles;G.padT=away;
   return lavaNavMap={links:links,cost:cost};
 }
 /* index of the pad holding the bot up, using groundAt()'s footprint */
 function lavaPadUnder(p){
   var best=-1;
   obstacles.forEach(function(o,i){
-    if(Math.abs(p.x-o.x)<o.w/2+.28&&Math.abs(p.z-o.z)<o.d/2+.28&&Math.abs(p.y-o.h)<.05&&
+    if(!padGone(o)&&Math.abs(p.x-o.x)<o.w/2+.28&&Math.abs(p.z-o.z)<o.d/2+.28&&Math.abs(p.y-o.h)<.05&&
        (best<0||o.h>obstacles[best].h))best=i;
   });
   return best;
@@ -472,10 +490,10 @@ function lavaBotPick(p,cur){
   var nav=lavaNav(),opts=[];
   /* normally only hops that make progress; now and then any hop at all, so a
      bot cannot stay stuck on a dead end */
-  var any=Math.random()<.2;
+  var any=Math.random()<.2||padLife(obstacles[cur])<.7;   /* or when this pad is about to go */
   nav.links[cur].forEach(function(l){
     var o=obstacles[l[0]];
-    if(o.h<G.lavaH+.6||nav.cost[l[0]]===Infinity)return;
+    if(o.h<G.lavaH+.6||nav.cost[l[0]]===Infinity||padLife(o)<1.4)return;
     if(!any&&nav.cost[l[0]]>=nav.cost[cur])return;
     var s=nav.cost[l[0]]+l[1]+rnd(0,.4);
     if(lavaWide(obstacles[cur])){
@@ -504,7 +522,7 @@ function lavaBotPick(p,cur){
 function lavaBotCatch(p){
   var best=-1,bd=Infinity;
   obstacles.forEach(function(o,i){
-    if(o.h>p.y-.05||o.h<G.lavaH+.3)return;
+    if(o.h>p.y-.05||o.h<G.lavaH+.3||padLife(o)<.6)return;
     var n=lavaNear(o,p.x,p.z,LAVA_INSET),dd=Math.hypot(n[0]-p.x,n[1]-p.z)-o.h*.3;
     if(dd<bd){bd=dd;best=i;}
   });
@@ -538,7 +556,7 @@ function lavaHopWish(p,cur,d){
    where to stand while pausing */
 function lavaBotWish(p,d){
   if(!p.grounded){
-    if(p.ak>=0&&p.vy<0&&p.y<obstacles[p.ak].h-.3){p.ak=-1;p.aiFail=0;}
+    if(p.ak>=0&&(p.vy<0&&p.y<obstacles[p.ak].h-.3||padGone(obstacles[p.ak]))){p.ak=-1;p.aiFail=0;}
     p.ak2=-1; /* so that landing always counts as a new pad */
     if(p.ak<0&&(p.ak=lavaBotCatch(p))>=0){
       var c=lavaNear(obstacles[p.ak],p.x,p.z,LAVA_INSET);p.ax=c[0];p.az=c[1];
@@ -553,7 +571,7 @@ function lavaBotWish(p,d){
        to make room for the next one */
     var room=lavaNear(o,p.x,p.z,1);
     p.ak2=cur;p.ak=-1;p.aiFail=0;p.ax=room[0];p.az=room[1];
-    p.aiT=o.h-G.lavaH<1.5?0:rnd(.3,1)*d.rest;
+    p.aiT=o.h-lavaSoon()<1.5?0:Math.min(rnd(.3,1)*d.rest,Math.max(0,padLife(o)-1.7));
   }
   if(p.ak<0){
     if(p.aiT>0)return lavaSteer(p,p.ax,p.az,d.bs,d.bs);
@@ -562,13 +580,14 @@ function lavaBotWish(p,d){
     if(p.ak<0){
       /* nowhere to go from this spot: shift along the pad. At the top of the
          route this is just milling about. */
-      p.aiT=top?rnd(.8,2):.35;
+      p.aiT=top?rnd(.8,2):crumbling()?.12:.35;
       var n=lavaNear(o,p.x+rnd(-3,3),p.z+rnd(-3,3),.4);
       p.ax=n[0];p.az=n[1];
       return [0,0,false];
     }
     /* no misses on the first few pads, so nobody is out in seconds */
-    p.aiFail=o.h>3&&Math.random()<d.slip?1:0;
+    /* fewer on crumbling rocks, where there is less left below to land on */
+    p.aiFail=o.h>3&&Math.random()<d.slip*(crumbling()?.55:1)?1:0;
   }
   return lavaHopWish(p,cur,d);
 }
@@ -614,9 +633,14 @@ export function botWish(p,dt){
       return redBotRun(p,true);
     }
     /* finish a jump already in the air: stopping over a gap means a swim */
-    if(!p.grounded&&!(p.aiFail>0))return redBotRun(p,false);
-    /* about to skid off an edge: there is still time to jump and land */
-    if(G.ph===1&&p.speed>2&&groundAt('freeze',p.x+p.vx*.14,p.y,p.z+p.vz*.14)===null)return redBotRun(p,true);
+    if(!p.grounded&&!(p.aiFail>0)){
+      /* on ice: once over the other side, brake in the air, or it slides on after landing */
+      if(isIce()&&p.vy<0&&groundAt('freeze',p.x,p.y,p.z)!==null)return [0,0,false];
+      return redBotRun(p,false);
+    }
+    /* about to skid off an edge: there is still time to jump and land. On ice only just after the
+       turn began, because the slide comes after the landing; later a swim is safer */
+    if(G.ph===1&&p.speed>2&&(!isIce()||G.phT>.5)&&groundAt('freeze',p.x+p.vx*.14,p.y,p.z+p.vz*.14)===null)return redBotRun(p,true);
     if(p.aiT<=0)p.aiT=rnd(.05,.5);
     if(G.ph===1)return [0,0,false];
     if(p.aiFail<=0&&Math.random()<dt*d.fail)p.aiFail=.35;
@@ -636,7 +660,9 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
   /* on a lava pad you stop where you land: let go or turn back and your feet grip.
      Only for real players; bots plan their hops around the longer stop */
   if(G.mode==='lava'&&p.id===ME&&!p.bot&&p.grounded&&wx*p.vx+wz*p.vz<=0)k=1-Math.exp(-LAVA_GRIP*dt);
+  var vx0=p.vx,vz0=p.vz;
   p.vx+=(wx*speed-p.vx)*k;p.vz+=(wz*speed-p.vz)*k;
+  if(isIce())iceStep(p,vx0,vz0,dt);
   var ox=p.x,oz=p.z;
   p.x+=p.vx*dt;p.z+=p.vz*dt;bumpMove(p,dt);
   if(G.mode==='royale'){
@@ -656,6 +682,7 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
     if(p.vy<=0){
       for(i=0,near=padsNear(p.x,p.z);i<near.length;i++){
         o=near[i];
+        if(padGone(o))continue;
         var hw=o.w/2+.3,hd=o.d/2+.3,dx=p.x-o.x,dz=p.z-o.z;
         if(Math.abs(dx)<hw&&Math.abs(dz)<hd&&p.y<o.h-.25&&p.y+1.6>o.h-.6){
           px=hw-Math.abs(dx);pz=hd-Math.abs(dz);
@@ -685,7 +712,7 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
       setPos(p,clamp(p.x,-4,4),.1,p.cpZ);p.vx=p.vz=p.vy=0;p.rsec=-2;bumpReset(p);
     }
   }
-  if(jump&&p.grounded){if(G.mode==='tile')tileHop(p);else if(G.mode==='lava')summitHop(p);p.vy=JUMP;p.grounded=false;if(p.id===ME)A.sfx('jump');}
+  if(jump&&p.grounded){if(G.mode==='tile')tileHop(p);else if(G.mode==='lava'){summitHop(p);padHop(p);}p.vy=JUMP;p.grounded=false;if(p.id===ME)A.sfx('jump');}
   if(p.id===ME&&p.grounded&&!p.wasGround)A.sfx('land');
   p.speed=Math.hypot(p.vx,p.vz);
   if(p.speed>.3)p.yaw=Math.atan2(p.vx,p.vz)*180/Math.PI;

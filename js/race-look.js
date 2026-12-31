@@ -2,15 +2,17 @@
    One colour code throughout: pink and white stripes knock you over, yellow and
    white carries you, blue is in the way, and everything pale is floor.
    Bars and platforms are redrawn every frame from the race clock (raceFx). */
+import {MAXP} from './constants.js';
 import {lin,mulberry32} from './utils.js';
-import {G} from './state.js';
+import {G,players,firstPerson} from './state.js';
 import {GEO,glow} from './assets.js';
 import {stone} from './surfaces.js';
-import {course,rideAt,barAngle,LEG_X,LEG_Y,FINISH_Z,BAR_LOW,BAR_HIGH,BAR_THICK,POST} from './race.js';
+import {course,rideAt,barAngle,BAR_LOW,BAR_HIGH,BAR_THICK,POST} from './race.js';
+import {rocketRound,burning} from './race-twist.js';
 
-var _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_p=new THREE.Vector3(),_s=new THREE.Vector3(1,1,1),_o=new THREE.Vector3(1,1,1),UP=new THREE.Vector3(0,1,0);
+var _m=new THREE.Matrix4(),_r=new THREE.Matrix4(),_q=new THREE.Quaternion(),_p=new THREE.Vector3(),_s=new THREE.Vector3(1,1,1),_o=new THREE.Vector3(1,1,1),UP=new THREE.Vector3(0,1,0);
 /* top and side of the floors of each leg */
-var DECK=[['#ecdcc2','#e2795f'],['#cfe5da','#3f9e95'],['#dcd2ee','#7d63c4']];
+var DECK=[['#ecdcc2','#e2795f'],['#cfe5da','#3f9e95'],['#dcd2ee','#7d63c4'],['#e3e8c6','#8a9a3a'],['#f0d3dc','#b0567f'],['#d3e2ee','#5d7f9e']];
 var PINK='#f0287f',WHITE='#f4eee6',YELLOW='#ffc02e',BLUE='#3b78c9';
 
 /* smooth painted surface with a pattern in metres, whatever the size of the piece.
@@ -64,13 +66,14 @@ function kit(){
 /* word on a banner */
 var signs={};
 function sign(text,bg,fg){
-  if(signs[text])return signs[text];
+  var flip=course.mirror,key=text+(flip?'<':'');     /* back to front on a mirrored track */
+  if(signs[key])return signs[key];
   var cv=document.createElement('canvas');cv.width=512;cv.height=96;
-  var g=cv.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,512,96);
+  var g=cv.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,512,96);if(flip){g.translate(512,0);g.scale(-1,1);}
   g.font='700 74px "Space Grotesk", sans-serif';g.textAlign='center';g.textBaseline='middle';
   g.fillStyle=fg;g.fillText(text,256,52);
   var t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;
-  return signs[text]=new THREE.MeshStandardMaterial({map:t,roughness:.7});
+  return signs[key]=new THREE.MeshStandardMaterial({map:t,roughness:.7});
 }
 /* pieces that turn: the batcher only places upright ones */
 function turned(list,geo,mat,x,y,z,sx,sy,sz,ry,rx,rz){
@@ -85,7 +88,7 @@ function instances(b,group,cast){
 }
 
 var movers=[];                                        /* {im, m: local matrices, of: bar or platform for each} */
-export function clearRace(){movers=[];}
+export function clearRace(){movers=[];rockets=null;}
 export function buildRace(group,b){
   var k=kit(),odd={},rng=mulberry32((G.lavaSeed>>>0)||1),i;
   var cream=paint('stripe',WHITE,WHITE,1),steel=stone('#8c97a6',{tile:3}),wood=stone('#8a5a3a',{tile:2});
@@ -115,30 +118,33 @@ export function buildRace(group,b){
   });
   /* the stairs are solid down to the beam that carries them */
   course.solid.filter(function(o){return o.kind==='stair';}).forEach(function(o){
-    b.add(GEO.box,paint('stripe',DECK[o.leg][1],DECK[Math.min(2,o.leg+1)][1],1),o.x,o.h-o.t-.2,o.z,o.w,.4,o.d*.96,1);
-    [-1,1].forEach(function(s){b.add(k.pole,wood,o.x,(o.h-o.t-13)/2,o.z+s*2.6,.45,o.h-o.t+13,.45,1);});
+    b.add(GEO.box,paint('stripe',DECK[o.leg][1],DECK[Math.min(DECK.length-1,o.leg+1)][1],1),o.x,o.h-o.t-.2,o.z,o.w>o.d?o.w*.96:o.w,.4,o.w>o.d?o.d:o.d*.96,1);
+    [-1,1].forEach(function(s){var q=o.w>o.d?[s*2.6,0]:[0,s*2.6];b.add(k.pole,wood,o.x+q[0],(o.h-o.t-13)/2,o.z+q[1],.45,o.h-o.t+13,.45,1);});
   });
-  /* start and finish */
-  function arch(x,y,z,text,col,face){
+  /* start and finish. f = {x,y,z on the middle of the track, fx,fz the way it goes, ux,uz to its side} */
+  function arch(f,text,col){
+    var ry=Math.atan2(f.fx,f.fz),x=f.x,y=f.y,z=f.z;
     [-1,1].forEach(function(s){
-      b.add(k.cyl,paint('stripe',col,WHITE,1),x+s*5.35,y+1.9,z,.6,6.2,.6,2);
-      b.add(GEO.sphere,glow(YELLOW),x+s*5.35,y+5.3,z,.8,.8,.8);
+      b.add(k.cyl,paint('stripe',col,WHITE,1),x+f.ux*s*5.35,y+1.9,z+f.uz*s*5.35,.6,6.2,.6,2);
+      b.add(GEO.sphere,glow(YELLOW),x+f.ux*s*5.35,y+5.3,z+f.uz*s*5.35,.8,.8,.8);
     });
-    b.add(GEO.box,paint('stripe',col,WHITE,1),x,y+4.45,z,10.8,1.5,.3,2);
-    turned(odd,GEO.plane,sign(text,'#1d1240','#fff6e4'),x,y+4.45,z+face*.17,6.4,1.2,1,face>0?0:Math.PI);
-    turned(odd,GEO.plane,sign(text,'#1d1240','#fff6e4'),x,y+4.45,z-face*.17,6.4,1.2,1,face>0?Math.PI:0);
+    b.add(GEO.box,paint('stripe',col,WHITE,1),x,y+4.45,z,f.fx?.3:10.8,1.5,f.fx?10.8:.3,2);
+    [-1,1].forEach(function(s){
+      turned(odd,GEO.plane,sign(text,'#1d1240','#fff6e4'),x+f.fx*s*.17,y+4.45,z+f.fz*s*.17,6.4,1.2,1,s>0?ry:ry+Math.PI);});
   }
-  arch(LEG_X[0],0,-31.4,'MAD DASH',PINK,-1);
-  arch(LEG_X[2],LEG_Y[2],FINISH_Z,'FINISH',BLUE,-1);
-  for(i=0;i<32;i++)b.add(GEO.box,(i+(i>>4))%2?cream:paint('stripe','#23262f','#23262f',1),LEG_X[2]-4.69+(i%16)*.625,LEG_Y[2]+.012,FINISH_Z+.1+(i>>4)*.625,.625,.024,.625,1);
+  var S=course.start,F=course.finish;
+  arch({x:S.x,y:S.y,z:S.z+4.1,fx:0,fz:1,ux:1,uz:0},'MAD DASH',PINK);
+  arch(F,'FINISH',BLUE);
+  for(i=0;i<32;i++){
+    var cu=-4.69+(i%16)*.625,cv=.1+(i>>4)*.625;
+    b.add(GEO.box,(i+(i>>4))%2?cream:paint('stripe','#23262f','#23262f',1),F.x+F.ux*cu+F.fx*cv,F.y+.012,F.z+F.uz*cu+F.fz*cv,.625,.024,.625,1);
+  }
   /* arrows on the floor where the way turns */
-  var ink=[paint('stripe','#e2795f','#e2795f',1),paint('stripe','#3f9e95','#3f9e95',1),paint('stripe','#7d63c4','#7d63c4',1)];
-  function arrow(x,z,leg,ry){for(var n=0;n<2;n++)turned(odd,k.arrow,ink[leg],x+Math.sin(ry)*n*1.3,LEG_Y[leg]+.02,z+Math.cos(ry)*n*1.3,2.2,1,2,ry);}
-  arrow(LEG_X[0],-34.2,0,0);
-  [[0,1],[1,-1]].forEach(function(c){
-    arrow(LEG_X[c[0]]-2.2,c[1]*35,c[0],-Math.PI/2);
-    arrow(LEG_X[c[0]+1],c[1]*34,c[0]+1,c[1]>0?Math.PI:0);
-  });
+  function arrow(x,y,z,leg,ry){
+    for(var n=0;n<2;n++)turned(odd,k.arrow,paint('stripe',DECK[leg][1],DECK[leg][1],1),x+Math.sin(ry)*n*1.3,y+.02,z+Math.cos(ry)*n*1.3,2.2,1,2,ry);
+  }
+  arrow(S.x,S.y,S.z+1.3,0,0);
+  course.turns.forEach(function(q){arrow(q.x+q.fx*1.9,q.y,q.z+q.fz*1.9,q.leg,Math.atan2(q.fx,q.fz));});
   /* fences on the corners, so nobody runs straight on into the sea */
   function fence(x,y,z,w,d){
     b.add(GEO.rbox,paint('stripe',YELLOW,WHITE,.9),x,y+.95,z,w,.24,d,2);
@@ -146,29 +152,32 @@ export function buildRace(group,b){
     for(var j=0;j<=n;j++)b.add(GEO.box,steel,x+(w>d?(j/n-.5)*(w-.3):0),y+.45,z+(d>w?(j/n-.5)*(d-.3):0),.16,.9,.16,2);
   }
   course.solid.filter(function(o){return o.kind==='fence';}).forEach(function(o){fence(o.x,o.h-1.1,o.z,o.w,o.d);});
-  /* strings of flags along both sides of every leg */
+  /* strings of flags along both sides of every straight part */
   var cols=[PINK,YELLOW,BLUE,'#35b59a'].map(function(c){return paint('stripe',c,c,1);});
-  LEG_X.forEach(function(x,leg){
+  course.runs.forEach(function(r){
+    var ry=Math.atan2(r.fx,r.fz),end=r.n*2,y=r.y;
     [-1,1].forEach(function(s){
-      for(var p=0;p<=6;p++){
-        var z=-30+p*10,y=LEG_Y[leg];
-        b.add(k.pole,cream,x+s*5.5,y+1.4,z,.16,6.4,.16,2);
-        b.add(GEO.sphere,glow(YELLOW),x+s*5.5,y+4.7,z,.36,.36,.36);
-        if(p<6)for(var n=1;n<8;n++){
+      function X(v){return r.x+r.ux*s*5.5+r.fx*v;}
+      function Z(v){return r.z+r.uz*s*5.5+r.fz*v;}
+      for(var p=0;p<=end;p++){
+        var v=p*10;
+        b.add(k.pole,cream,X(v),y+1.4,Z(v),.16,6.4,.16,2);
+        b.add(GEO.sphere,glow(YELLOW),X(v),y+4.7,Z(v),.36,.36,.36);
+        if(p<end)for(var n=1;n<8;n++){
           var t=n/8,sag=4.4-Math.sin(t*Math.PI)*.8;
-          turned(odd,k.flag,cols[(n+p)%4],x+s*5.5,y+sag,z+t*10,.62,.72,1,Math.PI/2);
+          turned(odd,k.flag,cols[(n+p)%4],X(v+t*10),y+sag,Z(v+t*10),.62,.72,1,ry+Math.PI/2);
         }
         /* the string they hang on */
-        if(p<6)for(n=0;n<10;n++){
+        if(p<end)for(n=0;n<10;n++){
           var a0=4.41-Math.sin(n/10*Math.PI)*.8,a1=4.41-Math.sin((n+1)/10*Math.PI)*.8;
-          turned(odd,GEO.box,cream,x+s*5.5,y+(a0+a1)/2,z+n+.5,.03,.03,1.04,0,Math.atan(a0-a1));
+          turned(odd,GEO.box,cream,X(v+n+.5),y+(a0+a1)/2,Z(v+n+.5),.03,.03,1.04,ry,Math.atan(a0-a1));
         }
       }
     });
   });
   /* buoys in the water */
   for(i=0;i<16;i++){
-    var a=i/16*Math.PI*2+rng()*.3,r=54+rng()*20;
+    var a=i/16*Math.PI*2+rng()*.3,r=Math.max(54,Math.hypot(course.half[0],course.half[1])+4)+rng()*20;
     b.add(k.cone,paint('stripe',i%2?PINK:YELLOW,WHITE,.8),Math.sin(a)*r,-10.9,Math.cos(a)*r,1.8,2.6,1.8,1);
     b.add(k.ring,cols[i%4],Math.sin(a)*r,-11.8,Math.cos(a)*r,2.6,2.6,2.6);
   }
@@ -204,10 +213,41 @@ export function buildRace(group,b){
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     return {im:im,m:q.m,of:q.of};
   });
+  if(rocketRound())makeRockets(group);
   raceFx();
+}
+/* ROCKET START: everyone carries theirs on their back until it has burnt out */
+var rockets=null;
+function makeRockets(group){
+  var k=kit(),red=paint('stripe',PINK,PINK,1),white=paint('stripe',WHITE,PINK,.3),hot=glow('#ff9a2e');
+  rockets=[[k.tube,white,0,0,.2,.2,.62],[k.cone,red,0,.42,.21,.24,.21],[k.cone,hot,0,-.62,.2,.7,.2]].map(function(q,i){
+    var im=new THREE.InstancedMesh(q[0],q[1],MAXP);
+    im.frustumCulled=false;im.castShadow=i<2;im.userData.shared=true;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(im);
+    /* the tube lies along z and the cones point up: all of them stand upright, nose up; the flame hangs down */
+    return {im:im,flame:i===2,m:new THREE.Matrix4().compose(new THREE.Vector3(q[2],q[3],0),
+      _q.setFromEuler(new THREE.Euler(i===0?Math.PI/2:i===2?Math.PI:0,0,0)).clone(),new THREE.Vector3(q[4],q[5],q[6]))};
+  });
+}
+function drawRockets(){
+  var n=0;
+  players.forEach(function(p){
+    var b=burning(p);
+    if(n>=MAXP||p.spec||!p.alive||(p.rkUsed&&!b)||firstPerson(p)||!p.root||!p.root.visible)return;
+    var ry=p.root.rotation.y;
+    _p.set(0,.95,-.5).applyMatrix4(p.root.matrixWorld);
+    _m.compose(_p,_q.setFromEuler(new THREE.Euler(b?.9:.15,ry,0,'YXZ')),_o);
+    rockets.forEach(function(r){
+      _r.copy(_m).multiply(r.m);
+      if(r.flame)_r.scale(_s.set(1,b?.7+.6*Math.random():0,1));
+      r.im.setMatrixAt(n,_r);
+    });
+    n++;
+  });
+  rockets.forEach(function(r){r.im.count=n;r.im.instanceMatrix.needsUpdate=true;});
 }
 export function raceFx(){
   if(!movers.length||G.mode!=='race')return;
+  if(rockets)drawRockets();
   var t=G.raceT;
   movers.forEach(function(v){
     v.of.forEach(function(o,i){

@@ -10,7 +10,8 @@
 import {DIFFS} from './constants.js';
 import {rnd} from './utils.js';
 import {G,S} from './state.js';
-import {course,raceStep,raceGround,rideAt,barAngle,FINISH_Z} from './race.js';
+import {course,raceStep,raceGround,rideAt,barAngle} from './race.js';
+import {BURN,rocketRound,rocketFor} from './race-twist.js';
 
 const AHEAD=1.5,STEP=1/30,LOOK=.5;
 /* is a bar about to sweep through here? Then it is time to hop. */
@@ -32,7 +33,7 @@ function steer(p,b,how,t,out){
   out[0]=out[1]=0;out[2]=false;
   var w=course.ways[b.i];
   if(!w)return out;
-  var x=b.ride?rideAt(b.ride,t,'x')+b.off*.5:b.x,z=b.ride?rideAt(b.ride,t,'z'):w.z;
+  var x=b.ride?rideAt(b.ride,t,'x')+w.ux*b.off*.5:b.x,z=b.ride?rideAt(b.ride,t,'z')+w.uz*b.off*.5:b.z;
   if(how==='hop'){out[2]=p.grounded;how='hold';}
   if(p.grounded&&!b.blunder&&barNear(p,t))out[2]=true;
   if(how==='hold'){
@@ -59,7 +60,7 @@ function reached(p,b){
   var w=course.ways[b.i];
   if(!w||!p.grounded||p.tum>0)return false;
   if(b.ride)return p.ride===b.ride;
-  return Math.hypot(b.x-p.x,w.z-p.z)<w.reach&&p.y>w.y-.4;
+  return Math.hypot(b.x-p.x,b.z-p.z)<w.reach&&p.y>w.y-.4;
 }
 function next(p,b,i){
   b.i=i;
@@ -67,18 +68,23 @@ function next(p,b,i){
   b.ride=null;
   if(!w)return;
   if(w.rides){b.ride=w.rides[b.off>0?w.rides.length-1:0];return;}
-  var near=w.xs.slice().sort(function(a,c){return Math.abs(a-p.x)-Math.abs(c-p.x);});
-  b.x=(near.length>2&&b.off>0?near[1]:near[0])+(near.length>1?b.off*.35:b.off*.15);
+  function aside(q){return Math.abs((q[0]-p.x)*w.ux+(q[1]-p.z)*w.uz);}
+  var near=w.pts.slice().sort(function(a,c){return aside(a)-aside(c);});
+  var q=near.length>2&&b.off>0?near[1]:near[0],o=near.length>1?b.off*.35:b.off*.15;
+  b.x=q[0]+w.ux*o;b.z=q[1]+w.uz*o;
 }
 var ghost={ghost:true,id:null},gb={},gw=[0,0,false];
-/* what comes of doing `how` for a moment: metres gained, less for a bar, far less for a swim */
-function rehearse(p,b,how,jump,bs){
+/* what comes of doing `how` for a moment: metres gained, less for a bar, far less for a swim.
+   rocket: with a rocket lit now, until it has burnt out */
+function rehearse(p,b,how,jump,bs,rocket){
   var g=ghost,t=G.botT,left0=left(p,b),k;
-  ['x','y','z','vx','vy','vz','grounded','ride','tum','off'].forEach(function(f){g[f]=p[f];});
-  g.hits=0;gb.i=b.i;gb.x=b.x;gb.ride=b.ride;gb.off=b.off;gb.pace=b.pace;gb.blunder=b.blind>0;
-  for(k=0;k<AHEAD||(!g.grounded&&k<AHEAD+1);k+=STEP){
+  ['x','y','z','vx','vy','vz','grounded','ride','tum','off','rkAt','band'].forEach(function(f){g[f]=p[f];});
+  if(rocket)g.rkAt=t;
+  var ahead=rocket?BURN+.4:AHEAD;
+  g.hits=0;gb.i=b.i;gb.x=b.x;gb.z=b.z;gb.ride=b.ride;gb.off=b.off;gb.pace=b.pace;gb.blunder=b.blind>0;
+  for(k=0;k<ahead||(!g.grounded&&k<ahead+1);k+=STEP){
     t+=STEP;
-    if(gb.i<course.ways.length-1&&reached(g,gb)){next(g,gb,gb.i+1);if(k>.25)return 5;} /* safe there: think again then */
+    if(gb.i<course.ways.length-1&&reached(g,gb)){next(g,gb,gb.i+1);if(k>.25&&!rocket)return 5;} /* safe there: think again then */
     steer(g,gb,k>.75&&how==='hop'?'hold':how,t,gw);
     if(jump&&!k)gw[2]=true;
     raceStep(g,STEP,gw[0],gw[1],gw[2],bs,t);
@@ -90,7 +96,7 @@ function rehearse(p,b,how,jump,bs){
 }
 function left(p,b){
   var w=course.ways[b.i];if(!w)return 0;
-  return w.left+Math.hypot((b.ride?b.ride.x:b.x)-p.x,w.z-p.z);
+  return w.left+Math.hypot((b.ride?b.ride.x:b.x)-p.x,(b.ride?b.ride.z:b.z)-p.z);
 }
 const PLANS=[['go',true],['creep',false],['hold',false],['hop',false]];
 /* returns [x,z,jump] in multiples of the bot's speed */
@@ -98,13 +104,13 @@ export function dashBot(p,dt,t){
   var d=DIFFS[S.diff],b=p.rb,out=p.rw||(p.rw=[0,0,false]);
   G.botT=t;
   if(!b){
-    b=p.rb={i:0,x:p.x,off:rnd(-1,1),pace:rnd(d.dash.pace,1),how:'go',think:rnd(0,.15),wait:rnd(.05,.2)+d.br*rnd(0,1.2),blind:0,stuck:0,best:1e9};
+    b=p.rb={i:0,x:p.x,z:p.z,fire:rnd(0,40),off:rnd(-1,1),pace:rnd(d.dash.pace,1),how:'go',think:rnd(0,.15),wait:rnd(.05,.2)+d.br*rnd(0,1.2),blind:0,stuck:0,best:1e9};
     next(p,b,0);
   }
   if(p.finished){                                     /* clear the line and cheer */
     b.think-=dt;
-    if(b.think<0){b.think=rnd(.6,2.2);b.x=rnd(-25.5,-18.5);b.z=rnd(FINISH_Z+3,FINISH_Z+9);b.jig=Math.random()<.5;}
-    var fx=b.x-p.x,fz=(b.z||FINISH_Z+5)-p.z,l=Math.hypot(fx,fz),f=l<.3?0:.5/l;
+    if(b.think<0){b.think=rnd(.6,2.2);var h=course.finish,u=rnd(-3.5,3.5),v=rnd(3,9);b.x=h.x+h.ux*u+h.fx*v;b.z=h.z+h.uz*u+h.fz*v;b.jig=Math.random()<.5;}
+    var fx=b.x-p.x,fz=b.z-p.z,l=Math.hypot(fx,fz),f=l<.3?0:.5/l;
     out[0]=fx*f;out[1]=fz*f;out[2]=b.jig&&p.grounded&&l<1;return out;
   }
   if(reached(p,b)&&b.i<course.ways.length-1){
@@ -116,7 +122,7 @@ export function dashBot(p,dt,t){
   else if(b.flung&&p.grounded){
     b.flung=false;var bi=b.i,bd=1e9;
     course.ways.forEach(function(w,n){
-      var q=Math.abs(w.y-p.y)>1.2?1e9:Math.hypot((w.rides?w.rides[0].x:w.xs[0])-p.x,w.z-p.z);
+      var q=Math.abs(w.y-p.y)>1.2?1e9:Math.hypot(w.pts[0][0]-p.x,w.pts[0][1]-p.z);
       if(q<bd){bd=q;bi=n;}
     });
     if(Math.abs(bi-b.i)>2){next(p,b,bi);b.stuck=0;b.best=1e9;}
@@ -148,6 +154,11 @@ export function dashBot(p,dt,t){
           b.saw=true;
         }
       }else b.saw=false;
+    }
+    /* a stretch where the rocket gains enough, and ends well. A careless bot does not look that far */
+    if(rocketRound()&&!p.rkUsed&&b.how==='go'&&!jump&&b.blind<=0&&b.wait<=0&&(b.fire-=.11)<0){
+      b.fire=.4;
+      if(rehearse(p,b,'go',false,d.dash.speed,true)>d.dash.speed*(BURN+.4)*1.25||Math.random()<d.dash.rash*.15)rocketFor(p);
     }
   }
   steer(p,b,b.how,t,out);

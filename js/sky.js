@@ -5,6 +5,8 @@ import {noiseTex} from './surfaces.js';
 
 /* shared by every animated surface; loop.js advances it once a frame */
 export const uTime={value:0};
+/* how bright the sky, the clouds and the sea are: less in a LIGHTS OUT round, see lighting.js */
+export const uDay={value:1};
 /* direction to the sun: the light, the disc in the sky and its glint on the sea
    all use this one */
 export const SUN=new THREE.Vector3(26,16,16).normalize();
@@ -12,11 +14,11 @@ var haze=lin(MAP.haze);
 
 export function addSky(scene){
   var mat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
-    uniforms:{uTime:uTime,uNoise:{value:noiseTex()},uSun:{value:SUN},cHaze:{value:haze},
+    uniforms:{uTime:uTime,uDay:uDay,uNoise:{value:noiseTex()},uSun:{value:SUN},cHaze:{value:haze},
       cLow:{value:lin('#e98f8d')},cMid:{value:lin('#7f79b4')},cHigh:{value:lin('#3567a6')},cTop:{value:lin('#14365f')}},
     vertexShader:'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader:[
-      'uniform float uTime; uniform sampler2D uNoise; uniform vec3 uSun,cHaze,cLow,cMid,cHigh,cTop; varying vec3 vD;',
+      'uniform float uTime,uDay; uniform sampler2D uNoise; uniform vec3 uSun,cHaze,cLow,cMid,cHigh,cTop; varying vec3 vD;',
       'void main(){',
       '  vec3 d=normalize(vD); float h=max(d.y,0.0);',
       '  vec3 c=mix(cHaze,cLow,smoothstep(0.0,.10,h));',
@@ -29,7 +31,7 @@ export function addSky(scene){
       '  float cl=smoothstep(.50,.74,n)*smoothstep(.05,.22,d.y);',
       '  c=mix(c,mix(vec3(.62,.42,.55),vec3(1.0,.62,.42),pow(s,2.0)),cl*.5);',
       '  c+=vec3(3.2,2.1,1.1)*smoothstep(.9982,.9989,s);',
-      '  gl_FragColor=vec4(c,1.0);',
+      '  gl_FragColor=vec4(c*uDay,1.0);',
       '  #include <tonemapping_fragment>',
       '  #include <encodings_fragment>',
       '}'].join('\n')});
@@ -40,12 +42,12 @@ export function addSky(scene){
 var refU=null;
 export function addSea(scene){
   var mat=new THREE.ShaderMaterial({fog:false,
-    uniforms:{uTime:uTime,uNoise:{value:noiseTex()},uSun:{value:SUN},cHaze:{value:haze},
+    uniforms:{uTime:uTime,uDay:uDay,uNoise:{value:noiseTex()},uSun:{value:SUN},cHaze:{value:haze},
       tRef:{value:null},uRef:{value:0},uRefM:{value:new THREE.Matrix4()},
       cDeep:{value:lin('#0c4a5e')},cLit:{value:lin('#2f98a0')}},
     vertexShader:'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader:[
-      'uniform float uTime; uniform sampler2D uNoise; uniform vec3 uSun,cHaze,cDeep,cLit; uniform sampler2D tRef; uniform float uRef; uniform mat4 uRefM; varying vec3 vW;',
+      'uniform float uTime,uDay; uniform sampler2D uNoise; uniform vec3 uSun,cHaze,cDeep,cLit; uniform sampler2D tRef; uniform float uRef; uniform mat4 uRefM; varying vec3 vW;',
       'void main(){',
       '  vec2 p=vW.xz; float t=uTime;',
       '  float a=texture2D(uNoise,p*.012+vec2(t*.004,t*.002)).r;',
@@ -65,7 +67,7 @@ export function addSea(scene){
       '  float sp=pow(max(dot(reflect(-v,n),uSun),0.0),90.0);',
       '  c+=vec3(1.6,.75,.30)*sp;',
       '  c=mix(c,cHaze,smoothstep(120.0,380.0,dist));',
-      '  gl_FragColor=vec4(c,1.0);',
+      '  gl_FragColor=vec4(c*uDay,1.0);',
       '  #include <tonemapping_fragment>',
       '  #include <encodings_fragment>',
       '}'].join('\n')});

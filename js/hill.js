@@ -18,9 +18,12 @@ import {announce} from './ui.js';
 import {A} from './audio.js';
 import {soundBy} from './ears.js';
 import {hill} from './hill-map.js';
+import {beanReach} from './twist.js';
+import {bountyIds} from './bounty.js';     /* in a BOUNTY round the crown is somebody else's */
 
 export const HOLD=25;                      /* seconds with the crown that win the round */
-export const REACH=2.2;                    /* metres a shove reaches */
+const REACH=2.2;                           /* metres a shove reaches */
+export function shoveReach(){return REACH*beanReach();}
 const AGAIN=1,                             /* seconds between two shoves */
       SAFE=.9,                             /* seconds after being shoved before the next one counts */
       PUSH=64,UP=12,                       /* m/s away and up; it slides PUSH/BUMP.hill.fade metres */
@@ -65,7 +68,7 @@ export function hillShove(p,yaw){
   p.shT=AGAIN;
   var y=yaw*Math.PI/180,fx=Math.sin(y),fz=Math.cos(y),hits=[];
   /* a guest is a little further on than its last message says */
-  var reach=REACH+(p.id!==ME&&!p.bot?.4:0),v=PUSH*(p.bot?DIFFS[S.diff].hill.push:1);
+  var reach=shoveReach()+(p.id!==ME&&!p.bot?.4:0),v=PUSH*(p.bot?DIFFS[S.diff].hill.push:1);
   aliveList().forEach(function(q){
     if(q===p||q.shSafe>0||Math.abs(q.y-p.y)>1.5)return;
     var dx=q.x-p.x,dz=q.z-p.z,l=Math.hypot(dx,dz)||.01;dx/=l;dz/=l;
@@ -102,7 +105,7 @@ export function hillEvent(d){
     /* the crown moves often: say it in big letters now and then, the rest is a sound */
     if(p.id!==ME&&was!==ME)return;
     var won=p.id===ME,big=now()-told>6;
-    if(big){told=now();announce(won?'YOU ARE THE KING!':p.name.toUpperCase()+' TOOK YOUR CROWN',won?PAL.amber:PAL.red);}
+    if(big){told=now();announce(won?'YOU ARE THE KING!':p.name.toUpperCase()+(bountyIds()?' TOOK THE HILL':' TOOK YOUR CROWN'),won?PAL.amber:PAL.red);}
     if(won){A.tone(784,.1,'sine',0,0,.35);A.tone(1175,.2,'sine',0,0,.3);}else A.tone(392,.22,'triangle',-130,0,.45);
     return;
   }
@@ -141,7 +144,7 @@ export function secs(p){return Math.floor(p.held||0)+'s';}
 export function hillHud(p,out){
   var k=G.king?players.get(G.king):null,up=!!p&&onTop(p),r={};
   r.sub=out?'':k&&p&&k.id===p.id?'Stay on top! Shove off anyone who comes near':up?(k?'Shove '+k.name+' off the top':'Hold the top'):'Get to the top of the hill';
-  r.holder=k?(k.id===ME?'You are':k.name+' is')+' the king · '+Math.floor(k.held||0)+' of '+HOLD+'s':'Nobody wears the crown';
+  r.holder=k?(k.id===ME?'You are':k.name+' is')+' the king · '+Math.floor(k.held||0)+' of '+HOLD+'s':bountyIds()?'Nobody is king of the hill':'Nobody wears the crown';
   r.bar=k?clamp((k.held||0)/HOLD,0,1):0;
   r.top=aliveList().filter(onTop).length+' on top';
   return r;
@@ -151,6 +154,6 @@ export function shoveTip(){
   var p=me();if(!p||!hillOn()||p.shT>0)return '';
   var y=CAM.yaw*Math.PI/180,q=aliveList().find(function(o){
     var dx=o.x-p.x,dz=o.z-p.z,l=Math.hypot(dx,dz);
-    return o!==p&&l<REACH&&Math.abs(o.y-p.y)<1.5&&(dx*Math.sin(y)+dz*Math.cos(y))/Math.max(l,.01)>.6;});
+    return o!==p&&l<shoveReach()&&Math.abs(o.y-p.y)<1.5&&(dx*Math.sin(y)+dz*Math.cos(y))/Math.max(l,.01)>.6;});
   return q?(isTouch()?'SHOVE ':'CLICK — shove ')+q.name:'';
 }

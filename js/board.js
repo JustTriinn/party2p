@@ -39,7 +39,7 @@ function post(what,body){
   }).finally(function(){clearTimeout(t);});
 }
 
-/* rows as in the roundend event */
+/* rows as in the roundend event; the server takes only the first five values of each */
 export function boardRound(rows){
   try{
     var run=roundRun(),me=h36(CID),real=[];
@@ -51,7 +51,7 @@ export function boardRound(rows){
     });
     if(real.length<2)return;
     run.sent=true;
-    var body=JSON.stringify({v:1,mode:G.mode,i:G.ridx,rows:rows,me:ME,w:me,k:myKey(),n:S.name,p:real});
+    var body=JSON.stringify({v:1,mode:G.mode,i:G.ridx,rows:rows.map(function(r){return r.slice(0,5);}),me:ME,w:me,k:myKey(),n:S.name,p:real});
     seen={};
     post('round',body).catch(function(e){
       /* refused is refused; no answer gets one more try, within the two minutes the server waits */

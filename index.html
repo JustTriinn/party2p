@@ -25,6 +25,7 @@
     <div class="brandmark pe"><span class="branddot"></span>PARTY2P</div>
     <div class="spacer"></div>
     <div class="chip" id="fpsChip" hidden></div>
+    <button class="chip pe" id="friendChip" hidden>FRIENDS<b></b></button>
     <button class="chip pe" id="goalChip">GOALS <b id="goalVal"></b></button>
     <button class="chip pe" id="coinChip"><i class="coin"></i><b id="coinVal">0</b><span>SHOP</span></button>
     <div class="chip pe" id="netChip">offline</div>
@@ -56,6 +57,7 @@
         <button class="btn c wide" id="btnHost">HOST A PARTY</button>
         <button class="btn a wide" id="btnJoin">JOIN WITH CODE</button>
         <button class="btn v wide" id="btnServers">SERVER SELECTOR</button>
+        <button class="btn ghost wide" id="btnFriends">FRIENDS<b></b></button>
         <button class="btn ghost wide" id="btnGoals">GOALS</button>
         <button class="btn ghost wide" id="btnShop">SHOP</button>
         <button class="btn ghost wide" id="btnHow">HOW TO PLAY</button>
@@ -141,6 +143,20 @@
         <div id="boardMe"></div>
       </div>
       <div class="btnrow"><button class="btn a" id="btnBoardBack">BACK</button><button class="btn ghost" id="btnBoardStats">YOUR STATS</button></div>
+    </div>
+  </section>
+
+  <!-- filled by js/friends.js -->
+  <section class="screen" id="scr-friends">
+    <div class="card pe">
+      <div id="friendTop">
+        <h2>Friends</h2>
+        <div id="friendMine"><span class="lbl">Your friend code</span><div><b id="friendCode"></b><button class="btn" id="btnFriendCopy">COPY</button></div></div>
+        <div id="friendAdd"><label class="lbl" for="friendIn">Add a friend by code</label><div><input type="text" id="friendIn" maxlength="9" placeholder="ABC DEF" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button class="btn" id="btnFriendAdd">ADD</button></div></div>
+        <p id="friendSay" role="status"></p>
+      </div>
+      <div id="friendList" tabindex="0" aria-label="Friends"></div>
+      <div class="btnrow"><button class="btn a" id="btnFriendsBack">BACK</button></div>
     </div>
   </section>
 
@@ -356,6 +372,8 @@
     </div>
   </section>
 
+  <div id="friendCall" class="pe" role="status" hidden><p><b id="callName"></b> invites you to play</p><button class="btn" id="btnCallJoin">JOIN</button><button class="btn" id="btnCallNo">NO</button></div>
+
   <div id="prize" class="pe"></div>
 
   <div id="hud">
@@ -398,6 +416,7 @@
       <button id="jumpBtn">JUMP</button>
       <button id="fireBtn">FIRE</button>
       <button id="giveBtn">GIVE</button>
+      <button id="rocketBtn">ROCKET</button>
       <button class="royBtn" id="duckBtn">CROUCH</button>
       <button class="royBtn" id="aimBtn">AIM</button>
       <button class="royBtn" id="bagBtn">BAG</button>

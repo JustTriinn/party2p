@@ -9,7 +9,9 @@ import {royaleAvatar} from './royale-look.js';
 import {outline} from './outline.js';
 import {giveTo} from './give.js';
 import {dress,poseWear} from './wear.js';
-import {bigHeads} from './twist.js';
+import {bigHeads,beanSize} from './twist.js';
+import {crowned} from './bounty.js';
+import {noHat,putCrown} from './bounty-look.js';
 import {bodyCol} from './teams.js';
 import {CROWD,joinCrowd,leaveCrowd} from './crowd.js';
 
@@ -146,7 +148,8 @@ export function buildAvatar(p){
     /* animation state, see pose() */
     phase:Math.random()*6.28,seed:Math.random()*6.28,slide:0,v:0,dir:1,vy:0,air:0,fall:0,sq:0,sqV:0,ax:0,az:0,avx:0,avz:0};p.shadow=sh;p.tagSprite=spr;
   if(CROWD)thin(p,bobble);
-  dress(p.parts,r,p.wear);
+  dress(p.parts,r,crowned(p)?noHat(p.wear):p.wear);
+  if(crowned(p))putCrown(p.parts);
 }
 /* on a phone crowd.js draws the plain bean: hand it the shapes, and keep only what moves */
 function thin(p,bobble){
@@ -187,7 +190,7 @@ function pose(p,dt,vx,vy,vz,turn,airborne,carry){
   a.sqV+=(-190*a.sq-15*a.sqV)*dt;a.sq=clamp(a.sq+a.sqV*dt,-.28,.2);
 
   var w=clamp(a.v/SPD,0,1.35),run=clamp((a.v-SPD)/1.4,0,1),gait=clamp(w*1.7,0,1)*(1-a.air),air=a.air;
-  a.phase=(a.phase+dt*a.dir*(a.v>.15?5+a.v*1.35:0)+Math.PI*2)%(Math.PI*2);
+  a.phase=(a.phase+dt*a.dir*(a.v>.15?(5+a.v*1.35)/beanSize():0)+Math.PI*2)%(Math.PI*2);
   var ph=a.phase,s=Math.sin(ph),c=Math.cos(ph),hop=Math.abs(s),rest=1-clamp(w*3,0,1);
   var breath=Math.sin(now()*2.3+a.seed)*rest*(1-air);
 
@@ -249,7 +252,10 @@ export function avatarUpdate(p,dt){
   p.root.visible=true;
   /* no name across the view when you see yourself, where royaleAvatar says it gives someone away, or crouched in Hot Potato */
   p.tagSprite.visible=!(p.id===ME&&p.id===G.camTarget&&inRound())&&!(roy&&roy.noName)&&!nameHidden(p);
-  p.tagSprite.position.y=bigHeads()?3.05:2.45;
+  /* the whole bean, with all it wears and holds; its name stays readable */
+  var size=beanSize();
+  p.root.scale.setScalar(size);p.tagSprite.scale.set(2.2/size,.55/size,1);
+  p.tagSprite.position.y=bigHeads()?3.05:2.1+.35/size;
   p.root.position.set(p.rx,p.ry,p.rz);p.root.rotation.y=p.ryaw*Math.PI/180;
   /* knocked over by a bar: a full somersault */
   p.spin=p.tum>0?(p.spin||0)+dt*11:0;
@@ -274,7 +280,7 @@ export function avatarUpdate(p,dt){
   p.parts.body.material=hot?flushed(soft(p.col),(.25+.45*clamp(1-G.fuse/Math.max(1,G.tt),0,1))*(.6+.4*Math.sin(now()*7))):stdA(soft(bodyCol(p)),.42);
   var g=ground;
   if(g===null||G.phase==='podium'){p.shadow.visible=false;return;}
-  var h=clamp(p.ry-g,0,8),s=lerp(1.25,.5,h/8);
+  var h=clamp(p.ry-g,0,8),s=lerp(1.25,.5,h/8)*size;
   p.shadow.visible=true;p.shadow.position.set(p.rx,g+.03,p.rz);p.shadow.scale.set(s,s,1);
   p.shadow.material.opacity=lerp(.6,.16,h/8);
 }

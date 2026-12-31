@@ -1,28 +1,40 @@
 /* party2p — MAD DASH: the obstacle race. Course, rules and physics.
-   Three legs side by side, joined by stairs, each leg higher than the last:
-     leg 1 runs along +z, leg 2 back along -z, leg 3 along +z to the finish.
-   Every leg has three sections. The round's seed picks and shuffles them: three of
-   four with spinning bars, three of four with moving platforms and three of four
-   that stand still, so every client builds the same course.
+   The round's seed picks one of the LAYOUTS (the way the course winds), whether it climbs or goes
+   down, and the sections on it: some with spinning bars, some with moving platforms and some that
+   stand still. Every client builds the same course from the same seed.
    Bars and platforms are pure functions of the race clock G.raceT. Each client
    works out where they are from the clock alone; the host only sends the time.
    Fall in the water and you start again from the beginning.
-   race-look.js draws all this, race-bots.js runs the bots. */
+   race-look.js draws all this, race-bots.js runs the bots, race-twist.js has its twists. */
 import {GRAV,JUMP,PAL,MODES} from './constants.js';
 import {clamp,mulberry32,nearby,shuffled} from './utils.js';
 import {G,CAM,ME,setPos,partList} from './state.js';
 import {bumpMove,bumpReset,onBump} from './bump.js';
 import {burst} from './confetti.js';
 import {A} from './audio.js';
+import {racePace} from './race-twist.js';
 
-export const HALF=5,LEG_X=[22,0,-22],LEG_Y=[0,2.7,5.4],SEC=20,REST=4,RUN=SEC-REST;
-export const START={x:22,z:-35.5},FINISH_Z=32.5,END=30,WATER=-9;
-const BODY=.32,FOOT=.28,TALL=1.6,PATH=[[22,-35],[22,35],[0,35],[0,-35],[-22,-35],[-22,FINISH_Z]];
+const SEC=20,REST=4,RUN=SEC-REST,DECK=10,STEP=4,RISE=.9;
+export const WATER=-9;
+const BODY=.32,FOOT=.28,TALL=1.6;
+/* where everybody starts, facing +z; loadRace moves it along with the course */
+export const START={x:22,y:0,z:-35.5};
+/* The ways a course can wind. S = a section, R and L = a corner with a bar on it, r and l = one
+   without, / = stairs. They must not run over themselves, and fit in about 90 by 90 metres. */
+const LAYOUTS={
+  snake:'SSSR/rSSSL/lSSS',        /* up and down, three long lanes */
+  lanes:'SSR/rSSL/lSSR/rSS',      /* four short lanes */
+  meander:'SSSRSR/SSLSL/SS',      /* the lanes are joined by a section */
+  ring:'SSSR/SSR/SSSRS',          /* all the way round, home beside the start */
+  snail:'SSSR/SSRSSR/SRS'         /* winds inwards, home in the middle */
+};
+/* which way the stairs go */
+const SLOPES=[[1,1,1],[1,1,1],[-1,-1,-1],[1,-1,1],[-1,1,-1]];
 
 /* The section builders. u runs across the track (-5 to 5), v along it (0 to RUN);
    the s object turns them into world coordinates and adds pieces:
-     floor / block  something to stand on / something in the way, h above the leg
-     bar            a spinning bar, r = half its length, w = radians a second
+     floor / round / block  something to stand on / the same, round / something in the way, h above the leg
+     bar            a spinning bar, r = half its length, w = radians a second, h as above
      ride           a moving platform, swinging by (au,ay,av) round its middle
      way            where bots go next: a choice of u values, or of platforms */
 const KINDS={
@@ -61,6 +73,43 @@ const KINDS={
       s.floor(0,RUN/2,8.4,RUN);
       s.bar(0,RUN/2,5.6,w,a);s.bar(0,RUN/2,5.6,w,a+Math.PI/2);
       s.way([-2.8,2.8],2);s.way([-2.8,2.8],RUN/2);s.way([-2.8,2.8],14);
+    },
+    /* two gates of two bars each, turning towards each other: straight through the middle */
+    gates:function(s,rng){
+      s.floor(0,RUN/2,8,RUN);
+      [4,12].forEach(function(v){
+        var w=(rng()<.5?-1:1)*(3.1+rng()*.7),a=rng()*6.28;
+        s.bar(-2.5,v,2.35,w,a);s.bar(2.5,v,2.35,-w,-a);
+        s.way([0],v-1.6);s.way([0],v+1.7);
+      });
+    },
+    /* a round clock face with a long slow hand and a short quick one */
+    clock:function(s,rng){
+      var d=rng()<.5?-1:1;
+      s.round(0,RUN/2,5);
+      s.bar(0,RUN/2,4.9,d*(1.2+rng()*.3),rng()*6.28);
+      s.bar(0,RUN/2,2.7,-d*(2.4+rng()*.6),rng()*6.28);
+      s.way([-1.2,1.2],4.2);s.way([-3.6,3.6],RUN/2);s.way([-1.2,1.2],11.8);
+    },
+    /* a narrow bridge, swept by bars that stand beside it */
+    gauntlet:function(s,rng){
+      var e=rng()<.5?-1:1;
+      s.floor(0,RUN/2,2.2,RUN);
+      [4.4,11.6].forEach(function(v,i){
+        var side=i?-e:e;
+        s.round(side*3.3,v,1);
+        s.bar(side*3.3,v,4.4,(rng()<.5?-1:1)*(2.3+rng()*.6),rng()*6.28);
+        s.way([-side*.5],v-2.4);s.way([-side*.5],v+2.4);
+      });
+    },
+    /* two terraces up and a jump down, a bar on each */
+    terraces:function(s,rng){
+      s.floor(0,1.2,7,2.4);s.floor(0,4.9,7,5,.9);s.floor(0,9.9,7,5,1.8);s.floor(0,14.2,7,3.6);
+      [4.9,9.9].forEach(function(v,i){
+        s.bar(0,v,3.4,(rng()<.5?-1:1)*(2.8+rng()*.7),rng()*6.28,i*.9+.9);
+        s.way([-2.2,2.2],v,null,i*.9+.9);
+      });
+      s.way([-2,2],14.2);
     }
   },
   rides:{
@@ -89,6 +138,34 @@ const KINDS={
     boats:function(s,rng){
       var w=1.15+rng()*.25,p=rng()*6.28;
       s.way([],RUN/2,[-1,1].map(function(e){return s.ride(e*2,RUN/2,2.5,2.8,0,0,5,w,p+(e>0?Math.PI:0));}));
+    },
+    /* rows of two that slide apart and together: take either */
+    twins:function(s,rng){
+      var w=1.9+rng()*.4,p=rng()*6.28;
+      [3.1,8,12.9].forEach(function(v,i){
+        s.way([],v,[-1,1].map(function(e){return s.ride(e*2.8,v,1.6,1.7,e*1.8,0,0,w,p+i*2.1);}));
+      });
+    },
+    /* platforms that climb to one side and sink to the other */
+    slants:function(s,rng){
+      var e=rng()<.5?-1:1,w=1.6+rng()*.35,p=rng()*6.28;
+      [3.1,8,12.9].forEach(function(v,i){
+        s.way([],v,s.ride(0,v,2.3,2.2,(i%2?-e:e)*2.3,1,0,w,p+i*.9,.2));
+      });
+    },
+    /* two platforms that cross the gap at an angle */
+    drifters:function(s,rng){
+      var e=rng()<.5?-1:1,w=1.45+rng()*.3,p=rng()*6.28;
+      [4.2,11.8].forEach(function(v,i){
+        s.way([],v,s.ride(0,v,2.8,2.7,(i?-e:e)*2,0,1.4,w,p+(i?Math.PI:0)));
+      });
+    },
+    /* a platform, a post to stand on, and a platform the other way */
+    relay:function(s,rng){
+      var e=rng()<.5?-1:1,w=1.7+rng()*.35,p=rng()*6.28;
+      s.way([],3.4,s.ride(0,3.4,2.2,2.3,e*2.4,0,0,w,p));
+      s.round(e*.6,8,.95,.5,'post');s.way([e*.6],8,null,.5);
+      s.way([],12.6,s.ride(0,12.6,2.2,2.3,0,0,1.5,w,p+2));
     }
   },
   still:{
@@ -126,74 +203,163 @@ const KINDS={
       s.bar(0,8,3.4,(rng()<.5?-1:1)*(2.4+rng()*.6),rng()*6.28);
       s.floor(-a*2.6,13.25,.7,5.5,0,'beam');
       s.way([a*2.6],.3);s.way([a*2.6],5.8);s.way([-a*2.6],10);s.way([-a*2.6],RUN-.3);
+    },
+    /* a winding path of planks, with a bar in the middle of the bend */
+    bend:function(s,rng){
+      var e=rng()<.5?-1:1;
+      s.floor(-e*3,2.4,1.5,4.8);s.floor(0,4.05,7.5,1.5);s.floor(e*3,8,1.5,9.4);
+      s.floor(0,11.95,7.5,1.5);s.floor(-e*3,13.6,1.5,4.8);
+      s.round(-e*.6,8,.9);s.bar(-e*.6,8,4.2,(rng()<.5?-1:1)*(1.7+rng()*.5),rng()*6.28);
+      s.way([-e*3],.4);s.way([-e*3],4.05);s.way([e*3],4.05);s.way([e*3],11.95);s.way([-e*3],11.95);s.way([-e*3],RUN-.4);
+    },
+    /* small islands left and right in turn */
+    islets:function(s,rng){
+      var e=rng()<.5?-1:1;
+      [2.6,6.2,9.8,13.4].forEach(function(v,i){
+        var u=(i%2?-e:e)*(1.3+rng()*.6);
+        s.floor(u,v,2.6,1.5,i%2?.5:0);s.way([u],v,null,i%2?.5:0);
+      });
+    },
+    /* three thick pillars, the middle one the highest, with wide gaps */
+    pillars:function(s,rng){
+      var e=rng()<.5?-1:1;
+      [[2.9,1,.8],[7.6,1.9,-1.2],[12.6,.8,.6]].forEach(function(q){
+        var u=e*q[2]*(.7+rng()*.6);
+        s.round(u,q[0],1.05,q[1],'post');s.way([u],q[0],null,q[1]);
+      });
+    },
+    /* a chessboard with the dark squares missing: cross at the corners or jump */
+    chess:function(s,rng){
+      [1.6,4.8,8,11.2,14.4].forEach(function(v,i){
+        var us=i%2?[0]:[-3.2,3.2];
+        us.forEach(function(u){s.floor(u,v,2.3,2.3);});
+        s.way(us,v);
+      });
+      s.bar(0,8,4.2,(rng()<.5?-1:1)*(2+rng()*.6),rng()*6.28);s.round(0,8,.75);
     }
   }
 };
-/* {solid: things that stand still, bars, rides, ways: the bots' route, kinds} */
+/* {solid: things that stand still, bars, rides, ways: the bots' route, kinds, layout, path: the
+   middle of the track as [x,z] points, start and finish, turns and runs: corners and straight
+   parts, for race-look.js}. Everything has sec, its place along the course. mirror: swap left and right */
 export let course=null;
-export function raceCourse(seed){
-  var rng=mulberry32((seed>>>0)||1),c={solid:[],bars:[],rides:[],ways:[],kinds:[]},leg=0;
-  function solid(x,z,w,d,h,t,kind,round){
-    var o={x:x,z:z,w:w,d:d,h:h,t:t,kind:kind,leg:leg,r:round||0};c.solid.push(o);return o;
+export function raceCourse(seed,mirror){
+  var rng=mulberry32((seed>>>0)||1),c={solid:[],bars:[],rides:[],ways:[],kinds:[],path:[],turns:[],runs:[]},
+      leg=0,sec=0,y=0,x=0,z=0,fx=0,fz=1,        /* the middle of the front edge of what stands so far, and which way it goes */
+      sorts=Object.keys(KINDS),names=Object.keys(LAYOUTS),stairs=0,run=null,i,k;
+  c.layout=names[(rng()*names.length)|0];
+  var plan=LAYOUTS[c.layout],slope=SLOPES[(rng()*SLOPES.length)|0];
+  /* u to the side and v ahead, in the world */
+  function at(u,v){return [x+fz*u+fx*v,z-fx*u+fz*v];}
+  function solid(u,v,w,d,h,t,kind,round){
+    var q=at(u,v),o={x:q[0],z:q[1],w:fx?d:w,d:fx?w:d,h:h,t:t,kind:kind,leg:leg,sec:sec,r:round||0};c.solid.push(o);return o;
   }
-  function way(xs,z,ride,reach){c.ways.push({xs:xs,z:z,y:LEG_Y[leg],rides:ride?[].concat(ride):null,reach:reach||.8});}
-  function section(kind,build,x0,z0,f){
-    var y=LEG_Y[leg],Z=function(v){return z0+f*(REST+v);};
-    solid(x0,z0+f*REST/2,10,REST,y,.6,'deck');
-    way([-3+x0,-1+x0,1+x0,3+x0],z0+f*REST*.45,null,1.6);
-    build({
-      floor:function(u,v,w,d,h,k){solid(x0+f*u,Z(v),w,d,y+(h||0),.6,k||'deck');},
-      round:function(u,v,r,h,k){solid(x0+f*u,Z(v),2*r,2*r,y+(h||0),.6,k||'island',r);},
-      block:function(u,v,w,d,h,k){solid(x0+f*u,Z(v),w,d,y+h,h,k);},
-      bar:function(u,v,r,w,a){c.bars.push({x:x0+f*u,z:Z(v),y:y,r:r,w:w,a:a,leg:leg});},
-      ride:function(u,v,w,d,au,ay,av,sp,ph,up){
-        var o={x:x0+f*u,z:Z(v),y:y+(up||0),w:w,d:d,t:.6,ax:f*au,ay:ay,az:f*av,sp:sp,ph:ph,leg:leg};
-        c.rides.push(o);return o;
-      },
-      way:function(us,v,ride){way(us.map(function(u){return x0+f*u;}),Z(v),ride);}
-    },rng);
-    c.kinds.push(kind);
+  function way(us,v,ride,reach,h){
+    var pts=us.map(function(u){return at(u,v);});
+    if(ride){ride=[].concat(ride);pts=ride.map(function(o){return [o.x,o.z];});}
+    c.ways.push({pts:pts,ux:fz,uz:-fx,y:y+(h||0),rides:ride||null,reach:reach||.8});
   }
-  /* three of each sort, and never two of a sort in a row */
-  var picks={},order,sorts=Object.keys(KINDS),i;
-  sorts.forEach(function(k){picks[k]=shuffled(Object.keys(KINDS[k]),rng);});
-  do order=shuffled(sorts.concat(sorts,sorts),rng);
-  while(order.some(function(k,n){return n&&k===order[n-1];}));
-  solid(START.x,-35,10,10,0,.6,'deck');
-  for(i=0;i<9;i++){
-    leg=(i/3)|0;
-    var f=leg===1?-1:1,kind=picks[order[i]].pop(),x=LEG_X[leg];
-    section(kind,KINDS[order[i]][kind],x,f*(i%3*SEC-END),f);
-    if(i%3<2)continue;
-    var z=f*35;
-    if(leg===2){solid(x,36.5,10,13,LEG_Y[2],.6,'deck');way([x-3,x-1,x+1,x+3],FINISH_Z+2,null,1.8);break;}
-    solid(x,z,10,10,LEG_Y[leg],.6,'deck');
-    c.bars.push({x:x,z:z,y:LEG_Y[leg],r:3.8,w:f*(2.5+rng()*.6),a:rng()*6.28,leg:leg}); /* one on the corner */
-    way([x-2,x+2],z-f*2,null,1.6);
-    /* stairs across to the next leg: three steps up */
-    for(var k=0;k<3;k++)solid(x-7-k*4,z,4,7,LEG_Y[leg]+.9*(k+1),2,'stair');
-    way([x-4],z,null,1.4);
-    leg++;
-    solid(LEG_X[leg],z,10,10,LEG_Y[leg],.6,'deck');
-    way([LEG_X[leg]+3],z,null,1.6);
+  function bar(u,v,r,w,a,h){var q=at(u,v);c.bars.push({x:q[0],z:q[1],y:y+(h||0),r:r,w:w,a:a,leg:leg});}
+  var tools={
+    floor:function(u,v,w,d,h,k){solid(u,REST+v,w,d,y+(h||0),.6,k||'deck');},
+    round:function(u,v,r,h,k){solid(u,REST+v,2*r,2*r,y+(h||0),.6,k||'island',r);},
+    block:function(u,v,w,d,h,k){solid(u,REST+v,w,d,y+h,h,k);},
+    bar:function(u,v,r,w,a,h){bar(u,REST+v,r,w,a,h);},
+    ride:function(u,v,w,d,au,ay,av,sp,ph,up){
+      var q=at(u,REST+v),o={x:q[0],z:q[1],y:y+(up||0),w:fx?d:w,d:fx?w:d,t:.6,ax:fz*au+fx*av,ay:ay,az:-fx*au+fz*av,sp:sp,ph:ph,leg:leg,sec:sec};
+      c.rides.push(o);return o;
+    },
+    way:function(us,v,ride,h){way(us,REST+v,ride,0,h);}
+  };
+  function go(v){var q=at(0,v);x=q[0];z=q[1];}
+  function section(kind,build){
+    if(!run)c.runs.push(run={x:x,z:z,y:y,fx:fx,fz:fz,ux:fz,uz:-fx,n:0,leg:leg});
+    run.n++;
+    solid(0,REST/2,DECK,REST,y,.6,'deck');
+    way([-3,-1,1,3],REST*.45,null,1.6);
+    build(tools,rng);c.kinds.push(kind);go(SEC);
   }
-  /* fences round the corners and behind the start and the finish */
-  function fence(l,x,z,w,d){leg=l;solid(x,z,w,d,LEG_Y[l]+1.1,1.1,'fence');}
-  fence(0,22,-39.85,10,.3);fence(0,22,39.85,10,.3);fence(0,26.85,35,.3,10);
-  fence(1,0,39.85,10,.3);fence(1,-4.85,35,.3,10);fence(1,0,-39.85,10,.3);fence(1,4.85,-35,.3,10);
-  fence(2,-22,-39.85,10,.3);fence(2,-26.85,-35,.3,10);
-  fence(2,-22,42.85,10,.3);fence(2,-26.85,37.7,.3,10);fence(2,-17.15,37.7,.3,10);
+  /* a fence on the edge of a deck whose middle is DECK/2 ahead: 0 ahead, 1 at +u, -1 at -u, 2 behind */
+  function fence(side,len){
+    len=len||DECK;
+    if(side===0)solid(0,len-.15,DECK,.3,y+1.1,1.1,'fence');
+    else if(side===2)solid(0,.15,DECK,.3,y+1.1,1.1,'fence');
+    else solid(side*4.85,len/2,.3,len,y+1.1,1.1,'fence');
+  }
+  function corner(right,hot){
+    var side=right?-1:1,q;                       /* facing +z, right is -x */
+    solid(0,DECK/2,DECK,DECK,y,.6,'deck');fence(0);fence(-side);
+    if(hot){
+      bar(0,DECK/2,3.8,(rng()<.5?-1:1)*(2.5+rng()*.6),rng()*6.28);
+      way([-2,2],DECK/2-2,null,1.6);
+    }else way([0],DECK/2-3,null,1.6);
+    go(DECK/2);c.path.push([x,z]);
+    q=fx;fx=side*fz;fz=-side*q;
+    c.turns.push({x:x,z:z,y:y,fx:fx,fz:fz,leg:leg});
+    way([0],4,null,1.4);
+    go(DECK/2);run=null;
+  }
+  /* three steps of STEP metres, up or down */
+  function flight(up){
+    for(var n=0;n<3;n++)solid(0,STEP*(n+.5),7,STEP,y+RISE*(up>0?n+1:-n),2,'stair');
+    go(3*STEP);y+=up*3*RISE;run=null;
+  }
+  /* as many of each sort as fit, and never two of a sort in a row; no kind twice */
+  var picks={},order,n=plan.split('S').length-1;
+  sorts.forEach(function(s){picks[s]=shuffled(Object.keys(KINDS[s]),rng);});
+  do order=shuffled(sorts.concat(sorts,sorts),rng).slice(0,n);
+  while(order.some(function(s,j){return j&&s===order[j-1];}));
+  solid(0,-DECK/2,DECK,DECK,y,.6,'deck');
+  solid(0,-DECK+.15,DECK,.3,y+1.1,1.1,'fence');
+  c.path.push([0,-DECK/2]);c.start={x:0,y:0,z:-5.5};
+  for(i=0;i<plan.length;i++){
+    k=plan[i];sec++;
+    if(k==='S'){var s=order.shift(),kind=picks[s].pop();section(kind,KINDS[s][kind]);}
+    else if(k==='/'){flight(slope[stairs++%3]);leg++;}
+    else{corner(k==='R'||k==='r',k<'a');if(plan[i+1]!=='/'&&plan[i-1]!=='/')leg++;}
+  }
+  /* home: the line is 2.5 m onto the last deck */
+  sec++;
+  solid(0,6.5,DECK,13,y,.6,'deck');fence(1,13);fence(-1,13);
+  solid(0,12.85,DECK,.3,y+1.1,1.1,'fence');
+  way([-3,-1,1,3],4.5,null,1.8);
+  go(2.5);c.path.push([x,z]);c.finish={x:x,y:y,z:z,fx:fx,fz:fz,ux:fz,uz:-fx,leg:leg};
+  c.legs=leg+1;c.last=sec;
+  settle(c,mirror?-1:1);
   c.ways.forEach(function(w,n){w.i=n;});
   /* metres left from each waypoint, for the bots */
   for(i=c.ways.length-1;i>=0;i--){
-    var a=c.ways[i],b=c.ways[i+1];
-    a.left=b?b.left+Math.hypot(mid(a)-mid(b),a.z-b.z):0;
+    var a=mid(c.ways[i]),b=c.ways[i+1],m=b&&mid(b);
+    c.ways[i].left=b?b.left+Math.hypot(a[0]-m[0],a[1]-m[1]):0;
   }
   return c;
 }
-function mid(w){return w.rides?w.rides[0].x:w.xs.reduce(function(a,b){return a+b;},0)/w.xs.length;}
+/* put the course round the middle of the map, its lowest part at 0, and mirror it if asked to */
+function settle(c,m){
+  var lo=[1e9,1e9,1e9],hi=[-1e9,-1e9],mx,mz;
+  c.solid.forEach(function(o){
+    lo[0]=Math.min(lo[0],o.x-o.w/2);hi[0]=Math.max(hi[0],o.x+o.w/2);lo[1]=Math.min(lo[1],o.z-o.d/2);hi[1]=Math.max(hi[1],o.z+o.d/2);
+    if(o.kind==='deck')lo[2]=Math.min(lo[2],o.h);
+  });
+  mx=(lo[0]+hi[0])/2;mz=(lo[1]+hi[1])/2;c.half=[(hi[0]-lo[0])/2,(hi[1]-lo[1])/2];c.mirror=m<0;
+  function put(o){
+    o.x=m*(o.x-mx);o.z-=mz;
+    if(o.h!==undefined)o.h-=lo[2];else o.y-=lo[2];
+    if(o.fx!==undefined)o.fx*=m;
+    if(o.ax!==undefined)o.ax*=m;
+    if(o.ux!==undefined)o.ux*=m;
+    if(o.a!==undefined){o.a*=m;o.w*=m;}
+  }
+  [c.solid,c.bars,c.rides,c.turns,c.runs,[c.start,c.finish]].forEach(function(l){l.forEach(put);});
+  c.path=c.path.map(function(q){return [m*(q[0]-mx),q[1]-mz];});
+  c.ways.forEach(function(w){w.y-=lo[2];w.ux*=m;w.pts=w.pts.map(function(q){return [m*(q[0]-mx),q[1]-mz];});});
+}
+function mid(w){return w.pts.reduce(function(a,q){return [a[0]+q[0]/w.pts.length,a[1]+q[1]/w.pts.length];},[0,0]);}
 /* the course for this round; returns what stands still, for the camera and shadows */
-export function loadRace(seed){course=raceCourse(seed);course.near=nearby({solid:course.solid},3);return course.solid;}
+export function loadRace(seed,mirror){
+  course=raceCourse(seed,mirror);course.near=nearby({solid:course.solid},3);Object.assign(START,course.start);
+  return course.solid;
+}
 
 /* ---- where things are at race time t ---- */
 export function rideAt(o,t,axis){
@@ -207,20 +373,20 @@ function over(o,x,z,ox,oz,room){
   return o.r?Math.hypot(x-ox,z-oz)<o.r+room:Math.abs(x-ox)<o.w/2+room&&Math.abs(z-oz)<o.d/2+room;
 }
 /* height of the highest thing under (x,y,z), or null; if it moves, it is in under.ride.
-   fell = height a step ago, foot = how far over an edge you can stand */
-var under={ride:null};
+   fell = height a step ago, foot = how far over an edge you can stand; under.sec = its place along the course */
+var under={ride:null,sec:0};
 function support(x,y,z,t,fell,foot){
   foot=foot||FOOT;
   var best=null,i,o,h,still=course.near(x,z).solid;under.ride=null;
   for(i=0;i<still.length;i++){
     o=still[i];h=o.h;
-    if((best===null||h>best)&&(y>=h-.34||(fell!=null&&fell>=h))&&over(o,x,z,o.x,o.z,foot))best=h;
+    if((best===null||h>best)&&(y>=h-.34||(fell!=null&&fell>=h))&&over(o,x,z,o.x,o.z,foot)){best=h;under.sec=o.sec;}
   }
   for(i=0;i<course.rides.length;i++){
     o=course.rides[i];
     if(Math.abs(z-o.z)>8||Math.abs(x-o.x)>8)continue;
     h=rideAt(o,t,'y');
-    if((best===null||h>best)&&(y>=h-.34||(fell!=null&&fell>=h))&&over(o,x,z,rideAt(o,t,'x'),rideAt(o,t,'z'),foot)){best=h;under.ride=o;}
+    if((best===null||h>best)&&(y>=h-.34||(fell!=null&&fell>=h))&&over(o,x,z,rideAt(o,t,'x'),rideAt(o,t,'z'),foot)){best=h;under.ride=o;under.sec=o.sec;}
   }
   return best;
 }
@@ -275,6 +441,7 @@ function step(p,h,wx,wz,speed,t){
     o=p.ride;
     p.x+=rideAt(o,t,'x')-rideAt(o,t-h,'x');p.z+=rideAt(o,t,'z')-rideAt(o,t-h,'z');p.y=rideAt(o,t,'y');
   }
+  speed=racePace(p,speed,t);
   /* sent flying: hardly any control for a moment */
   p.tum=Math.max(0,(p.tum||0)-h);
   var k=clamp(h*(p.tum>0?1.6:12),0,1);
@@ -298,6 +465,12 @@ function step(p,h,wx,wz,speed,t){
   }
   p.off=p.grounded?0:(p.off||0)+h;
   if(p.ghost)return;
+  if(p.grounded){
+    /* Some lanes are close enough for a very long jump. That is no way to win: cutting a corner is
+       fine, landing further on than that is not. sec -1 = not known, for a new host's bots */
+    if(p.sec>=0&&under.sec>p.sec+CUT){burst(p.x,p.y+.5,p.z,24,PAL.red,4,7);toStart(p,true);return;}
+    p.sec=under.sec;
+  }
   if(p.y<WATER){
     burst(p.x,WATER,p.z,24,PAL.cyan,4,7);
     toStart(p);
@@ -314,20 +487,22 @@ onBump.race=function(p,nx,nz,speed,q){
   burst(p.x-nx*.4,p.y+.9,p.z-nz*.4,8,PAL.amber,3,4);
   if(p.id===ME){CAM.shake=Math.max(CAM.shake,.5);A.sfx('bonk');}
 };
-/* fell in: all the way back */
-function toStart(p){
+/* fell in, or took a shortcut: all the way back */
+const CUT=2;
+function toStart(p,cut){
   p.falls=(p.falls||0)+1;
-  setPos(p,START.x+(Math.random()-.5)*7,.1,START.z);
+  setPos(p,START.x+(Math.random()-.5)*7,START.y+.1,START.z);p.sec=0;
   p.vx=p.vz=p.vy=p.tum=0;p.ri=0;bumpReset(p);p.yaw=p.ryaw=0;p.bot&&(p.rb=null);
-  if(p.id===ME){CAM.yaw=0;CAM.pitch=0;A.sfx('splash');splashed=true;}
+  if(p.id===ME){CAM.yaw=0;CAM.pitch=0;A.sfx(cut?'lose':'splash');splashed=cut?'NO SHORTCUTS!':'SPLASH!';}
 }
-var splashed=false;
-/* true once after you fell in, for the message */
-export function tookSwim(){var s=splashed;splashed=false;return s;}
+var splashed='';
+/* what to say, once, after you were put back at the start; else '' */
+export function tookSwim(){var s=splashed;splashed='';return s;}
 
 /* metres to the finish along the middle of the track */
 export function raceLeft(p){
-  var best=1e9,left=0,out=0,i;
+  if(!course)return 0;
+  var best=1e9,left=0,out=0,i,PATH=course.path;
   for(i=PATH.length-2;i>=0;i--){
     var a=PATH[i],b=PATH[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
     var u=clamp(((p.x-a[0])*(b[0]-a[0])+(p.z-a[1])*(b[1]-a[1]))/L,0,L);
@@ -344,8 +519,10 @@ export function raceOrder(){
 }
 /* the host's rules, every frame. finish(p) tells everyone. */
 export function raceHost(finish){
+  var f=course.finish;
   partList().forEach(function(p){
-    if(p.finished||p.y<LEG_Y[2]-1||p.x>LEG_X[2]+HALF+1||p.z<FINISH_Z)return;
+    var dx=p.x-f.x,dz=p.z-f.z,on=dx*f.fx+dz*f.fz;
+    if(p.finished||p.y<f.y-1||on<0||on>12||Math.abs(dx*f.ux+dz*f.uz)>DECK/2+1)return;
     p.finished=true;p.place=++G.finishN;p.time=Math.max(0,G.raceT);
     finish(p);
     if(G.finishN===1)G.timer=MODES.race.last;   /* the full time, also when the clock had less left */

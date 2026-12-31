@@ -256,7 +256,7 @@ function useful(g,bag){
     g.what!=='modes'||!((bag.seen||0)>>MKEYS.indexOf(G.mode)&1);
 }
 /* the free height on the right: under what hangs at the top, above what stands at the bottom */
-const ABOVE=['#topbar','.hudtop','#royMap','#royDmg','#fpsChip'],BELOW=['#help','#jumpBtn','#fireBtn','#giveBtn','#duckBtn','#aimBtn','#bagBtn','#gunBtn','#healBtn','#stockBtn','#deadBanner'];
+const ABOVE=['#topbar','.hudtop','#royMap','#royDmg','#fpsChip'],BELOW=['#help','#jumpBtn','#fireBtn','#giveBtn','#rocketBtn','#duckBtn','#aimBtn','#bagBtn','#gunBtn','#healBtn','#stockBtn','#deadBanner'];
 function room(box){
   var r=box.getBoundingClientRect(),top=0,end=innerHeight-8;
   function side(q){var b=document.querySelector(q).getBoundingClientRect();return b.width&&b.right>r.left&&b.left<r.right?b:null;}

@@ -11,12 +11,14 @@ import {rayWorld} from './royale-map.js';
 import {hillRay} from './hill-map.js';
 import {tagRay} from './potato-map.js';
 import {WATER} from './race.js';
+import {bigTargets} from './twist.js';
 import {scopeView,aimZoom,rayBean,posOf} from './royale.js';
 
 /* metres back, up and to the right of the eyes. Not 4.4 back: in Floor is Lava you start 4.4
    from the middle, and a camera exactly over the middle of the lava sees lava drawn over
    everything. Over the shoulder where you aim guns */
 const BEHIND={back:4.6,up:.75,side:0},SHOULDER={back:3.1,up:.2,side:.62},SIGHTS={back:1.9,up:.1,side:.52},
+      BIG=.45,                             /* metres further aside past your own BIG HEADS head, or it covers what you aim at */
       GAP=.3,SHUT=.75,OPEN=1.15,AIM_FAR=60;    /* GAP = kept clear of walls; below SHUT it goes back into the eyes, above OPEN out again */
 
 /* How far a ray from o along the unit vector d gets before a block stops it, at most max.
@@ -50,7 +52,7 @@ export function viewOffset(p,e,v,yr,dt){
   var zoom=aimZoom(),want=S.view&&!scopeView();      /* the scope is for the eye */
   if(!want&&CAM.back<.01){CAM.back=0;CAM.third=false;return null;}
   var o=G.mode!=='royale'?BEHIND:zoom?SIGHTS:SHOULDER,rx=-Math.cos(yr),rz=Math.sin(yr);
-  var k=clamp(dt*12,0,1);CAM.up=lerp(CAM.up,o.up,k);CAM.side=lerp(CAM.side,o.side,k);
+  var k=clamp(dt*12,0,1);CAM.up=lerp(CAM.up,o.up,k);CAM.side=lerp(CAM.side,o.side+(bigTargets()?BIG:0),k);
   /* first up and aside, then straight back, with room for the corners of the picture */
   var sx=rx*CAM.side,sy=CAM.up,sz=rz*CAM.side,l=Math.hypot(sx,sy,sz)||1;
   var f=clamp((cast(e[0],e[1],e[2],sx/l,sy/l,sz/l,l+GAP)-GAP)/l,0,1),a=[e[0]+sx*f,e[1]+sy*f,e[2]+sz*f];

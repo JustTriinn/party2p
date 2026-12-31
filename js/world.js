@@ -11,6 +11,9 @@ import {redCourse,sectionAt,START_Z,TRACK_Z0,TRACK_Z1} from './course.js';
 import {sea,isles} from './decor.js';
 import {burst} from './confetti.js';
 import {A} from './audio.js';
+import {soundAt} from './ears.js';
+import {crumbling,padGone,lavaSoon,PAD_FALL,PAD_BACK} from './lava-twist.js';
+import {isIce,isDark,isMirror} from './twist.js';
 import {G} from './state.js';
 import {surfaceAt,SEA,map as royMap} from './royale-map.js';
 import {loadTag,tagGround,TOP} from './potato-map.js';
@@ -37,13 +40,13 @@ function radialGlowTex(inner,mid){
 }
 /* ---- Floor is Lava look ------------------------------------------------- */
 /* shared by the lava surface and the pads, which light up as it approaches */
-export const lavaU={uTime:uTime,uLava:{value:LAVA_START},uNoise:{value:noiseTex()}};
+export const lavaU={uTime:uTime,uLava:{value:LAVA_START},uHot:{value:0},uNoise:{value:noiseTex()}};
 /* molten surface: dark crust plates drifting on glowing, slowly churning lava */
 function lavaMaterial(){
   return new THREE.ShaderMaterial({uniforms:lavaU,fog:false,
     vertexShader:'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader:[
-      'uniform float uTime; uniform sampler2D uNoise; varying vec3 vW;',
+      'uniform float uTime,uHot; uniform sampler2D uNoise; varying vec3 vW;',
       'void main(){',
       '  vec2 p=vW.xz; float t=uTime;',
       '  vec2 wob=vec2(texture2D(uNoise,p*.017+vec2(t*.006,0.0)).r,texture2D(uNoise,p*.017+vec2(.37,.61-t*.005)).r)-.5;',
@@ -53,7 +56,7 @@ function lavaMaterial(){
       '  float churn=texture2D(uNoise,p*.03-wob*.25+vec2(-t*.008,t*.011)).r;',
       '  float crust=smoothstep(.015,.34,big)*(.72+.28*smoothstep(.02,.20,small));',
       '  crust*=.45+.55*smoothstep(.30,.52,churn);',
-      '  float heat=clamp(1.0-crust+(churn-.5)*.35+.05*sin(t*1.3+churn*14.0),0.0,1.0);',
+      '  float heat=clamp(1.0-crust+(churn-.5)*.35+.05*sin(t*1.3+churn*14.0)+uHot*(.26+.10*sin(t*9.0)),0.0,1.0);',
       '  vec3 c=mix(vec3(.085,.012,.010),vec3(.50,.035,.008),smoothstep(.08,.46,heat));',
       '  c=mix(c,vec3(1.05,.17,.012),smoothstep(.42,.80,heat));',
       '  c=mix(c,vec3(1.7,.62,.07),smoothstep(.84,1.04,heat));',
@@ -68,7 +71,7 @@ function lavaMaterial(){
 /* Pad colours, taken from the dusk sky so they stand clear of the orange lava. The climb
    runs from dusky blue through mauve and rose to peach, so a colour also tells how
    high a pad is. Pale cream means a safe wide pad (rest pads, plazas and the summit). */
-var PADS={base:'#57527c',ramp:['#6c70ae','#a07cc0','#dc8fb0','#f7bd98'],rest:'#fff0d2',sunk:'#5a0f18'};
+var PADS={base:'#57527c',ramp:['#6c70ae','#a07cc0','#dc8fb0','#f7bd98'],rest:'#fff0d2',sunk:'#5a0f18',soon:'#ff5a1f'};
 /* t: 0 at the island, 1 at the summit */
 function rampColor(t){
   var r=PADS.ramp,x=clamp(t,0,1)*(r.length-1),i=Math.min(r.length-2,Math.floor(x));
@@ -203,8 +206,9 @@ export function groundAt(mode,x,y,z,prevY){
   if(mode==='tag')return tagGround(x,y,z,prevY);
   if(mode==='lava'||mode==='freeze'){
     best=null;
-    var pads=padsNear(x,z);
+    var pads=padsNear(x,z),holes=crumbling();
     for(i=0;i<pads.length;i++){o=pads[i];
+      if(holes&&padGone(o))continue;
       /* swept landing: prevY>=top && y<=top catches fast falls that would
          otherwise tunnel straight through the pad in a single frame */
       if(Math.abs(x-o.x)<o.w/2+.28&&Math.abs(z-o.z)<o.d/2+.28&&
@@ -220,7 +224,7 @@ function buildLavaPads(plats){
   lavaSlabs=new THREE.InstancedMesh(GEO.rbox,padMaterial(),n);
   lavaSlabs.castShadow=true;lavaSlabs.receiveShadow=true;lavaSlabs.frustumCulled=false;
   plats.forEach(function(o,i){
-    o.sub=false;o.idx=i;
+    o.sub=0;o.idx=i;
     o.c=o.kind==='base'?PADS.base:o.kind==='ramp'?rampColor(o.t):PADS.rest;
     _v.set(o.x,o.h-.3,o.z);_q.identity();_s.set(o.w,.6,o.d);
     _m4.compose(_v,_q,_s);lavaSlabs.setMatrixAt(i,_m4);
@@ -232,14 +236,42 @@ function buildLavaPads(plats){
 }
 export function updatePadColors(){
   if(!lavaSlabs)return;
-  var dirty=false;
+  var dirty=false,soon=lavaSoon()+.15;
   obstacles.forEach(function(o){
-    var sub=o.h<G.lavaH+.15; /* matches the lava kill plane in hostModes */
+    /* 1 matches the lava kill plane in hostModes; 2 = a LAVA RUSH is about to take it */
+    var sub=o.h<G.lavaH+.15?1:o.h<soon?2:0;
     if(sub===o.sub)return;
     o.sub=sub;dirty=true;
-    lavaSlabs.setColorAt(o.idx,_c.copy(lin(sub?PADS.sunk:o.c)));
+    lavaSlabs.setColorAt(o.idx,padColor(o));
   });
   if(dirty)lavaSlabs.instanceColor.needsUpdate=true;
+}
+function padColor(o){return _c.copy(lin(o.sub===1?PADS.sunk:o.sub?PADS.soon:o.c));}
+/* CRUMBLING ROCKS: count the touched pads down, let them fall and bring them back */
+export function padFx(dt){
+  if(!lavaSlabs||!crumbling())return;
+  for(var key in G.padT){
+    var o=obstacles[+key],was=G.padT[key],t=G.padT[key]=was-dt;
+    if(!o||t<=-PAD_BACK){delete G.padT[key];if(o)drawPad(o,null);continue;}
+    if(was>0&&t<=0){
+      burst(o.x,o.h-.3,o.z,12,o.c,3,3);
+      soundAt(o.x,o.h,o.z,30,function(){A.sfx('crumble');});
+    }
+    drawPad(o,t);
+  }
+}
+var DROP=.8,GROW=.45;       /* seconds a falling pad stays in sight, and a new one takes to appear */
+/* t: seconds until it falls, below 0 it has; null = whole again */
+function drawPad(o,t){
+  var y=o.h-.3,s=1,shake=0;
+  padColor(o);
+  if(t===null)t=PAD_FALL;
+  else if(t>0){shake=.09*(1-t/PAD_FALL);_c.lerp(HOT,.3+.6*(1-t/PAD_FALL));}
+  else if(t>-DROP)y-=14*t*t;
+  else s=Math.max(0,1-(t+PAD_BACK)/GROW);
+  _v.set(o.x+rnd(-shake,shake),y,o.z+rnd(-shake,shake));_q.identity();_s.set(o.w*s,.6*s,o.d*s);
+  lavaSlabs.setMatrixAt(o.idx,_m4.compose(_v,_q,_s));lavaSlabs.setColorAt(o.idx,_c);
+  lavaSlabs.instanceMatrix.needsUpdate=true;lavaSlabs.instanceColor.needsUpdate=true;
 }
 /* wide enough to run past the mountains, so the horizon is lava, not an edge */
 function lavaFloor(y){
@@ -346,7 +378,7 @@ var pineGeo=new THREE.ConeGeometry(.5,1,7),floorNums=[];
 function buildRedLight(seed){
   course=redCourse(seed);
   var b=batcher(),rng=mulberry32(((seed>>>0)||1)^0x5ed),i;
-  var paving=stone(MAP.paving,{tile:1.55}),sand=stone('#d8c7ad',{tile:1.4}),wallM=stone(MAP.wall,{tile:1.3}),dark=stone('#48565f',{tile:1});
+  var paving=isIce()?stone('#c4ecff',{tile:4,trim:'#eafaff',glow:.25}):stone(MAP.paving,{tile:1.55}),sand=stone('#d8c7ad',{tile:1.4}),wallM=stone(MAP.wall,{tile:1.3}),dark=stone('#48565f',{tile:1});
   var hues=[MAP.gold,MAP.sky,MAP.teal];
   /* join touching full-width floors, so each stretch of land is one island */
   var runs=[];
@@ -467,7 +499,7 @@ export function trackFx(dt){
   if(!statueHead)return;
   var want=G.ph===0&&G.phase!=='countdown'?Math.PI:0,d=want-statueHead.rotation.y,step=dt*Math.PI/.5;
   statueHead.rotation.y+=clamp(d,-step,step);
-  statueBeam.material.opacity=lerp(statueBeam.material.opacity,G.ph===2?.2:0,clamp(dt*9,0,1));
+  statueBeam.material.opacity=lerp(statueBeam.material.opacity,G.ph===2?(isDark()?.42:.2):0,clamp(dt*9,0,1));
   statueBeam.visible=statueBeam.material.opacity>.004;
   statueBeam.rotation.set(.1,Math.PI+Math.sin(uTime.value*1.5)*.05,0);
 }
@@ -695,7 +727,7 @@ export function buildArena(mode,seed){
   }else if(mode==='podium'){
     buildPodiumStage();
   }else if(mode==='race'){
-    loadRace(seed).forEach(function(o){obstacles.push(o);});
+    loadRace(seed,isMirror()).forEach(function(o){obstacles.push(o);});
     buildRace(worldGroup,batcher());
   }else if(mode==='craze'){
     var cb=batcher();buildCraze(worldGroup,cb);cb.flush();

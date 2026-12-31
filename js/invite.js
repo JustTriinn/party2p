@@ -10,13 +10,13 @@ import {ON,ready,portalLink,invitedTo} from './portal.js';
 export function inviteLink(){return ON?portalLink(NET.code):location.origin+location.pathname+'?join='+NET.code;}
 
 /* the clipboard needs https; the hidden text box also works without it */
-export function copyText(text,done){
+export function copyText(text,done,failed){
   function old(){
     var t=document.createElement('textarea');t.value=text;t.style.cssText='position:fixed;opacity:0';
     document.body.appendChild(t);t.select();
     var ok=false;try{ok=document.execCommand('copy');}catch(e){}
     t.remove();
-    toast(ok?done:'Could not copy. Tell your friend the code: '+NET.code,ok?PAL.acid:PAL.amber);
+    toast(ok?done:failed||'Could not copy. Tell your friend the code: '+NET.code,ok?PAL.acid:PAL.amber);
   }
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(function(){toast(done,PAL.acid);},old);
   else old();

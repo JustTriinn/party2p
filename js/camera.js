@@ -12,6 +12,7 @@ import {hillRay} from './hill-map.js';
 import {tagRay} from './potato-map.js';
 import {shopCam} from './shop.js';
 import {obstacleRay,viewOffset} from './view.js';
+import {beanSize} from './twist.js';
 
 /* The field of view is measured top to bottom, so an upright phone would see only a
    narrow slit. Open it up until the sides show enough; wider screens are unaffected. */
@@ -39,7 +40,7 @@ function chaseRoom(yaw,pitch,dist){
   return Math.max(1.5,obstacleRay(CAM.sfx,CAM.sfy,CAM.sfz,dx/dist,dy/dist,dz/dist,dist,.25));
 }
 function chaseCam(target,dt){
-  var y=target.ry+1.5-LOW*.7*target.low;
+  var y=target.ry+(1.5-LOW*.7*target.low)*beanSize();
   if(watched!==target.id){
     watched=target.id;lookT=0;
     CAM.yaw=target.ryaw;CAM.pitch=CHASE_PITCH;CAM.sfy=y;CAM.sdist=CHASE_DIST;
@@ -75,7 +76,7 @@ export function cameraUpdate(dt){
     if(target&&target.id!==ME)chaseCam(target,dt);
     else if(target){
       var bob=target.cr===2?0:Math.sin(now()*10)*.035*clamp(target.speed/SPD,0,1)*(CAM.third?0:1);
-      var ex=target.rx,ey=target.ry+1.62-LOW*target.low+bob,ez=target.rz;
+      var ex=target.rx,ey=target.ry+(1.62-LOW*target.low)*beanSize()+bob,ez=target.rz;
       var yr=CAM.yaw*Math.PI/180,pr=CAM.pitch*Math.PI/180;
       var vx=Math.sin(yr)*Math.cos(pr),vy=Math.sin(pr),vz=Math.cos(yr)*Math.cos(pr);
       var sx=0,sy=0,sz=0;

@@ -20,7 +20,7 @@ import {tracer,showItems,punchSwing,stockSwing} from './royale-look.js';
 import {flashHurt,flashHit,showDamage} from './royale-hud.js';
 import {botsHelp,botHurt,botPunch,botsHear,prepareBots} from './royale-bots.js';
 import {aimFrom} from './view.js';
-import {giftGun} from './twist.js';
+import {giftGun,beanSize,bigTargets} from './twist.js';
 import {mates} from './teams.js';
 import {addDamage} from './stats.js';
 import {spot} from './guard.js';
@@ -137,6 +137,7 @@ export function takeSnap(s){
 }
 
 /* ---- movement: hills, walls, crates ---- */
+const WADE_TINY=-1.2;                       /* WADE for TINY BEANS; bots stay out of water deeper than 1.1 */
 /* stepPlayer has already moved it, from (ox,oz) */
 export function royaleStep(p,dt,jump,ox,oz){
   if(!map)return;
@@ -144,9 +145,10 @@ export function royaleStep(p,dt,jump,ox,oz){
   var mx=p.x-ox,mz=p.z-oz,n=Math.max(1,Math.ceil(Math.hypot(mx,mz)/.3));
   p.x=ox;p.z=oz;
   for(var i=0;i<n;i++){p.x+=mx/n;p.z+=mz/n;pushOut(p);}
-  if(heightAt(p.x,p.z)<WADE){              /* too deep: slide along the shore */
-    if(heightAt(p.x,oz)>=WADE)p.z=oz;
-    else if(heightAt(ox,p.z)>=WADE)p.x=ox;
+  var deep=beanSize()<1?WADE_TINY:WADE;
+  if(heightAt(p.x,p.z)<deep){              /* too deep: slide along the shore */
+    if(heightAt(p.x,oz)>=deep)p.z=oz;
+    else if(heightAt(ox,p.z)>=deep)p.x=ox;
     else{p.x=ox;p.z=oz;}
   }
   var prevY=p.y,was=p.grounded;
@@ -163,21 +165,45 @@ export function royalePace(p){return p.r&&p.r.healT>0?.5:1;}
 
 /* ---- shooting ---- */
 export function rayBean(ox,oy,oz,dx,dy,dz,q,qx,qy,qz){
-  var k=1-.3*q.low;                       /* crouched: the whole target is that much lower */
+  var size=beanSize(),big=bigTargets(),k=(1-.3*q.low)*size;   /* crouched: the whole target is that much lower */
   /* head: a ball; body: an upright capsule, close enough as three balls */
-  var hit=null;
+  var hit=big?headBall(ox,oy,oz,dx,dy,dz,q,qx,qy,qz):null;
   [[1.44,.43,true],[1.0,.36],[.68,.38],[.36,.34]].forEach(function(b){
+    if(big&&b[2])return;
     var ex=qx-ox,ey=qy+b[0]*k-oy,ez=qz-oz,m=ex*dx+ey*dy+ez*dz;
     if(m<0)return;
-    var d2=ex*ex+ey*ey+ez*ez-m*m,r2=b[1]*b[1];
+    var d2=ex*ex+ey*ey+ez*ez-m*m,r2=b[1]*b[1]*size*size;
     if(d2>r2)return;
     var t=m-Math.sqrt(r2-d2);
     if(!hit||t<hit.t)hit={t:t,head:!!b[2]};
   });
   return hit;
 }
+/* BIG HEADS: a head that size leans and ducks a long way with the body, so it counts where avatars.js
+   draws it (pose), flattened when crouched. Same numbers as there: hip .35, neck 1.12, the middle
+   of the head .32 above that */
+var BIG=1.75,_h=new THREE.Vector3(),_up=new THREE.Vector3();
+function headAt(q){
+  var a=q.parts;
+  if(!a)return {x:0,y:(1.12+.32*BIG)*(1-.3*q.low),z:0,w:.435*BIG,h:.43*BIG*(1-.3*q.low)};
+  _h.set(0,.32*BIG,0).applyEuler(a.neck.rotation);_h.y+=1.12-.35;
+  _h.multiply(a.up.scale).applyEuler(a.up.rotation).add(a.up.position).applyAxisAngle(_up.set(0,1,0),q.ryaw*Math.PI/180);
+  return {x:_h.x,y:_h.y,z:_h.z,w:.435*BIG*a.up.scale.x,h:.43*BIG*a.up.scale.y};
+}
+function headBall(ox,oy,oz,dx,dy,dz,q,qx,qy,qz){
+  /* stretched until the head is a ball of 1 */
+  var h=headAt(q),ex=(qx+h.x-ox)/h.w,ey=(qy+h.y-oy)/h.h,ez=(qz+h.z-oz)/h.w,ux=dx/h.w,uy=dy/h.h,uz=dz/h.w;
+  var uu=ux*ux+uy*uy+uz*uz,m=(ex*ux+ey*uy+ez*uz)/uu,off=ex*ex+ey*ey+ez*ez-m*m*uu;
+  return m<0||off>1?null:{t:Math.max(0,m-Math.sqrt((1-off)/uu)),head:true};
+}
+/* a hit on a big head is easy, so it adds only a part of what a headshot normally does */
+const EASY=.3;
+function headTimes(g){return bigTargets()?1+(g.head-1)*EASY:g.head;}
+/* how much nearer someone's outside is than usual, for fists and the stock */
+function nearer(){return bigTargets()?.3:-.25*(1-beanSize());}
+export function stockReach(){return STOCK.reach+nearer();}
 /* where shots leave from */
-export function eyeY(p){return p.y+1.55-LOW*p.low;}
+export function eyeY(p){return p.y+(1.55-LOW*p.low)*beanSize();}
 /* where others stand: what this screen shows, which for the host's bots is the truth */
 export function posOf(q){return q.rx==null||(!q.bot&&q.id===ME)?[q.x,q.y,q.z]:[q.rx,q.ry,q.rz];}
 function spreadDir(yaw,pitch,deg){
@@ -222,7 +248,7 @@ export function shoot(p,yaw,pitch,aimed,miss){
       var c=posOf(q),h=rayBean(ox,oy,oz,d[0],d[1],d[2],q,c[0],c[1],c[2]);
       if(!g&&!h){ /* a punch does not have to be aimed well */
         var fx=c[0]-ox,fz=c[2]-oz,fl=Math.hypot(fx,fz);
-        if(fl<FIST.reach-.3&&Math.abs(c[1]-p.y)<1.4&&(fx*d[0]+fz*d[2])>fl*.75)h={t:fl,head:false};
+        if(fl<FIST.reach-.3+nearer()&&Math.abs(c[1]-p.y)<1.4&&(fx*d[0]+fz*d[2])>fl*.75)h={t:fl,head:false};
       }
       if(h&&h.t<t){t=h.t;who=q;head=h.head;}
     });
@@ -244,11 +270,16 @@ export function shoot(p,yaw,pitch,aimed,miss){
 export function stockHit(p,yaw){
   var r=p.r,s=heldGun(p);if(!s||!p.alive||r.shotT>0||r.swT>0)return false;
   r.shotT=r.swT=STOCK.rate;r.relT=r.healT=0;
-  var ox=p.x,oy=eyeY(p),oz=p.z,a=yaw*Math.PI/180,sx=Math.sin(a),sz=Math.cos(a),who=null,l=STOCK.reach,to=null,hits={};
+  var ox=p.x,oy=eyeY(p),oz=p.z,a=yaw*Math.PI/180,sx=Math.sin(a),sz=Math.cos(a),who=null,l=stockReach(),to=null,hits={};
   players.forEach(function(q){
     if(q===p||!q.alive||q.spec||!q.r||mates(p,q))return;
-    var c=posOf(q),dx=c[0]-ox,dz=c[2]-oz,d=Math.hypot(dx,dz),y=c[1]+1-.3*q.low;
-    if(d>=l||Math.abs(c[1]-p.y)>1.4||dx*sx+dz*sz<d*.75||!clearLine(ox,oy,oz,c[0],y,c[2]))return;
+    var c=posOf(q),dx=c[0]-ox,dz=c[2]-oz,d=Math.hypot(dx,dz),y=c[1]+(1-.3*q.low)*beanSize();
+    if(d>=l||Math.abs(c[1]-p.y)>1.4||dx*sx+dz*sz<d*.75)return;
+    if(!clearLine(ox,oy,oz,c[0],y,c[2])){
+      /* only the big head sticks out */
+      if(!bigTargets())return;
+      y=c[1]+headAt(q).y;if(!clearLine(ox,oy,oz,c[0],y,c[2]))return;
+    }
     l=d;who=q;to=[c[0],y,c[2]];
   });
   if(!to)to=[ox+sx,oy-.3,oz+sz];
@@ -273,7 +304,7 @@ function landShot(p,shot,hits){
     var body=clamp(h[0]|0,0,g?g.pel:1),head=clamp(h[1]|0,0,(g?g.pel:1)-body);
     var dist=Math.hypot(q.x-p.x,q.z-p.z),dmg=shot.b?STOCK.dmg:FIST.dmg;
     if(g){
-      dmg=(body+head*g.head)*g.dmg*power(g,dist)*times(s,'dmg');
+      dmg=(body+head*headTimes(g))*g.dmg*power(g,dist)*times(s,'dmg');
       if(g.pel>1)dmg=Math.min(dmg,99);      /* a blast never kills from full health */
     }else if(dist>FIST.reach+2)return;
     /* bots go easier on each other, so that there is someone left to meet */
@@ -472,8 +503,11 @@ function inSight(o,q){
   function seen(a){
     var dx=a[0]-o[0],dz=a[2]-o[2],l=Math.hypot(dx,dz);if(l>RANGE+10)return false;
     if(l<1.2)return true;
-    var sx=-dz/l*.45,sz=dx/l*.45;
-    return [1.5,.95,.4].some(function(y){return [0,1,-1].some(function(k){return clearLine(o[0],o[1],o[2],a[0]+sx*k,a[1]+y,a[2]+sz*k);});});
+    var sx=-dz/l*.45,sz=dx/l*.45,n=beanSize();
+    /* a big head sticks out over, beside and even through what the rest is behind */
+    if(bigTargets()&&[[1.7,0,.7],[1.7,1.5,0],[1.7,-1.5,0],[2.25,0,0],[1.2,1.5,0],[1.2,-1.5,0]].some(function(b){
+      return clearLine(o[0],o[1],o[2],a[0]+sx*b[1]-dx/l*b[2],a[1]+b[0],a[2]+sz*b[1]-dz/l*b[2]);}))return true;
+    return [1.5*n,.95*n,.4*n].some(function(y){return [0,1,-1].some(function(k){return clearLine(o[0],o[1],o[2],a[0]+sx*k,a[1]+y,a[2]+sz*k);});});
   }
   return seen([q.x,q.y,q.z])||(q.r.trail||[]).some(seen);
 }
@@ -574,7 +608,7 @@ function thumbHelp(p,yaw,pitch){
   var best=[yaw,pitch],bd=4;
   players.forEach(function(q){
     if(q===p||!q.alive||q.spec||!q.r||mates(p,q)||hiddenFrom(q,p))return;
-    var c=posOf(q),dx=c[0]-p.x,aimY=c[1]+.95-.28*q.low,dy=aimY-eyeY(p),dz=c[2]-p.z,l=Math.hypot(dx,dz);
+    var c=posOf(q),dx=c[0]-p.x,aimY=c[1]+(.95-.28*q.low)*beanSize(),dy=aimY-eyeY(p),dz=c[2]-p.z,l=Math.hypot(dx,dz);
     var y=Math.atan2(dx,dz)*180/Math.PI,t=Math.atan2(dy,l)*180/Math.PI;
     var a=turnTo(yaw,y),off=Math.hypot(a,t-pitch);
     if(off<bd&&l<60&&clearLine(p.x,eyeY(p),p.z,c[0],aimY,c[2])){bd=off;best=[y,t];}

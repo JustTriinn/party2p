@@ -2,10 +2,12 @@
 import {setTeams,teamRows} from './teams.js';
 import {goodKda} from './stats.js';
 import {setTwist} from './twist.js';
+import {bountyIds,setBounty} from './bounty.js';
 import {PAL,PCOLS,MAXP,MODES,MKEYS,DIFFS,LAVA_START,NETV,netVer,setGrid} from './constants.js';
 import {cleanName} from './clean.js';
 import {bumpFromGuest} from './bump.js';
 import {raceSnap} from './race.js';
+import {rocketFor,rocketsGone,takeRockets} from './race-twist.js';
 import {shoveFromGuest,hillSnap,takeHill} from './hill.js';
 import {royaleState,restoreRoyale,royaleFromGuest,royaleLeft,takeSnap,takeKit,tellKit} from './royale.js';
 import {rockFromGuest,takeRockMask} from './rocks.js';
@@ -22,7 +24,7 @@ import {goodWear} from './wear.js';
 import {toast,refreshLobby,showScreen,announce,leaveToMenu} from './ui.js';
 import {handleEvent} from './events.js';
 import {dropSession,relayBase,relayGuestSide,relayHostSide,h36} from './relay.js';
-import {letIn,flooding,num,spot,text} from './guard.js';
+import {letIn,flooding,num,spot,text,goodTag} from './guard.js';
 import {onlineCount} from './online.js';
 import {listParty,delistParty} from './lobby.js';
 import {hostGone,endMove,hello,listen,knock,isBack,doorTaken,goBack} from './handover.js';
@@ -183,7 +185,7 @@ export function updateNetChip(){
   c.classList.toggle('solo',NET.role==='host'&&!NET.code);   /* not shown during a round */
 }
 export function rosterRows(){return Array.from(players.values()).map(function(p){
-  return {id:p.id,n:p.name,c:p.col,w:p.wear,bot:p.bot,host:p.host,ready:p.ready,score:p.score,kd:p.kda,cn:matchCoins(p.id),spec:p.spec,pi:p.pi,wk:p.wk,u:p.bot?'':p.id===ME?h36(CID):p.who};});}
+  return {id:p.id,n:p.name,c:p.col,w:p.wear,bot:p.bot,host:p.host,ready:p.ready,score:p.score,kd:p.kda,cn:matchCoins(p.id),spec:p.spec,pi:p.pi,wk:p.wk,u:p.bot?'':p.id===ME?h36(CID):p.who,f:p.f||undefined};});}
 export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order,li:S.listed?1:0,tw:S.twists?1:0,vt:S.vote?1:0};}
 /* the host's settings, taken only if they make sense: they end up on screen */
 export function takeSettings(s){
@@ -199,8 +201,8 @@ function goodColour(c,other){return typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(
 export function currentRoundState(){
   /* tw = tiles about to fall (index: seconds left), so a guest joining
      mid-round sees them go too */
-  return {mode:G.mode,twist:G.twist,tm:teamRows(),idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),tw:Object.assign({},G.tileW),ph:G.ph,holder:G.holder,
-    passCd:G.passCd,fuse:G.fuse,lavaH:G.lavaH,seed:G.lavaSeed,raceT:G.raceT,cz:G.cz,
+  return {mode:G.mode,twist:G.twist,tm:teamRows(),bt:bountyIds(),idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),tw:Object.assign({},G.tileW),pt:Object.assign({},G.padT),lt:G.lavaT,ph:G.ph,holder:G.holder,
+    passCd:G.passCd,fuse:G.fuse,lavaH:G.lavaH,seed:G.lavaSeed,raceT:G.raceT,rk:rocketsGone(),cz:G.cz,
     timer:G.timer,tt:G.tt,cd:G.cd,alive:aliveList().map(function(p){return p.id;}),
     fin:partList().filter(function(p){return p.finished;}).map(function(p){return p.id;}),
     sudden:G.sudden,roy:G.mode==='royale'?royaleState():null,hl:G.mode==='hill'?hillSnap():null,
@@ -217,7 +219,7 @@ export function mergeRoster(rows){
     if(!p){p=mkPlayer(r.id,r.n,r.c,r.bot,r.host);p.wear=w;players.set(p.id,p);if(G.phase!=='lobby')buildAvatar(p);}
     var rn=r.bot?r.n:cleanName(r.n);if(p.name!==rn){p.name=rn;refreshName(p);}
     if(p.wear!==w){p.wear=w;redress(p);}
-    p.col=r.c;p.ready=r.ready;p.spec=r.spec;p.score=r.score;p.kda=goodKda(r.kd,p.kda);setMatchCoins(r.id,r.cn);p.host=r.host;p.bot=r.bot;p.pi=r.pi||'';p.who=String(r.u||'').slice(0,16);p.wk=r.wk|0;noteSeat(p.who,r.id);
+    p.col=r.c;p.ready=r.ready;p.spec=r.spec;p.score=r.score;p.kda=goodKda(r.kd,p.kda);setMatchCoins(r.id,r.cn);p.host=r.host;p.bot=r.bot;p.pi=r.pi||'';p.who=String(r.u||'').slice(0,16);p.f=goodTag(r.f);p.wk=r.wk|0;noteSeat(p.who,r.id);
   });
   Array.from(players.keys()).forEach(function(id){
     if(!seen.has(id)){destroyAvatar(players.get(id));players.delete(id);}
@@ -671,6 +673,7 @@ function fromGuest(conn,p,d){
     else if(d.k==='setname'){p.name=cleanName(text(d.n,14))||p.name;tellAll(p,true);}
     else if(d.k==='setcolor'){p.col=goodColour(d.c,p.col);tellAll(p,true);}
     else if(d.k==='setwear'){p.wear=goodWear(text(d.w,80));tellAll(p,true);}
+    else if(d.k==='friend'){var f=goodTag(d.f);if(f&&f!==p.f){p.f=f;tellAll(p);}}
     else if(d.k==='vote')voteFromGuest(p,d);
     else if(d.k==='shot'||d.k==='act')royaleFromGuest(p,d);
     else if(d.k==='throw')rockFromGuest(p,d);
@@ -678,6 +681,7 @@ function fromGuest(conn,p,d){
     else if(d.k==='give')giveFromGuest(p,d);
     else if(d.k==='step')hopFromGuest(p,d);
     else if(d.k==='bump')bumpFromGuest(p,d);
+    else if(d.k==='rocket')rocketFor(p);
   }else if(d.t==='bye')removeGuest(conn);
 }
 export function guestData(d){
@@ -691,14 +695,15 @@ export function guestData(d){
     NET.welcomed=true;NET.last=null;setME(d.id);mergeRoster(d.roster);takeSettings(d.settings);
     if(d.order){G.order=d.order;G.ridx=d.idx;}
     if(['countdown','play','results'].indexOf(d.phase)>=0&&d.round){
-      var r=d.round;setGrid(Math.round(Math.sqrt(r.tiles.length)));setTwist(r.twist);setTeams(r.tm);resetRound(r.mode);G.ridx=r.idx;G.order=r.order;
+      var r=d.round;setGrid(Math.round(Math.sqrt(r.tiles.length)));setTwist(r.twist);setTeams(r.tm);setBounty(r.bt);resetRound(r.mode);G.ridx=r.idx;G.order=r.order;
       if(r.seed!==undefined)G.lavaSeed=r.seed; /* join mid-round: rebuild the host's exact course */
       G.tiles=r.tiles.map(function(v){return !!v;});G.ph=r.ph;G.sudden=!!r.sudden;G.holder=r.holder;
       /* tiles already about to fall keep falling here too */
       if(r.tw)Object.keys(r.tw).forEach(function(key){var k=+key;if(G.tiles[k])G.tileW[k]=r.tw[key];});
+      G.padT=r.pt||{};G.lavaT=r.lt||0;
       G.passCd=r.passCd||0;
       G.fuse=r.fuse!=null?r.fuse:G.tt;G.lavaH=G.lavaTarget=(r.lavaH!=null?r.lavaH:LAVA_START);
-      G.timer=r.timer;G.tt=r.tt;if(r.raceT!=null)G.raceT=r.raceT;if(r.cz)G.cz=r.cz;
+      G.timer=r.timer;G.tt=r.tt;if(r.raceT!=null)G.raceT=r.raceT;takeRockets(r.rk);if(r.cz)G.cz=r.cz;
       buildArena(r.mode,G.lavaSeed);
       G.tiles.forEach(function(v,k){
         if(!v)setTileVisual(k,false,0);
@@ -739,6 +744,7 @@ export function guestData(d){
       if(d.st.rk!==undefined&&G.mode==='tag')takeRockMask(d.st.rk);
       if(d.st.sd!==undefined)G.sudden=d.st.sd;
       if(d.st.lh!==undefined)G.lavaTarget=d.st.lh;
+      if(d.st.lt!==undefined)G.lavaT=d.st.lt;
       if(d.st.hl)takeHill(d.st.hl);
       if(d.st.rt!==undefined)raceSnap(d.st.rt);
       if(d.st.ry&&G.mode==='royale')takeSnap(d.st.ry);

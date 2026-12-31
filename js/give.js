@@ -7,6 +7,7 @@ import {now} from './utils.js';
 import {G,CAM,ME,players,me,aliveList} from './state.js';
 import {NET,netSend} from './net.js';
 import {tagClear} from './potato-map.js';
+import {beanReach} from './twist.js';
 
 const EARLY=.3,           /* seconds a press is remembered, so one just before the wait ends counts */
       LAG=.8;             /* metres more for a guest: it saw everyone a moment ago */
@@ -23,8 +24,8 @@ export function canReach(p,q,reach){
 const TOUCH=1.35,SKIN=1.1,TALL=1.7;
 export function touching(p,q){
   if(q===p||!q.alive||q.spec||Math.abs(q.y-p.y)>=TALL)return false;
-  var l=Math.hypot(q.x-p.x,q.z-p.z);
-  return l<SKIN||(l<TOUCH&&tagClear(p.x,p.y+1.25,p.z,q.x,q.y+1.25,q.z));
+  var l=Math.hypot(q.x-p.x,q.z-p.z),far=TOUCH*beanReach();
+  return l<Math.min(SKIN,far)||(l<far&&tagClear(p.x,p.y+1.25,p.z,q.x,q.y+1.25,q.z));
 }
 /* Who p would give it to: the nearest, or with a yaw (radians) rather someone p looks at */
 function inReach(p,reach,yaw){

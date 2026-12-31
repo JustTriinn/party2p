@@ -12,6 +12,7 @@ import {UI,announce,toast,chatLine,showScreen,refreshLobby,leaveToMenu,exitLock}
 import {A} from './audio.js';
 import {soundAt,soundBy} from './ears.js';
 import {timeText} from './race.js';
+import {rocketEvent} from './race-twist.js';
 import {newMatch,payRound,payMatch} from './coins.js';
 import {betStart,betEnd} from './bet.js';
 import {prizeRound,prizeMatch} from './prizes.js';
@@ -27,6 +28,7 @@ import {hillEvent} from './hill.js';
 import {rockEvent} from './rocks.js';
 import {hostGone} from './handover.js';
 import {setTwist} from './twist.js';
+import {lightPad} from './lava-twist.js';
 import {takeBallot} from './vote.js';
 import {matesAlive,teamName} from './teams.js';
 
@@ -39,8 +41,10 @@ export function handleEvent(d){
     case 'count':announce(String(d.n),PAL.amber,'count');break;
     case 'go':G.phase='play';announce('GO!',PAL.acid,'go');break;
     case 'tile':crumble(d.i);break;
+    case 'pad':lightPad(d.i);break;
     case 'phase':
       G.ph=d.v;statuePhase(G.ph);
+      if(d.f){announce('FAKE OUT!',PAL.acid,'go');break;}
       if(d.v===1)announce('TURNING…',PAL.amber,'warn');
       else if(d.v===2)announce('RED LIGHT!',PAL.red,'freeze');
       else announce('GREEN LIGHT!',PAL.acid,'go');
@@ -140,6 +144,7 @@ export function handleEvent(d){
     case 'craze':if(G.mode==='craze')crazeEvent(d);break;
     case 'king':case 'shove':hillEvent(d);break;
     case 'bump':takeBump(d);break;
+    case 'rocket':rocketEvent(d);break;
     case 'chat':chatLine(d.n,d.m);A.sfx('click');break;
     case 'sys':toast(d.msg,d.col||PAL.ink);if(d.ann)announce(d.msg,d.col||PAL.red,'warn');break;
     case 'kicked':

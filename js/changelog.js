@@ -22,6 +22,29 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.9.3 BETA',date:'1 January',new:[
+    ['Friends','New: FRIENDS in the main menu. See which friends are online.',
+      'Send your friend code, or add someone you just played with.',
+      'They have to accept first.',
+      'Press JOIN to play in their party, or INVITE to get them in yours.',
+      'You can remove or block a player at any time.',
+      'Your list is kept in the browser you play in.'],
+    ['race','New courses. They wind in different ways now, up, down or in a circle.',
+      'Many new obstacles, such as a clock, a chessboard, terraces and a narrow bridge.',
+      'Skipping a big part of the course with a jump puts you back at the start.'],
+    ['Twist rounds',
+      'MIRROR TRACK: the whole Mad Dash course is flipped, so left is right.',
+      'ROCKET START: everyone gets one big boost in Mad Dash. Press E or ROCKET to use it.',
+      'RUBBER BAND: the further behind you are in Mad Dash, the faster you run.',
+      'LAVA RUSH: the lava waits, then suddenly jumps up. Climb when you get the warning.',
+      'CRUMBLING ROCKS: small rocks fall soon after you land on them, then come back.',
+      'FAKE OUT: the statue may start to turn and then change its mind.',
+      'LIGHTS OUT: Red Light in the dark. Watch for the red beam.',
+      'ICE: in Red Light you slide when you stop, so brake early.',
+      'TINY BEANS: everyone is small, so you are harder to hit and push.',
+      'BOUNTY: the leader wears a crown. Finish ahead of them for an extra point.',
+      'BIG HEADS is now in Last Man Standing too. Heads are easier to hit there, but headshots hurt less.']
+  ]},
   {version:'0.9.23 BETA',date:'31 December',small:[
     'Leaderboards: an empty board now says that rounds with only bots do not count.'
   ]},

@@ -10,7 +10,7 @@
 import {rnd,clamp} from './utils.js';
 import {G,players,aliveList} from './state.js';
 import {hill} from './hill-map.js';
-import {REACH,onTop,hillShove} from './hill.js';
+import {shoveReach,onTop,hillShove} from './hill.js';
 
 const SLIDE=19;                             /* metres a shove moves somebody, roughly */
 
@@ -57,7 +57,7 @@ function inReach(p){
   aliveList().forEach(function(q){
     if(q===p||q.shSafe>0||Math.abs(q.y-p.y)>1.2)return;
     var dx=q.x-p.x,dz=q.z-p.z,l=Math.hypot(dx,dz);
-    if(l>REACH*.86)return;
+    if(l>shoveReach()*.86)return;
     /* where they would end up: off the top is what counts, up on it helps them */
     var land=Math.hypot(q.x+dx/(l||1)*SLIDE,q.z+dz/(l||1)*SLIDE),up=onTop(q);
     if(land<hill.crown+.3&&(!up||p.id!==G.king))return;

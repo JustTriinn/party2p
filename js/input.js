@@ -13,6 +13,7 @@ import {hasRock} from './rocks.js';
 import {toggleHelp} from './help.js';
 import {hillOn} from './hill.js';
 import {givePress} from './give.js';
+import {rocketPress,rocketReady} from './race-twist.js';
 import {royaleAct,stockKey,setAim,aiming} from './royale.js';
 import {bagOpen,setBag,toggleBag,bagFreed} from './royale-bag.js';
 import {mouseEvent,mouseParts,mouseReset,mouseLock} from './mouse.js';
@@ -58,6 +59,7 @@ addEventListener('keydown',function(e){
     var ci=$('chatin');ci.classList.add('on');ci.focus();e.preventDefault();return;
   }
   if(k==='e'&&G.mode==='tag'&&G.screen==='hud'){if(!e.repeat)givePress();return;}
+  if(k==='e'&&rocketReady()&&G.screen==='hud'){rocketPress();return;}
   if(k==='t'&&armed()){if(!e.repeat)toggleBag();return;}
   if(k==='x'&&armed()){if(!e.repeat)stockKey();return;}
   if(armed()){
@@ -178,13 +180,13 @@ function touchEnd(){stickEnd();touch.lookId=null;touch.jumpHeld=false;touch.fire
   });
   f.addEventListener('pointermove',lookMove);
   ['pointerup','pointercancel','lostpointercapture'].forEach(function(t){f.addEventListener(t,function(){touch.fire=false;});});
-  [['giveBtn',givePress],['aimBtn',function(){setAim(!aiming);}],['duckBtn',function(){touch.crouch=!touch.crouch;}],['healBtn',function(){royaleAct('heal');}],['bagBtn',toggleBag],['stockBtn',stockKey],
+  [['giveBtn',givePress],['rocketBtn',rocketPress],['aimBtn',function(){setAim(!aiming);}],['duckBtn',function(){touch.crouch=!touch.crouch;}],['healBtn',function(){royaleAct('heal');}],['bagBtn',toggleBag],['stockBtn',stockKey],
     ['gunBtn',function(){royaleAct($('gunBtn').textContent==='TAKE'?'swap':'next');}]].forEach(function(b){
     $(b[0]).addEventListener('pointerdown',function(e){e.preventDefault();A.init();A.resume();b[1]();});
   });
   $('pauseTouch').addEventListener('click',function(){G.paused=true;showScreen('pause');});
   /* no magnifier, text selection or page gestures while playing */
-  [canvas,j,f,$('giveBtn'),$('duckBtn'),$('aimBtn'),$('bagBtn'),$('healBtn'),$('gunBtn'),$('stockBtn')].forEach(function(n){n.addEventListener('touchstart',function(e){if(G.screen==='hud')e.preventDefault();},{passive:false});});
+  [canvas,j,f,$('giveBtn'),$('rocketBtn'),$('duckBtn'),$('aimBtn'),$('bagBtn'),$('healBtn'),$('gunBtn'),$('stockBtn')].forEach(function(n){n.addEventListener('touchstart',function(e){if(G.screen==='hud')e.preventDefault();},{passive:false});});
   document.addEventListener('visibilitychange',function(){if(document.hidden)touchEnd();});
 })();
 /* Keep a phone's screen on: watching or waiting in the lobby involves no touching,

@@ -12,6 +12,7 @@ import {uTime} from './sky.js';
 import {stdA,soft} from './avatars.js';
 import {outline} from './outline.js';
 import {mates,bodyCol,viewer} from './teams.js';
+import {beanSize} from './twist.js';
 import {loadMap,rayWorld,heightAt,solidAt,houseAt,bushAt,zoneAt,HALF,CELL,VN,WALL,ROOM_H} from './royale-map.js';
 import {GUNS,heldGun,hiddenFrom,aimZoom,scopeView} from './royale.js';
 import {KINDS,ATTACH,onGun,maskAt,powerOf} from './attach.js';
@@ -528,7 +529,7 @@ export function tracer(p,shot){
   kit();
   var a=_a.set(shot.o[0],shot.o[1],shot.o[2]);
   if(p&&p.id===G.camTarget&&p.id===ME&&K.view.visible)K.vgun.localToWorld(a.set(0,shot.g==='smg'?-.01:.05,MUZZLE[shot.g]+(shot.q?.2:0)));
-  else if(p){var y=p.yaw*Math.PI/180;a.set(shot.o[0]+Math.sin(y)*.8-Math.cos(y)*.25,shot.o[1]-.45,shot.o[2]+Math.cos(y)*.8+Math.sin(y)*.25);}
+  else if(p){var y=p.yaw*Math.PI/180;var n=beanSize();a.set(shot.o[0]+(Math.sin(y)*.8-Math.cos(y)*.25)*n,shot.o[1]-.45*n,shot.o[2]+(Math.cos(y)*.8+Math.sin(y)*.25)*n);}
   var pow=p&&p.r&&powerOf({at:maskAt(p.r.x)}),col=pow?lin(pow.col).multiplyScalar(1.6):null;
   shot.e.forEach(function(e){
     trail[trN]={c:col,a:a.clone(),b:new THREE.Vector3(e[0],e[1],e[2]),t:shot.g==='sniper'?.28:.11,m:shot.g==='sniper'?.28:.11,w:(shot.g==='sniper'?.045:shot.g==='shotgun'?.014:shot.g==='battle'?.032:shot.g==='smg'?.015:.022)*(shot.q?.45:1)};

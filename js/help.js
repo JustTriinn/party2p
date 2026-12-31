@@ -6,6 +6,7 @@ import {$,el} from './utils.js';
 import {G,S,isOut} from './state.js';
 import {A} from './audio.js';
 import {setHelp} from './settings.js';
+import {rocketRound} from './race-twist.js';
 
 const MOVE=[['W A S D','move'],['SPACE','jump'],['SHIFT','sprint'],['C','crouch or slide']],
       REST=[['V','camera'],['ENTER','chat'],['TAB','scores'],['P','pause']],
@@ -13,6 +14,7 @@ const MOVE=[['W A S D','move'],['SPACE','jump'],['SHIFT','sprint'],['C','crouch 
   out:[['Q / E','switch player'],['← →','switch player'],['DRAG','look around'],['ENTER','chat'],['TAB','scores'],['P','pause']],
   all:MOVE.concat([['MOUSE','look'],['WHEEL','field of view']],REST),
   tag:MOVE.slice(0,3).concat([['C','crouch (hides name), slide'],['E','give the potato'],['CLICK / F','throw your rock']],REST),
+  rocket:MOVE.concat([['E','use your rocket']],REST),
   hill:MOVE.concat([['CLICK / F','shove']],REST),
   royale:MOVE.concat([['CLICK','shoot'],['RIGHT CLICK','aim'],['X','hit with your gun'],['R','reload'],['Q / WHEEL','switch gun'],
     ['E','pick up gun'],['T','inventory'],['F','heal']],REST)
@@ -20,7 +22,7 @@ const MOVE=[['W A S D','move'],['SPACE','jump'],['SHIFT','sprint'],['C','crouch 
 var shown='';
 /* every frame, so it only touches the page when the gamemode or the panel changes */
 export function helpHud(){
-  var list=isOut()?'out':KEYS[G.mode]?G.mode:'all',now=list+S.help;
+  var list=isOut()?'out':rocketRound()?'rocket':KEYS[G.mode]?G.mode:'all',now=list+S.help;
   if(now===shown)return;
   shown=now;
   $('help').classList.toggle('open',!!S.help);

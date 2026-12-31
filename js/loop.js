@@ -2,12 +2,13 @@
 import {PAL,DIFFS} from './constants.js';
 import {now,clamp,lerp,angLerp,rnd,pick,$,setText,setStyle} from './utils.js';
 import {onlineTick} from './online.js';
+import {friendsTick} from './friends.js';
 import {S,G,CAM,players,me,aliveList,partList,beans,IN,ME,inRound} from './state.js';
 import {NET,netSend,netBroadcast,netEvent,netShutdown,joinStatus,removeGuest} from './net.js';
 import {beginRound} from './match.js';
 import {countVotes,voteClock} from './vote.js';
 import {simMe,simBots,hostModes,issuePotato} from './sim.js';
-import {tileFx,trackFx,updatePadColors,lavaPlane,lavaU,beacon,beaconRing} from './world.js';
+import {tileFx,padFx,trackFx,updatePadColors,lavaPlane,lavaU,beacon,beaconRing} from './world.js';
 import {avatarUpdate} from './avatars.js';
 import {potatoUpdate} from './potato.js';
 import {confettiUpdate,burst} from './confetti.js';
@@ -23,6 +24,7 @@ import {addTotals} from './coins.js';
 import {shopTick} from './shop.js';
 import {royaleMe,royaleTick,royaleSnap} from './royale.js';
 import {raceClock} from './race.js';
+import {raceTwistTick} from './race-twist.js';
 import {hillTick,hillSnap} from './hill.js';
 import {hillFx} from './hill-look.js';
 import {giveTick} from './give.js';
@@ -31,6 +33,7 @@ import {raceFx} from './race-look.js';
 import {crazeTick} from './craze.js';
 import {bestTick} from './bests.js';
 import {twistPace} from './twist.js';
+import {rushTick,rushing,rushHeat} from './lava-twist.js';
 import {crazeFx} from './craze-look.js';
 import {royaleFx} from './royale-look.js';
 import {musicUpdate} from './music.js';
@@ -103,7 +106,7 @@ function tick(dt){
   }else if(G.phase==='play'&&!soloPause){
     if(G.mode==='race')raceClock(gdt);
     simMe(gdt);players.forEach(function(p){p.low=lerp(p.low,p.cr?1:0,clamp(gdt*13,0,1));});
-    slideTick();stepsTick(gdt);rocksTick(gdt);giveTick(gdt);crazeTick(gdt);bestTick(gdt);
+    slideTick();stepsTick(gdt);rocksTick(gdt);giveTick(gdt);crazeTick(gdt);bestTick(gdt);raceTwistTick(gdt);
     if(G.mode==='hill')hillTick(gdt);
     if(G.mode==='royale'){royaleTick(gdt);royaleMe(gdt);}
     if(NET.role==='host'){
@@ -122,7 +125,7 @@ function tick(dt){
         if(G.mode==='race')st.rt=+G.raceT.toFixed(3);
         if(G.mode==='hill')st.hl=hillSnap();
         if(G.mode==='royale')st.ry=royaleSnap();
-        if(G.mode==='lava')st.lh=+G.lavaH.toFixed(2);
+        if(G.mode==='lava'){st.lh=+G.lavaH.toFixed(2);st.lt=+G.lavaT.toFixed(2);}
         netBroadcast({t:'snap',ps:ps,st:st,tm:+G.timer.toFixed(1)});
       }
     }else{
@@ -179,17 +182,19 @@ function tick(dt){
   }
   players.forEach(function(p){avatarUpdate(p,dt);});shopTick(dt);
   tileFx(soloPause?0:gdt);   /* tiles must not fall while the game is paused */
+  padFx(soloPause?0:gdt);rushTick();
   trackFx(gdt);confettiUpdate(dt);
   DECOR.forEach(function(d){d.ang+=d.spin*dt;d.m.rotation.y=d.ang;d.m.position.y=d.y+Math.sin(now()*.5+d.bob)*(d.amp==null?.3:d.amp);});
   lavaU.uTime.value=now()%3600;
   if(G.mode==='lava'&&lavaPlane){
-    G.lavaH=lerp(G.lavaH,G.lavaTarget,clamp(dt*6,0,1));
+    /* a LAVA RUSH goes too fast to run behind on */
+    G.lavaH=lerp(G.lavaH,G.lavaTarget,clamp(dt*(rushing()?20:6),0,1));lavaU.uHot.value=rushHeat();
     lavaPlane.position.y=lavaU.uLava.value=G.lavaH;
-    lavaLight.position.set(0,G.lavaH+3,0);lavaLight.intensity=2.6;
+    lavaLight.position.set(0,G.lavaH+3,0);lavaLight.intensity=2.6+4*rushHeat();
     updatePadColors();
     if(beacon){beacon.material.opacity=.22+Math.sin(now()*2.4)*.12;beacon.rotation.y+=dt*.6;}
     if(beaconRing){beaconRing.material.opacity=.26+Math.sin(now()*2.4+1)*.14;beaconRing.rotation.z+=dt*.5;}
-    if(Math.random()<dt*10)burst(rnd(-15,15),G.lavaH+.1,rnd(-15,15),3,PAL.orange,1.6,3.2);
+    if(Math.random()<dt*(10+40*rushHeat()))burst(rnd(-15,15),G.lavaH+.1,rnd(-15,15),3,PAL.orange,1.6,3.2);
   }else lavaLight.intensity=0;
   cameraUpdate(dt);potatoUpdate(dt);rocksDraw();royaleFx(soloPause?0:gdt);raceFx();crazeFx(soloPause?0:gdt);hillFx(dt);updateLighting();
   if(G.screen==='hud')updateHUD();
@@ -212,7 +217,7 @@ function keepAlive(){
 var ticker=null;
 function hiddenTick(){
   if(!document.hidden)return;
-  onlineTick();
+  onlineTick();friendsTick();
   var t=performance.now(),left=Math.min((t-prevT)/1000,1);prevT=t;
   /* solo play is paused; and the last guest may leave while we are away */
   if(!(NET.role==='guest'?NET.welcomed:NET.conns.size))return;

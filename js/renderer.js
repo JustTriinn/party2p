@@ -63,7 +63,7 @@ export const lavaLight=new THREE.PointLight(lin(PAL.orange),0,46,2);scene.add(la
    (bloom), sun shafts (rays), and one last pass that adds them up and tone maps.
    graphics.js switches the parts on and off through fx. */
 export const Post={ok:false,gw:1,gh:1,   /* gw, gh: size of the glow */
-  fx:{ao:false,rays:false,bloom:true},gain:1,before:null,rtO:null,rtO2:null,rtR:null,ao:null,aoBlur:null,rays:null,rtS:null,rtA:null,rtB:null,qs:null,qc:null,quad:null,bright:null,blur:null,comp:null,w:1,h:1,bw:1,bh:1,
+  fx:{ao:false,rays:false,bloom:true},gain:1,dark:false,before:null,rtO:null,rtO2:null,rtR:null,ao:null,aoBlur:null,rays:null,rtS:null,rtA:null,rtB:null,qs:null,qc:null,quad:null,bright:null,blur:null,comp:null,w:1,h:1,bw:1,bh:1,
   init:function(){
     try{
       var pr=renderer.getPixelRatio();
@@ -165,6 +165,7 @@ export const Post={ok:false,gw:1,gh:1,   /* gw, gh: size of the glow */
   },
   /* where the sun sits on screen, and how strongly its shafts show (0 = not at all) */
   sunOnScreen:function(){
+    if(this.dark)return 0;
     var v=this.v||(this.v=new THREE.Vector3());
     camera.getWorldDirection(v);var f=v.dot(SUN);if(f<.25)return 0;
     v.copy(SUN).multiplyScalar(400).add(camera.position).project(camera);

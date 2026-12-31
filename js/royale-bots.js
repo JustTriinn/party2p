@@ -10,7 +10,7 @@
      sight = metres it notices people at
      push  = how eagerly it goes after fights and noise, 0 to 1
    State is p.rb, made anew each round. */
-import {twistSight} from './twist.js';
+import {twistSight,beanSize} from './twist.js';
 import {DIFFS} from './constants.js';
 import {clamp,rnd,pick,turnTo} from './utils.js';
 import {heapPush,heapPop} from './heap.js';
@@ -18,7 +18,7 @@ import {S,G,players,aliveList,LOW} from './state.js';
 import {stepPlayer} from './sim.js';
 import {crouchStep} from './slide.js';
 import {map,heightAt,solidAt,clearLine,zoneAt,HALF} from './royale-map.js';
-import {GUNS,STOCK,items,heldGun,eyeY,shoot,stockHit,startHeal,startReload,wants,hiddenFrom} from './royale.js';
+import {GUNS,STOCK,stockReach,items,heldGun,eyeY,shoot,stockHit,startHeal,startReload,wants,hiddenFrom} from './royale.js';
 import {ATTACH} from './attach.js';
 import {mates} from './teams.js';
 
@@ -163,13 +163,13 @@ function brawl(p,b,t,tl,dt){
 /* ---- senses ---- */
 function sees(p,q,d,b){
   /* busy finding a gun at first, so nobody is hunted down in the opening seconds */
-  var l=Math.hypot(q.x-p.x,q.z-p.z),far=d.sight*clamp(.3+G.zt/45,0,1)*twistSight()*(q.cr===1&&b.tgt!==q?.7:1),ey=eyeY(p);   /* crouched is harder to notice */
+  var l=Math.hypot(q.x-p.x,q.z-p.z),far=d.sight*clamp(.3+G.zt/45,0,1)*twistSight()*(q.cr===1&&b.tgt!==q?.7:1),ey=eyeY(p),k=beanSize();   /* crouched is harder to notice */
   if(l>(q.r.reveal>0?far*1.3:far)||hiddenFrom(q,p))return false;
   if(l>7&&b.tgt!==q){                      /* not behind its back */
     var a=Math.atan2(q.x-p.x,q.z-p.z)*180/Math.PI,o=Math.abs(turnTo(b.yaw,a));
     if(o>75)return false;
   }
-  return clearLine(p.x,ey,p.z,q.x,q.y+1-.3*q.low,q.z)||clearLine(p.x,ey,p.z,q.x,q.y+1.6-LOW*q.low,q.z);
+  return clearLine(p.x,ey,p.z,q.x,q.y+(1-.3*q.low)*k,q.z)||clearLine(p.x,ey,p.z,q.x,q.y+(1.6-LOW*q.low)*k,q.z);
 }
 export function botHurt(p,by){
   var b=p.rb;if(!b)return;
@@ -271,7 +271,7 @@ export function royaleBot(p,dt){
     var tl=Math.hypot(t.x-p.x,t.z-p.z);
     if(b.sees||b.lostT<.6){
       want=Math.atan2(t.x-p.x,t.z-p.z)*180/Math.PI;
-      pitch=Math.atan2(t.y+.95-.28*t.low-eyeY(p),Math.max(.3,tl))*180/Math.PI;
+      pitch=Math.atan2(t.y+(.95-.28*t.low)*beanSize()-eyeY(p),Math.max(.3,tl))*180/Math.PI;
     }
     if(out)dir=toZone(p,b,z,dt);
     else if(!loaded){
@@ -296,7 +296,7 @@ export function royaleBot(p,dt){
     if(t&&b.sees&&b.seen>d.react&&b.turnT<=.5){
       var off=Math.abs(turnTo(b.yaw,want));
       /* someone right in front of it: now and then a hit with its gun. Not at once, and it often doesn't think of it */
-      if(!s||tl>STOCK.reach-.3)b.stockT=Math.max(b.stockT,rnd(.25,.5));
+      if(!s||tl>stockReach()-.3)b.stockT=Math.max(b.stockT,rnd(.25,.5));
       else if(b.stockT<=0&&off<35&&r.shotT<=0){
         b.stockT=rnd(.7,1.5)*(1.5-d.push);
         if(Math.random()<.3+.4*d.push&&stockHit(p,want))b.restT=Math.max(b.restT,STOCK.rate);

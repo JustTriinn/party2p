@@ -3,7 +3,7 @@ import {lin,rnd} from './utils.js';
 import {scene} from './renderer.js';
 import {GEO} from './assets.js';
 import {rockGeo,rockMat} from './surfaces.js';
-import {addSky,addSea,addEmbers} from './sky.js';
+import {addSky,addSea,addEmbers,uDay} from './sky.js';
 
 /* moving pieces only: loop.js spins and bobs these */
 export const DECOR=[];
@@ -41,11 +41,11 @@ export const isles=new THREE.Group();
     }
   }
   var cm=new THREE.ShaderMaterial({fog:false,
-    uniforms:{lit:{value:lin('#ffe0cf')},shade:{value:lin('#9d86b4')},sun:{value:new THREE.Vector3(26,22,16).normalize()}},
+    uniforms:{uDay:uDay,lit:{value:lin('#ffe0cf')},shade:{value:lin('#9d86b4')},sun:{value:new THREE.Vector3(26,22,16).normalize()}},
     vertexShader:'varying vec3 vN; varying float vY; void main(){ mat4 m=modelMatrix*instanceMatrix; vN=normalize(mat3(m)*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2])))); vY=position.y; gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.0); }',
-    fragmentShader:['uniform vec3 lit,shade,sun; varying vec3 vN; varying float vY;',
+    fragmentShader:['uniform float uDay; uniform vec3 lit,shade,sun; varying vec3 vN; varying float vY;',
       'void main(){ float k=smoothstep(-.35,.85,dot(normalize(vN),sun))*.75+smoothstep(-.4,.4,vY)*.25;',
-      ' gl_FragColor=vec4(mix(shade,lit,k)*.86,1.0);',
+      ' gl_FragColor=vec4(mix(shade,lit,k)*.86*uDay,1.0);',
       ' #include <tonemapping_fragment>',' #include <encodings_fragment>','}'].join('\n')});
   var cl=new THREE.InstancedMesh(GEO.sphere,cm,puffs.length);q.identity();
   puffs.forEach(function(p,i){cl.setMatrixAt(i,m4.compose(v.set(p[0],p[1],p[2]),q,s.set(p[3],p[4],p[5])));});

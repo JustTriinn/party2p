@@ -30,6 +30,7 @@ import {lavaNav} from './sim.js';
 import {potatoNav} from './potato-nav.js';
 import {crazeTakeOver} from './craze.js';
 import {royaleTakeOver,myKit} from './royale.js';
+import {twistGrace} from './twist.js';
 import {toast,announce,refreshLobby,refreshPause,hostButtons,leaveToMenu,goMenu,showScreen} from './ui.js';
 
 const HOLD=7,          /* seconds the game waits for everyone to be back */
@@ -192,6 +193,7 @@ function welcomeBack(c,d){
       var r=d.round;
       G.phase=d.phase;if(d.phase==='countdown')G.cd=r.cd;
       players.forEach(function(p){if(!p.spec){p.alive=r.alive.indexOf(p.id)>=0;p.finished=r.fin.indexOf(p.id)>=0;}});
+      G.lavaT=r.lt||0;G.padT=r.pt||{};
       G.holder=r.holder;G.passCd=r.passCd||0;G.fuse=r.fuse;G.timer=r.timer;
       if(r.ph!==G.ph){G.ph=r.ph;statuePhase(G.ph);}
     }else if(d.phase==='vote'){if(!here)handleEvent({k:'start',order:d.order});}   /* I missed the start; takeBallot() below opens the vote */
@@ -246,9 +248,9 @@ function takeRules(){
   var d=DIFFS[S.diff];
   G.finishN=partList().filter(function(p){return p.finished;}).length;G.ending=0;G.snapT=0;
   players.forEach(function(p){
-    if(p.bot){p.x=p.tx;p.y=p.ty;p.z=p.tz;p.vx=p.vz=p.vy=0;p.grounded=true;p.rb=p.pb=null;p.ak=p.ak2=-1;}
+    if(p.bot){p.x=p.tx;p.y=p.ty;p.z=p.tz;p.vx=p.vz=p.vy=0;p.grounded=true;p.sec=-1;p.rb=p.pb=null;p.ak=p.ak2=-1;}
   });
-  if(G.mode==='freeze'){G.phT=G.ph===1?.7:G.ph===2?rnd(d.rr[0],d.rr[1]):rnd(d.gr[0],d.gr[1]);G.graceT=d.grace;}
+  if(G.mode==='freeze'){G.phT=G.ph===1?.7:G.ph===2?rnd(d.rr[0],d.rr[1]):rnd(d.gr[0],d.gr[1]);G.graceT=d.grace+twistGrace();}
   else if(G.mode==='tag'){
     potatoNav();
     /* the snapshots only said which rocks were gone, not for how long */

@@ -10,6 +10,7 @@ import {NET,netSend,netShutdown,updateNetChip,kickGuest} from './net.js';
 import {GFX} from './graphics.js';
 import {resolveSpectate,spectateList} from './spectate.js';
 import {raceOrder,raceLeft,timeText,tookSwim} from './race.js';
+import {raceTwistHud,rocketReady,rocketTip} from './race-twist.js';
 import {roundCoins,matchCoins,bonusCoins,goalCoins,newMatch,rateText,winBonus,COIN_TIE} from './coins.js';
 import {betCheck,drawBet,betReset,betResult,betWarning} from './bet.js';
 import {shopLeft} from './shop.js';
@@ -26,16 +27,19 @@ import {buildNews} from './changelog.js';
 import {showGoals,showRoundGoal,goalsHud,goalNote} from './goals.js';
 import {showStats,hasKda} from './stats.js';
 import {showBoard} from './board.js';
+import {showFriends,friendCall} from './friends.js';
 import {royaleHud} from './royale-hud.js';
 import {promote,handOff} from './handover.js';
+import {rushing,rushText} from './lava-twist.js';
+import {crowned} from './bounty.js';
 import {setTwist,twistName,twistText,twistTag} from './twist.js';
 import {bodyCol,teamOf,teamName,matesAlive} from './teams.js';
 import {voting,showVote} from './vote.js';
 import {ON} from './portal.js';
 import {clean} from './clean.js';
 
-export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',setBack:'menu',setPane:'paneGame',shopBack:'menu',goalBack:'menu'};
-var SCREENS=['menu','news','board','stats','goals','quick','howto','join','servers','lobby','vote','results','podium','pause','settings','shop','bet'];
+export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',setBack:'menu',setPane:'paneGame',shopBack:'menu',goalBack:'menu',friendBack:'menu'};
+var SCREENS=['menu','news','board','stats','goals','quick','howto','join','servers','lobby','vote','results','podium','pause','settings','shop','bet','friends'];
 /* A PAL colour as its CSS variable, so the menus show their muted version of it */
 export function tone(col){for(var k in PAL)if(PAL[k]===col)return 'var(--'+k+')';return col;}
 export function showScreen(name){
@@ -45,7 +49,7 @@ export function showScreen(name){
   $('hud').classList.toggle('on',hudOn);
   if(name!=='shop')shopLeft();
   $('coinChip').disabled=['menu','lobby'].indexOf(name)<0;
-  $('goalChip').hidden=$('coinChip').disabled;
+  $('goalChip').hidden=$('coinChip').disabled;$('friendChip').hidden=name!=='lobby';
   $('chatwrap').classList.toggle('on',hudOn||['lobby','vote','results','podium'].indexOf(name)>=0);
   $('scoreboard').classList.remove('on');
   if(!hudOn)$('deadBanner').classList.remove('on');
@@ -53,6 +57,8 @@ export function showScreen(name){
   if(name==='news')buildNews();
   if(name==='stats')showStats();
   if(name==='board')showBoard();
+  if(name==='friends')showFriends();
+  friendCall();
   if(['menu','lobby','goals'].indexOf(name)>=0)showGoals();
   if(name==='results')buildResults();
   if(name==='podium')buildPodium();
@@ -80,7 +86,7 @@ export function fitScreen(){
   /* the on-screen keyboard shrinks the page too; leave the menu alone while typing */
   if(!card||/^text$/.test(document.activeElement.type||''))return;
   card.style.zoom='';
-  if(G.screen==='news'||G.screen==='board')return;   /* long lists: keep the text at its size */
+  if(['news','board','friends'].indexOf(G.screen)>=0)return;   /* long lists: keep the text at its size */
   if(G.screen==='shop'&&innerHeight>innerWidth)return;   /* leave room for the bean above it */
   var c=getComputedStyle(s),room=s.clientHeight-parseFloat(c.paddingTop)-parseFloat(c.paddingBottom);
   if(!(room>0))return;
@@ -269,6 +275,8 @@ export function buildResults(){
     if(!dnf&&r[1]>3)md.style.color='var(--ink)';
     row.appendChild(md);
     row.appendChild(el('div','nm',(p?p.name:r[0])+(r[0]===ME?' (you)':'')));
+    if(crowned(p)){var cr=el('span','tag host','♛');cr.title='Led the match and wore the crown';row.appendChild(cr);}
+    if(r[5]>0){var bt=el('span','tag host','BOUNTY +'+r[5]);bt.title='Finished ahead of the crown';row.appendChild(bt);}
     if(teamOf(p)>=0){row.style.boxShadow='inset 6px 0 '+bodyCol(p);row.title=teamName(p)+' team';}
     if(r[4]>=0&&r[4]!=null)row.appendChild(el('div','tot time',timeText(r[4])));
     if(G.mode==='royale'&&p&&p.r)row.appendChild(kda([p.r.kills,null,p.r.helps]));
@@ -419,7 +427,7 @@ export function updateHUD(){
   if(G.mode==='freeze'&&!out&&p)sub+=p.finished?' · SAFE':' · '+Math.max(0,Math.ceil(GOAL_Z-p.z))+'m to go';
   if(G.mode==='lava'){
     var wp=players.get(G.camTarget)||p,height=wp?wp.y:0;
-    sub='Lava '+G.lavaH.toFixed(1)+'m · '+(out?'watching':'you')+' '+height.toFixed(1)+'m · '+Math.max(0,height-G.lavaH).toFixed(1)+'m clearance';
+    sub=(rushing()&&G.phase==='play'?rushText():'')+'Lava '+G.lavaH.toFixed(1)+'m · '+(out?'watching':'you')+' '+height.toFixed(1)+'m · '+Math.max(0,height-G.lavaH).toFixed(1)+'m clearance';
   }
   sub=crazeHud()||sub;
   if(roy)sub=roy.sub;
@@ -433,8 +441,8 @@ export function updateHUD(){
     var who=players.get(G.camTarget)||p,order=raceOrder();
     alive=order.filter(function(q){return q.finished;}).length+' / '+order.length+' finished';
     if(who)sub=who.finished?'Finished #'+who.place+' · '+(G.timer>0?'the others have '+Math.ceil(G.timer)+'s':''):
-      ordinal(order.indexOf(who)+1)+' of '+order.length+' · '+Math.ceil(raceLeft(who))+'m to go';
-    if(tookSwim())announce('SPLASH! BACK TO THE START',PAL.red);
+      ordinal(order.indexOf(who)+1)+' of '+order.length+' · '+Math.ceil(raceLeft(who))+'m to go'+raceTwistHud(who);
+    var swam=tookSwim();if(swam)announce(swam+' BACK TO THE START',PAL.red);
   }
   var top=G.mode==='hill'?hillHud(p,out):null;
   if(top){sub=top.sub;alive=top.top+' · '+partList().length+' players';}   /* nobody goes out here */
@@ -462,7 +470,7 @@ export function updateHUD(){
   $('hFuse').classList.toggle('on',!!top||G.mode==='tag');
   /* the button that hands it over: there while you hold it, lit when someone is in reach */
   var got=giveTo(),hold=G.mode==='tag'&&G.phase==='play'&&!!h&&h.id===ME&&!out;
-  setText($('giveTip'),got?(isTouch()?'GIVE to ':'E — give to ')+got.name:shoveTip());
+  setText($('giveTip'),got?(isTouch()?'GIVE to ':'E — give to ')+got.name:rocketTip()||shoveTip());
   /* held too long: the screen pulses twice a second, never fast enough to strobe, and the text
      grows. Steady for those who asked their device for less motion */
   var rush=out?0:hurry(),beat=calm.matches?.6:.5-.5*Math.cos((rush-1)*Math.PI*4);
@@ -471,6 +479,7 @@ export function updateHUD(){
   setStyle($('rushTxt'),'transform','translate(-50%,-50%) scale('+(1+.09*Math.min(5,Math.max(0,rush-1))+(calm.matches?0:.06*beat)).toFixed(3)+')');
   $('ui').classList.toggle('duck',G.mode!=='royale'&&!out);   /* last man standing places its own buttons */
   if(G.mode!=='royale'&&p)$('duckBtn').classList.toggle('held',p.cr>0);
+  $('ui').classList.toggle('rocketed',rocketReady());
   $('ui').classList.toggle('hot',hold);$('giveBtn').classList.toggle('ready',!!got);
   setText($('hSub'),sub);
   setText($('hAlive'),left?'':alive);   /* last man standing and TNT Run say it in the big number */
@@ -490,7 +499,7 @@ export function updateHUD(){
     r.classList.toggle('dead',!q.alive);
     r.classList.toggle('watched',out&&q.id===G.camTarget);
     setStyle(r.children[0],'background',q.alive?bodyCol(q):PAL.line);
-    setText(r.children[1],q.name+(q.id===ME?' •':''));
+    setText(r.children[1],(crowned(q)?'♛ ':'')+q.name+(q.id===ME?' •':''));
     setText(r.children[2],top?secs(q):q.score);
   });
   if($('scoreboard').classList.contains('on')){
@@ -507,7 +516,7 @@ export function updateHUD(){
       r.classList.toggle('me',q.id===ME);
       setStyle(r.children[0],'background',bodyCol(q));setStyle(r.children[0],'color',digits(bodyCol(q)));
       setText(r.children[0],'#'+(i+1));
-      setText(r.children[1],q.name+(q.id===ME?' (you)':''));
+      setText(r.children[1],(crowned(q)?'♛ ':'')+q.name+(q.id===ME?' (you)':''));
       setText(r.lastChild,q.score+' pts');
       if(kd)q.kda.forEach(function(n,j){setText(r.children[2].children[j].lastChild,String(n));});
     });
