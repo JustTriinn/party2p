@@ -71,6 +71,7 @@ export function fitScreen(){
   /* the on-screen keyboard shrinks the page too; leave the menu alone while typing */
   if(!card||/^text$/.test(document.activeElement.type||''))return;
   card.style.zoom='';
+  if(G.screen==='news')return;            /* a list that folds out: keep the text at its size */
   if(G.screen==='shop'&&innerHeight>innerWidth)return;   /* leave room for the bean above it */
   var c=getComputedStyle(s),room=s.clientHeight-parseFloat(c.paddingTop)-parseFloat(c.paddingBottom);
   if(!(room>0))return;
