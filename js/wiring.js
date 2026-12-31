@@ -1,7 +1,7 @@
 /* party2p — wiring module (split from the original single-file build) */
 import {PAL,PCOLS,MKEYS,MODES,CHAOS_BOTS,MANY_BOTS} from './constants.js';
 import {$,clamp,el,isTouch,shuffled} from './utils.js';
-import {S,G,players,realPlayers,me,inRound,isChaos,allModes} from './state.js';
+import {S,G,players,realPlayers,me,inRound,isChaos,allModes,setName} from './state.js';
 import {A} from './audio.js';
 import {NET,netSend,netShutdown,netEvent,broadcastRoster,broadcastSettings,hostParty,joinParty,joinStatus} from './net.js';
 import {cycleSpectate} from './spectate.js';
@@ -19,15 +19,8 @@ import {spinGoals,spinOff} from './goals.js';
 import {quickPlay,quickBots,quickCancel} from './quick.js';
 import {invite,copyText} from './invite.js';
 import {ON} from './portal.js';
-import {cleanName} from './clean.js';
 
-export function applyName(){
-  var v=$('myName').value.trim().slice(0,14);if(!v)return;
-  S.name=v;var p=me();if(!p)return;
-  p.name=cleanName(v);refreshName(p);
-  if(NET.role==='host'){broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
-  else if(NET.role==='guest')netSend(NET.hostConn,{t:'ev',k:'setname',n:v});
-}
+export function applyName(){$('playName').value=setName($('playName').value);}
 export function setColor(i){
   S.col=PCOLS[i];var p=me();if(!p)return;
   p.col=PCOLS[i];refreshName(p);
@@ -42,7 +35,8 @@ export function resume(){G.paused=false;showScreen('hud');}
 export function doJoin(){
   var code=$('joinCode').value.trim().toUpperCase();
   if(code.length!==5){joinStatus('Codes are exactly 5 characters, e.g. K7QMX.',true);return;}
-  var nm=$('joinName').value.trim().slice(0,14);if(nm)S.name=nm;
+  /* only there for someone who came by an invite link and has no name yet */
+  if(!$('joinNameField').hidden)$('playName').value=setName($('joinName').value);
   joinParty(code);
 }
 /* a row of buttons to choose from: pick gets the data-<key> of the one clicked */
@@ -60,7 +54,7 @@ export function bindUI(){
   click('btnSolo',function(){hostParty(true);});
   click('btnHost',function(){hostParty(false);});
   click('btnJoin',function(){
-    $('joinName').value=S.name;$('joinCode').value='';
+    $('joinNameField').hidden=true;$('joinCode').value='';
     joinStatus('Peer-to-peer over WebRTC. Both players need internet for the handshake; after that game data flows directly between you.');
     showScreen('join');setTimeout(function(){$('joinCode').focus();},80);
   });
@@ -68,17 +62,15 @@ export function bindUI(){
   var stopServers=null;
   function leaveServers(){
     if(stopServers){stopServers();stopServers=null;}
-    var nm=$('srvName').value.trim().slice(0,14);if(nm)S.name=nm;
   }
   function joinServer(code){
     A.init();A.resume();A.sfx('click');
     leaveServers();
-    $('joinCode').value=code;$('joinName').value=S.name;
+    $('joinCode').value=code;$('joinNameField').hidden=true;
     showScreen('join');
     joinParty(code);
   }
   click('btnServers',function(){
-    $('srvName').value=S.name;
     if(stopServers)stopServers();
     var since=Date.now();
     showScreen('servers');
@@ -155,8 +147,7 @@ export function bindUI(){
   click('btnBet',openBet);click('btnBetBack',function(){showScreen('lobby');});
   choices('diffSeg','d',function(v){S.diff=v;broadcastSettings();});
   click('btnReady',function(){var p=me();if(!p)return;p.ready=!p.ready;netSend(NET.hostConn,{t:'ev',k:'ready',v:p.ready});refreshLobby();});
-  $('myName').addEventListener('change',applyName);
-  $('myName').addEventListener('blur',applyName);
+  $('playName').addEventListener('change',applyName);
   click('btnAgain',function(){startMatch(true);});
   click('btnToLobby',function(){if(NET.role==='host'){syncBots();netEvent('lobby');broadcastRoster();}});
   click('btnPodLeave',leaveToMenu);

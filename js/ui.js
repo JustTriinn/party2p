@@ -10,7 +10,7 @@ import {NET,netSend,netShutdown,updateNetChip,kickGuest} from './net.js';
 import {GFX} from './graphics.js';
 import {resolveSpectate,spectateList} from './spectate.js';
 import {raceOrder,raceLeft,timeText,tookSwim} from './race.js';
-import {roundCoins,matchCoins,newMatch,rateText,winBonus,COIN_TIE} from './coins.js';
+import {roundCoins,matchCoins,bonusCoins,goalCoins,newMatch,rateText,winBonus,COIN_TIE} from './coins.js';
 import {betCheck,drawBet,betReset,betResult,betWarning} from './bet.js';
 import {shopLeft} from './shop.js';
 import {prizeReset} from './prizes.js';
@@ -182,7 +182,7 @@ export function refreshLobby(){
   var rate=rateText(order,Array.from(players.keys()));
   $('coinRate').textContent=rate;
   var p=me();
-  if(p){$('myName').value=p.name;$('btnReady').textContent=p.ready?'READY ✓':'READY UP';
+  if(p){$('btnReady').textContent=p.ready?'READY ✓':'READY UP';
     $('btnReady').className='btn wide '+(p.ready?'a':'v');}
   Array.from($('swatches').children).forEach(function(b,i){b.classList.toggle('on',PCOLS[i]===S.col);});
   $('guestSummary').innerHTML='Difficulty <b style="color:var(--magenta)">'+S.diff+'</b> · Rounds <b style="color:var(--cyan)">'+S.rounds+
@@ -236,6 +236,12 @@ export function renderServers(list,onJoin,state){
   if(was!==srvRows.size&&G.screen==='servers')fitScreen();
 }
 function coinTag(n){var c=el('span','coins','+'+n);c.prepend(el('i','coin'));c.title=n+' coins earned';return c;}
+/* the whole match on the podium; for a winner the rounds and the bonus apart: 84 + 50 */
+function matchTag(id){
+  var all=matchCoins(id),win=bonusCoins(id),c=coinTag(all);
+  if(win){c.lastChild.textContent=(all-win)+' + '+win;c.title=all+' coins earned: '+(all-win)+' in the rounds, '+win+' for winning';}
+  return c;
+}
 function medalColor(pl){return pl===1?PAL.amber:pl===2?PAL.cyan:pl===3?PAL.magenta:PAL.line;}
 /* dark digits on a light square, light digits on a dark one */
 function digits(hex){
@@ -280,7 +286,21 @@ export function buildPodium(){
   });
   if(champs.length)line.append((champs.length>1?' share the win with ':' wins the party with ')+rows[0][1]+' points.');
   if(winBonus(rows,ME)===COIN_TIE)line.append(champs.length>1?' Half the win bonus each.':' You tied with a bot, so half the win bonus.');
-  if(matchCoins(ME)){line.append(' You earned ',coinTag(matchCoins(ME)));}
+  /* your own: everything your wallet got from the match but the bet, so goals too (only you know
+     yours). In one piece, so that it moves to the next line as a whole */
+  var win=bonusCoins(ME),goals=goalCoins(),all=matchCoins(ME)+goals;
+  if(all){
+    var own=el('span');own.style.display='inline-block';
+    own.append('You earned ',coinTag(all));
+    if(win||goals){
+      var parts=[(all-win-goals)+' in rounds'];
+      if(win)parts.push(win+' for winning');
+      if(goals)parts.push(goals+' from goals');
+      own.append(' ('+parts.join(' + ')+')');
+    }
+    own.append('.');
+    line.append(' ',own);
+  }
   line.append(betResult());
   var g=$('podGrid');g.innerHTML='';g.classList.toggle('many',rows.length>10);
   rows.forEach(function(r,i){
@@ -288,7 +308,7 @@ export function buildPodium(){
     c.appendChild(el('b',null,'#'+(won.indexOf(r[0])>=0?1:i+1)));
     c.appendChild(el('span','pts',r[1]));
     c.appendChild(el('span','nm',p?p.name:r[0]));
-    if(matchCoins(r[0]))c.appendChild(coinTag(matchCoins(r[0])));
+    if(matchCoins(r[0]))c.appendChild(matchTag(r[0]));
     if(won.indexOf(r[0])>=0)c.style.borderColor=tone(PAL.amber);
     if(r[0]===ME)c.style.background='var(--me)';
     g.appendChild(c);
@@ -309,7 +329,7 @@ export function refreshPause(){
 /* the SOUND button and the volume sliders (settings, lobby) show the same thing: muted is 0 */
 export function refreshSound(){
   var b=$('muteBtn'),v=A.muted?0:Math.round(A.volume*100);
-  b.textContent=A.muted?'SOUND: OFF':'SOUND: ON';b.classList.toggle('off',A.muted);
+  b.textContent=b.title=A.muted?'SOUND: OFF':'SOUND: ON';   /* in a round only an icon shows */b.classList.toggle('off',A.muted);
   [['vol',v],['mus',Math.round(A.musicVol*100)],['sfx',Math.round(A.sfxVol*100)]].forEach(function(r){
     [r[0],'lob'+r[0][0].toUpperCase()+r[0].slice(1)].forEach(function(id){$(id+'Range').value=r[1];$(id+'Val').textContent=r[1];});
   });
@@ -385,8 +405,13 @@ export function updateHUD(){
   setText($('hTwist'),twistTag());
   $('ui').classList.toggle('titled',G.phase==='countdown');
   var t=Math.max(0,G.timer),tEl=$('hTimer');
-  setText(tEl,roy?roy.left:Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'));
-  tEl.classList.toggle('low',!roy&&t<10);
+  /* TNT Run shows who is left where the clock would be; its rounds end long before it runs out.
+     Hot Potato shows the potato's own countdown there, red for the last 3 seconds */
+  var left=roy?roy.left:G.mode==='tile'?aliveList().length+' / '+partList().length+' LEFT':'';
+  var potato=G.mode==='tag',fuse=potato&&G.holder&&players.get(G.holder)?Math.max(0,Math.ceil(G.fuse)):null;
+  setText(tEl,potato?(fuse===null?'–':fuse+'s'):left||Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'));
+  tEl.classList.toggle('low',potato?fuse!==null&&fuse<=3:!left&&t<10);
+  $('ui').classList.toggle('potato',potato);
   var sub=m.tag,p=me(),out=isOut();
   if(G.mode==='freeze')sub=['GREEN — RUN!','TURNING…','RED — FREEZE!'][G.ph];
   if(G.mode==='freeze'&&!out&&p)sub+=p.finished?' · SAFE':' · '+Math.max(0,Math.ceil(GOAL_Z-p.z))+'m to go';
@@ -396,7 +421,7 @@ export function updateHUD(){
   }
   sub=crazeHud()||sub;
   if(roy)sub=roy.sub;
-  var alive=aliveList().length+' alive';
+  var alive=aliveList().length+' / '+partList().length+' alive';
   if(G.mode==='lava'){
     var home=partList().filter(function(q){return q.finished;}).length;
     if(home)alive=home+' at the top · '+alive;
@@ -404,18 +429,18 @@ export function updateHUD(){
   }
   if(G.mode==='race'){
     var who=players.get(G.camTarget)||p,order=raceOrder();
-    alive=order.filter(function(q){return q.finished;}).length+'/'+order.length+' finished';
+    alive=order.filter(function(q){return q.finished;}).length+' / '+order.length+' finished';
     if(who)sub=who.finished?'Finished #'+who.place+' · '+(G.timer>0?'the others have '+Math.ceil(G.timer)+'s':''):
       ordinal(order.indexOf(who)+1)+' of '+order.length+' · '+Math.ceil(raceLeft(who))+'m to go';
     if(tookSwim())announce('SPLASH! BACK TO THE START',PAL.red);
   }
   var top=G.mode==='hill'?hillHud(p,out):null;
-  if(top){sub=top.sub;alive=top.top;}
+  if(top){sub=top.sub;alive=top.top+' · '+partList().length+' players';}   /* nobody goes out here */
   if(out&&!(roy&&matesAlive().length))sub=(p&&!p.alive&&!p.spec)?'Eliminated · spectating':'Spectating · you join next round';
   var h=G.holder?players.get(G.holder):null;
   if(G.mode==='tag'&&h){
     var mine=h.id===ME,low=tagUnder(h.ry),eye=players.get(G.camTarget),mylow=!!eye&&tagUnder(eye.ry);
-    setText($('hHolder'),(mine?'You have':h.name+' has')+' the potato · '+Math.max(0,Math.ceil(G.fuse))+'s'+
+    setText($('hHolder'),(mine?'You have':h.name+' has')+' the potato'+
       (mine||low===mylow?'':low?' · UNDERGROUND':' · ABOVE GROUND'));
     if(!out){
       sub=!mine?(p&&blastHits(h,p)?'IN THE BLAST RING — get away from ':'Keep away from ')+h.name:G.passCd>0?'You can pass in '+G.passCd.toFixed(1)+'s':
@@ -426,9 +451,13 @@ export function updateHUD(){
       else if(rock)sub+=' · '+(isTouch()?'THROW':'CLICK')+' to throw your rock';
     }
     setStyle($('hFuse').firstChild,'transform','scaleX('+clamp(G.fuse/Math.max(1,G.tt),0,1).toFixed(3)+')');
-  }else setText($('hHolder'),top?top.holder:'');
+  }else{
+    /* between two potatoes the line and the bar stay, so that the box keeps its size */
+    setText($('hHolder'),top?top.holder:G.mode==='tag'?'\u00a0':'');
+    if(G.mode==='tag')setStyle($('hFuse').firstChild,'transform','scaleX(0)');
+  }
   if(top)setStyle($('hFuse').firstChild,'transform','scaleX('+top.bar.toFixed(3)+')');
-  $('hFuse').classList.toggle('on',!!top||(G.mode==='tag'&&!!h));
+  $('hFuse').classList.toggle('on',!!top||G.mode==='tag');
   /* the button that hands it over: there while you hold it, lit when someone is in reach */
   var got=giveTo(),hold=G.mode==='tag'&&G.phase==='play'&&!!h&&h.id===ME&&!out;
   setText($('giveTip'),got?(isTouch()?'GIVE to ':'E — give to ')+got.name:shoveTip());
@@ -442,8 +471,7 @@ export function updateHUD(){
   if(G.mode!=='royale'&&p)$('duckBtn').classList.toggle('held',p.cr>0);
   $('ui').classList.toggle('hot',hold);$('giveBtn').classList.toggle('ready',!!got);
   setText($('hSub'),sub);
-  setText($('hAlive'),alive+' · '+players.size+' players');
-  setText($('hRole'),NET.role==='host'?(NET.code?'HOST · '+NET.code:'SOLO HOST'):'GUEST · '+NET.code);
+  setText($('hAlive'),left?'':alive);   /* last man standing and TNT Run say it in the big number */
   var ranked=partList().sort(function(a,b){return b.score-a.score||a.bot-b.bot;}),box=$('sbRows');
   /* the corner list has room for the best ones, you, and whoever you watch; TAB shows all */
   var room=isTouch()?8:15,list=top?hillOrder():ranked;

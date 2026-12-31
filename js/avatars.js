@@ -19,6 +19,9 @@ export const AGEO={
   ring:new THREE.TorusGeometry(.5,.12,12,30)
 };
 var CREAM='#d9cfc4';
+/* The hood and the face plate cut into each other at a flat angle, so the edge of the face
+   follows their facets. Finer balls with the poles facing front keep that edge smooth. */
+var HEAD=new THREE.SphereGeometry(.5,48,32).rotateX(Math.PI/2);
 export const SHOP_ID='SHOP';   /* the bean that tries on clothes, see shop.js */
 /* Pull player colours toward a softer, less saturated tone for avatar bodies. */
 var softened={};
@@ -113,8 +116,8 @@ export function buildAvatar(p){
   mesh(GEO.rbox,stdA('#ffc15e',.35),0,.60,.325,.13,.11,.05,up.in);
   /* hood in the player's colour around a cream face, with eyes, catchlights,
      cheeks and a little smile */
-  var head=mesh(GEO.sphere,stdA(col,.42),0,1.44,0,.88,.86,.86,hd.in);head.castShadow=true;
-  mesh(GEO.sphere,stdA(CREAM,.45),0,1.42,.115,.70,.64,.66,hd.in);
+  var head=mesh(HEAD,stdA(col,.42),0,1.44,0,.88,.86,.86,hd.in);head.castShadow=true;
+  mesh(HEAD,stdA(CREAM,.45),0,1.42,.115,.70,.64,.66,hd.in);
   var eyes=[];
   [-1,1].forEach(function(sx){
     eyes.push(mesh(GEO.sphere,stdA(PAL.deep,.25),sx*.135,1.46,.415,.12,.18,.07,hd.in));

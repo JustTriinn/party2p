@@ -21,6 +21,7 @@ import {NET,netSend,netShutdown,netBroadcast,netRelease,newPeer,newDoor,hostId,c
 import {relayBase,relayGuestSide,dropSession,h36} from './relay.js';
 import {delistParty} from './lobby.js';
 import {handleEvent} from './events.js';
+import {setTotals} from './coins.js';
 import {lobbyAvatars} from './avatars.js';
 import {statuePhase} from './world.js';
 import {syncBots,checkEnd} from './match.js';
@@ -194,7 +195,7 @@ function welcomeBack(c,d){
       G.holder=r.holder;G.passCd=r.passCd||0;G.fuse=r.fuse;G.timer=r.timer;
       if(r.ph!==G.ph){G.ph=r.ph;statuePhase(G.ph);}
     }else if(d.phase==='vote'){if(!here)handleEvent({k:'start',order:d.order});}   /* I missed the start; takeBallot() below opens the vote */
-    else if(!here||(d.idx!==G.ridx&&d.phase!=='lobby'))handleEvent(d.phase!=='lobby'&&d.last||{k:'lobby'});
+    else if(!here||(d.idx!==G.ridx&&d.phase!=='lobby')){handleEvent(d.phase!=='lobby'&&d.last||{k:'lobby'});setTotals(d.roster);}
     refreshLobby();if(G.phase==='lobby')lobbyAvatars();
   }
   if(d.re){

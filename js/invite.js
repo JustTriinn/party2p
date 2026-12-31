@@ -1,8 +1,8 @@
 /* party2p — invite links: <game address>?join=CODE opens straight into that lobby */
 import {$,isTouch} from './utils.js';
-import {S,G} from './state.js';
+import {G,savedName} from './state.js';
 import {PAL} from './constants.js';
-import {NET,joinParty} from './net.js';
+import {NET,joinParty,joinStatus} from './net.js';
 import {showScreen,toast} from './ui.js';
 import {ON,ready,portalLink,invitedTo} from './portal.js';
 
@@ -43,6 +43,10 @@ export function openInvite(){
 }
 function joinInvite(code){
   code=String(code).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
-  $('joinCode').value=code;$('joinName').value=S.name;
-  showScreen('join');joinParty(code);
+  /* the link skips the menu, so without a name we ask here first. Not on CrazyGames,
+     where an invited player goes straight in */
+  var ask=!ON&&!savedName();
+  $('joinCode').value=code;$('joinName').value='';$('joinNameField').hidden=!ask;
+  showScreen('join');
+  if(ask)joinStatus('Pick a name if you like, then press CONNECT.');else joinParty(code);
 }

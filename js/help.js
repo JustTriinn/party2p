@@ -14,7 +14,7 @@ const MOVE=[['W A S D','move'],['SPACE','jump'],['SHIFT','sprint'],['C','crouch 
   all:MOVE.concat([['MOUSE','look'],['WHEEL','field of view']],REST),
   tag:MOVE.slice(0,3).concat([['C','crouch (hides name), slide'],['E','give the potato'],['CLICK / F','throw your rock']],REST),
   hill:MOVE.concat([['CLICK / F','shove']],REST),
-  royale:MOVE.concat([['CLICK','shoot'],['RIGHT CLICK','aim'],['R','reload'],['Q / WHEEL','switch gun'],
+  royale:MOVE.concat([['CLICK','shoot'],['RIGHT CLICK','aim'],['X','hit with your gun'],['R','reload'],['Q / WHEEL','switch gun'],
     ['E','pick up gun'],['T','inventory'],['F','heal']],REST)
 };
 var shown='';

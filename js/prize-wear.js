@@ -8,13 +8,14 @@ var GOLD='#ffb93b',PALE='#ffd98a',DARKGOLD='#c98412',CREAM='#f3ead9',GREEN='#1f6
 /* ---------------- for the first match ---------------- */
 export function partyhat(){
   var H=.40,tilt=function(p){var h=p[1]-1.8;return [p[0]+h*.2,p[1],p[2]-h*.1];}; /* worn a little askew */
-  var rows=[],j;for(j=0;j<=16;j++)rows.push([1.8+H*j/16,.225*(1-j/16)+.004,j*.19]);
+  var rows=[],j;for(j=0;j<=16;j++)rows.push([1.8+H*j/16,.248*(1-j/16)+.004,j*.19]); /* a little wider than the head at 1.8, so the head stays inside */
   var C=[CORAL,CREAM,YELLOW,LAGOON];
   var parts=[cloth(rows,function(r,a){return tilt(tube([r[0],r[1]],a+r[2]));},
     /* each ring is turned a little further, so the stripes wind up the cone */
     function(j,a){return C[Math.floor((a/(Math.PI*2)+.5)*8)%4];},{n:48})];
-  /* crinkled paper frill around the edge */
-  parts.push(cloth([[0,0],[.5,.026],[1,.05]],function(r,a){var w=Math.sin(a*18)*.016*r[0];return tilt([(.222+r[1])*Math.sin(a),1.806-r[0]*.03+w,(.222+r[1])*Math.cos(a)]);},CREAM,{n:108}));
+  /* crinkled paper frill around the edge: it lies on the head (row = [height, off, crinkle]),
+     never under it, so the head can't poke through */
+  parts.push(cloth([[1.768,.008,1],[1.79,.024,.4],[1.814,.022,0]],function(r,a){return hood([r[0]+Math.sin(a*18)*.012*r[2],r[1]],a);},CREAM,{n:108}));
   /* tuft */
   for(j=0;j<11;j++){
     var a=j*2.4,u=1-j/11*1.7,k=Math.sqrt(1-u*u),t=tilt([0,2.215,0]);

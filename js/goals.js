@@ -7,7 +7,7 @@
 import {PAL,MODES,MKEYS} from './constants.js';
 import {S,G,ME} from './state.js';
 import {$,el,setText,isTouch,pick} from './utils.js';
-import {earn,coins,spend} from './coins.js';
+import {earnGoal,coins,spend} from './coins.js';
 import {A} from './audio.js';
 import {roundRun} from './bests.js';
 import {toast} from './ui.js';
@@ -158,7 +158,7 @@ export function goalsRound(rows){
   });
   save(now);
   if(done.length){
-    earn(paid);big=true;
+    earnGoal(paid);big=true;
     done.forEach(function(g){toast('Goal done: '+say(g)+' · +'+PERIODS[g.per].pays+' coins',PAL.amber);});
     news=(done.length>1?done.length+' GOALS DONE':'GOAL DONE · '+say(done[0]))+' · +'+paid+' coins';
   }else if(moved.length){
@@ -256,7 +256,7 @@ function useful(g,bag){
     g.what!=='modes'||!((bag.seen||0)>>MKEYS.indexOf(G.mode)&1);
 }
 /* the free height on the right: under what hangs at the top, above what stands at the bottom */
-const ABOVE=['#topbar','.hudtop','.hudright','#royMap','#royDmg','#fpsChip'],BELOW=['#help','#jumpBtn','#fireBtn','#giveBtn','#duckBtn','#aimBtn','#bagBtn','#gunBtn','#healBtn','#deadBanner'];
+const ABOVE=['#topbar','.hudtop','#royMap','#royDmg','#fpsChip'],BELOW=['#help','#jumpBtn','#fireBtn','#giveBtn','#duckBtn','#aimBtn','#bagBtn','#gunBtn','#healBtn','#stockBtn','#deadBanner'];
 function room(box){
   var r=box.getBoundingClientRect(),top=0,end=innerHeight-8;
   function side(q){var b=document.querySelector(q).getBoundingClientRect();return b.width&&b.right>r.left&&b.left<r.right?b:null;}

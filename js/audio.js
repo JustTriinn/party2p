@@ -117,6 +117,8 @@ export const A={ctx:null,master:null,music:null,sfxBus:null,gunBus:null,to:null,
       case 'gunhit':setTimeout(function(){self.tone(1500,.06,'square',0,0,.6);},45);break;
       case 'headshot':setTimeout(function(){self.tone(1900,.07,'square',0,0,.65);self.tone(2500,.12,'sine',0,0,.6);},45);break;
       case 'hurt':this.noise(.14,9,500,.6);this.tone(150,.12,'sine',-50,0,.4);break;
+      case 'swing':this.noise(.16,7,1300,.4);break;   /* the stock of a gun through the air, and against someone */
+      case 'stock':this.noise(.1,12,1500,.7);this.tone(170,.14,'triangle',-90,0,.7);break;
       case 'empty':this.tone(300,.04,'square',0,0,.25);break;
       case 'reload':this.noise(.06,12,2200,.35);this.later(function(){self.noise(.07,12,1500,.4);},260);break;
       case 'pickup':this.tone(620,.07,'sine',200,0,.35);this.later(function(){self.tone(930,.1,'sine',0,0,.3);},70);break;

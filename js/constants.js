@@ -11,7 +11,7 @@ export const MAXP=15;
    gun or message, another map from the same seed, other movement. Leave it alone for everything
    else (looks, menus, sounds, clothes, numbers only the host uses), or it splits the players for
    nothing. */
-export const NETV=4;
+export const NETV=5;
 /* copies from before this number was sent count as 1 */
 export function netVer(v){return v===undefined?1:v|0;}
 /* A lobby with this many bots is a Chaos lobby (not the Chaos difficulty), and every bot after
@@ -119,4 +119,4 @@ export const LAVA_LIMIT=20,LAVA_START=-1.5;
 /* what keys 1 to 3 say */
 export const QUICK=['GG!','LOL','RUN!!'];
 export const CAUSE_TEXT={fell:'Fell into the void',moved:'Moved on red light',color:'Stood on the wrong color',boom:'Held the potato too long',blast:'Caught in the potato blast',lava:'Sank into the lava',
-  zone:'Caught outside the zone',shot:'Shot',punch:'Knocked out'};
+  zone:'Caught outside the zone',shot:'Shot',punch:'Knocked out',stock:'Hit with a gun'};

@@ -46,6 +46,9 @@
         <button class="mchip" data-mode="hill"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><path d="M1 36C10 35 13 22 24 22s14 13 23 14z" opacity=".5"/><path d="M13 19 10.5 5l7.5 5L24 1l6 9 7.5-5L35 19z"/><rect x="13" y="20.5" width="22" height="3" rx="1"/></svg>KING OF THE HILL</button>
         <button class="mchip" data-mode="royale"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><circle cx="24" cy="18" r="13.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M22.5 0h3v9h-3zM22.5 27h3v9h-3zM5 16.5h10v3H5zM33 16.5h10v3H33z"/><rect x="19" y="10.5" width="10" height="15" rx="5" opacity=".5"/><circle cx="22" cy="15" r="1.3" fill="var(--well)"/><circle cx="26" cy="15" r="1.3" fill="var(--well)"/></svg>LAST MAN STANDING</button>
       </div>
+      <div class="menu-side">
+      <div class="namerow"><label class="lbl" for="playName">Your name</label>
+        <input type="text" id="playName" maxlength="14" placeholder="Pick a name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></div>
       <div class="menu-grid">
         <button class="btn p wide" id="btnQuick">QUICK PLAY</button>
         <button class="btn p wide" id="btnSolo">SOLO PRACTICE · vs bots</button>
@@ -57,6 +60,7 @@
         <button class="btn ghost wide" id="btnHow">HOW TO PLAY</button>
         <button class="btn ghost wide" id="btnSettings">SETTINGS</button>
         <button class="btn ghost wide" id="btnNews">WHAT'S NEW</button>
+      </div>
       </div>
       <p class="foot">8 modes · 1–8 rounds · up to 15 players · WebRTC peer-to-peer</p>
     </div>
@@ -96,10 +100,10 @@
       </div>
       <h3 style="margin-top:16px">Last man standing</h3>
       <div class="keys ontouch">
-        <span class="kbd">FIRE</span> hold, and drag to aim <span class="kbd">AIM</span> zoom in or out <span class="kbd">HEAL</span> use a medkit <span class="kbd">SWAP</span> change gun, or take the one on the ground <span class="kbd">BAG</span> your things: put scopes and more on your guns
+        <span class="kbd">FIRE</span> hold, and drag to aim <span class="kbd">AIM</span> zoom in or out <span class="kbd">HIT</span> hit someone close by with your gun <span class="kbd">HEAL</span> use a medkit <span class="kbd">SWAP</span> change gun, or take the one on the ground <span class="kbd">BAG</span> your things: put scopes and more on your guns
       </div>
       <div class="keys onkeys">
-        <span class="kbd">CLICK</span> shoot or punch <span class="kbd">RIGHT CLICK</span> aim <span class="kbd">R</span> reload <span class="kbd">Q</span> or <span class="kbd">WHEEL</span> switch gun
+        <span class="kbd">CLICK</span> shoot or punch <span class="kbd">RIGHT CLICK</span> aim <span class="kbd">X</span> hit someone close by with your gun <span class="kbd">R</span> reload <span class="kbd">Q</span> or <span class="kbd">WHEEL</span> switch gun
         <span class="kbd">E</span> swap for the gun on the ground <span class="kbd">F</span> use a medkit
         <span class="kbd">T</span> your things: put scopes and more on your guns
       </div>
@@ -154,7 +158,7 @@
       <p class="sub" style="text-align:left;margin:0 0 18px">Ask the host for their 5-character code.</p>
       <div class="field"><label class="lbl" for="joinCode">Party code</label>
         <input type="text" id="joinCode" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-family:var(--mono);font-size:26px;letter-spacing:.3em;text-transform:uppercase;text-align:center"></div>
-      <div class="field"><label class="lbl" for="joinName">Your name</label>
+      <div class="field" id="joinNameField" hidden><label class="lbl" for="joinName">Your name</label>
         <input type="text" id="joinName" maxlength="14" placeholder="Player" autocomplete="off"></div>
       <div class="btnrow"><button class="btn c" id="btnJoinGo">CONNECT</button><button class="btn ghost" id="btnJoinBack">BACK</button></div>
       <p class="notice" id="joinStatus">Peer-to-peer over WebRTC. Both players need internet for the handshake; after that game data flows directly between you. Two devices on the same Wi-Fi almost always connect. Across different networks (mobile data, campus wi-fi) a direct route is often impossible, so the game falls back to a public relay server automatically — a little extra lag, but a PC and a phone on 5G can play.</p>
@@ -165,8 +169,6 @@
     <div class="card pe" style="width:min(680px,100%)">
       <h2>Server selector</h2>
       <p class="sub" style="text-align:left;margin:0 0 18px">Open parties right now. If one is in a match, you watch until its next round starts.</p>
-      <div class="field"><label class="lbl" for="srvName">Your name</label>
-        <input type="text" id="srvName" maxlength="14" placeholder="Player" autocomplete="off"></div>
       <div class="roster" id="srvList"></div>
       <p class="notice" id="srvStatus" role="status">Looking for servers…</p>
       <div class="btnrow"><button class="btn" id="btnServersHost">HOST A PARTY</button><button class="btn ghost" id="btnServersBack">BACK</button></div>
@@ -193,7 +195,6 @@
         </div>
         <div class="pane">
           <h3>Your bean</h3>
-          <div class="field"><label class="lbl" for="myName">Name</label><input type="text" id="myName" maxlength="14" autocomplete="off"></div>
           <div class="field"><span class="lbl">Colour</span><div class="swatches" id="swatches"></div></div>
           <div class="field sound3" title="Only changes the sound for you"><div><label class="lbl" for="lobVolRange">Volume · <b id="lobVolVal" style="color:var(--cyan)">100</b>%</label><input type="range" id="lobVolRange" min="0" max="100" step="1" value="100"></div><div><label class="lbl" for="lobMusRange">Music · <b id="lobMusVal" style="color:var(--cyan)">100</b>%</label><input type="range" id="lobMusRange" min="0" max="100" step="1" value="100"></div><div><label class="lbl" for="lobSfxRange">Effects · <b id="lobSfxVal" style="color:var(--cyan)">100</b>%</label><input type="range" id="lobSfxRange" min="0" max="100" step="1" value="100"></div></div>
           <div id="hostSettings">
@@ -341,7 +342,7 @@
   <div id="hud">
     <div id="rush"></div>
     <div id="crazeCall"><b></b><i></i></div>
-    <div class="hudtop"><div id="hMode"></div><div id="hTimer">0:00</div><div id="hTwist"></div><div id="hSub"></div><div id="hHolder"></div><div id="hFuse"><i></i></div></div>
+    <div class="hudtop"><div id="hMode"></div><div id="hTimer">0:00</div><div id="hAlive"></div><div id="hTwist"></div><div id="hSub"></div><div id="hHolder"></div><div id="hFuse"><i></i></div></div>
     <div id="scope"><b></b></div>
     <div id="crosshair"><i></i></div>
     <div id="hitMark"><i></i><i></i><i></i><i></i></div>
@@ -368,7 +369,6 @@
       <div id="deadSub">Q / E or ← → to switch · you play again next round</div>
     </div>
     <div class="sb"><h5>SCORES</h5><div id="sbRows"></div></div>
-    <div class="hudright"><div class="chip" id="hAlive">0 alive</div><div class="chip" id="hRole">HOST</div></div>
     <div id="goalHud"></div>
     <div id="help"><button class="pe" id="helpTab"><b>H</b>CONTROLS<i id="helpDo"></i></button><div id="helpKeys"></div></div>
     <div id="chatwrap"><div id="chatlog"></div><input type="text" id="chatin" maxlength="90" placeholder="say something… ENTER to send, ESC to cancel" autocomplete="off"></div>
@@ -382,6 +382,7 @@
       <button class="royBtn" id="duckBtn">CROUCH</button>
       <button class="royBtn" id="aimBtn">AIM</button>
       <button class="royBtn" id="bagBtn">BAG</button>
+      <button class="royBtn" id="stockBtn">HIT</button>
       <button class="royBtn" id="gunBtn">SWAP</button>
       <button class="royBtn" id="healBtn">HEAL</button>
       <button id="pauseTouch">II</button>

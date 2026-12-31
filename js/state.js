@@ -3,7 +3,17 @@ import {PCOLS,MKEYS,MANY_BOTS,CHAOS_HOLD,LAST_FAST,LAST_SEEN,LAST_PACE,NT,LAVA_S
 import {now} from './utils.js';
 import {cleanName} from './clean.js';
 
-export const S={name:'Player'+((Math.random()*90+10)|0),col:PCOLS[0],bots:5,rounds:MKEYS.length,diff:'classic',
+/* the name picked in the main menu, remembered in this browser; without one, a random PlayerNN */
+const NAME_KEY='party2p.name',NO_NAME='Player'+((Math.random()*90+10)|0);
+function tidyName(v){return cleanName(String(v||'').trim().slice(0,14)).trim();}
+export function savedName(){try{return tidyName(localStorage.getItem(NAME_KEY));}catch(e){return '';}}
+/* gives back the name as it was taken; an empty one forgets it */
+export function setName(v){
+  v=tidyName(v);S.name=v||NO_NAME;
+  try{if(v)localStorage.setItem(NAME_KEY,v);else localStorage.removeItem(NAME_KEY);}catch(e){}
+  return v;
+}
+export const S={name:savedName()||NO_NAME,col:PCOLS[0],bots:5,rounds:MKEYS.length,diff:'classic',
   order:MKEYS.slice(),wear:'',sens:1,fov:75,invert:0,view:0,raw:2,help:1,listed:true,twists:true,vote:false};
 export const G={phase:'menu',screen:'menu',mode:'tag',order:[],ridx:0,timer:0,cd:0,countN:99,reT:0,ending:0,
   paused:false,solo:true,quick:false,fill:0,tiles:new Array(NT).fill(true),tileW:{},sudden:false,sudT:0,

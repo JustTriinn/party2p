@@ -1,7 +1,7 @@
 /* party2p — LAST MAN STANDING on-screen display: health, gun, medkits, minimap */
 import {PAL} from './constants.js';
 import {$,el,clamp,now,isTouch,setText,setStyle} from './utils.js';
-import {G,CAM,players,me,aliveList,isOut,inRound} from './state.js';
+import {G,CAM,players,me,aliveList,partList,isOut,inRound} from './state.js';
 import {map,zoneAt,HALF,CELL,VN} from './royale-map.js';
 import {GUNS,heldGun,scopeView,swapFor,aimZoom,spreadOf,eyeY} from './royale.js';
 import {aimFrom} from './view.js';
@@ -120,7 +120,7 @@ export function royaleHud(dt){
       $('healBtn').classList.toggle('on',k.kits>0&&k.hp<100);
       $('gunBtn').classList.toggle('on',!!o||!!swap);
       setText($('gunBtn'),swap?'TAKE':'SWAP');
-      $('aimBtn').classList.toggle('on',!!s);
+      $('aimBtn').classList.toggle('on',!!s);$('stockBtn').classList.toggle('on',!!s);
       $('bagBtn').classList.toggle('on',Object.keys(k.sc).length>0);
     }
   }else setText($('royTip'),'');
@@ -147,7 +147,7 @@ export function royaleHud(dt){
   }
   mapT-=dt;if(mapT<=0){mapT=.08;drawMap(w,z,out);}
   if(out&&matesAlive().length)sub='Your team is still in it — watching';
-  return {left:teamScore()||left+' LEFT',sub:sub,fists:!!mine&&!held,bad:bad,vig:Math.max(hurtT*.9,bad?.45+.2*Math.sin(now()*6):0,r&&r.hp<30&&!out?.35:0)};
+  return {left:teamScore()||left+' / '+partList().length+' LEFT',sub:sub,fists:!!mine&&!held,bad:bad,vig:Math.max(hurtT*.9,bad?.45+.2*Math.sin(now()*6):0,r&&r.hp<30&&!out?.35:0)};
 }
 /* +z is up and so +x is to the left, matching what you see when you face +z */
 function paintBack(){

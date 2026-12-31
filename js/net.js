@@ -25,7 +25,7 @@ import {dropSession,relayBase,relayGuestSide,relayHostSide,h36} from './relay.js
 import {onlineCount} from './online.js';
 import {listParty,delistParty} from './lobby.js';
 import {hostGone,endMove,hello,listen,knock,isBack,doorTaken,goBack} from './handover.js';
-import {matchCoins,setMatchCoins} from './coins.js';
+import {matchCoins,setMatchCoins,setTotals,noteSeat,claimSeat} from './coins.js';
 
 export const NET={role:'off',peer:null,conns:new Map(),hostConn:null,code:'',welcomed:false,retry:0,jretry:0,diag:'',lastError:'',
   seed:'',relay:{hosts:new Map(),guest:null,seen:new Set()},blocked:new Set(),closing:false,
@@ -233,6 +233,7 @@ export function updateNetChip(){
     if(n)c.innerHTML='<i></i><b>'+n+'</b><span> player'+(n===1?'':'s')+'</span> online';else c.textContent='offline';
   }
   c.classList.toggle('live',NET.role==='off'&&!!onlineCount());
+  c.classList.toggle('solo',NET.role==='host'&&!NET.code);   /* not shown during a round */
 }
 export function rosterRows(){return Array.from(players.values()).map(function(p){
   return {id:p.id,n:p.name,c:p.col,w:p.wear,bot:p.bot,host:p.host,ready:p.ready,score:p.score,kd:p.kda,cn:matchCoins(p.id),spec:p.spec,pi:p.pi,wk:p.wk,u:p.bot?'':p.id===ME?h36(CID):p.who};});}
@@ -269,7 +270,7 @@ export function mergeRoster(rows){
     if(!p){p=mkPlayer(r.id,r.n,r.c,r.bot,r.host);p.wear=w;players.set(p.id,p);if(G.phase!=='lobby')buildAvatar(p);}
     var rn=r.bot?r.n:cleanName(r.n);if(p.name!==rn){p.name=rn;refreshName(p);}
     if(p.wear!==w){p.wear=w;redress(p);}
-    p.col=r.c;p.ready=r.ready;p.spec=r.spec;p.score=r.score;p.kda=goodKda(r.kd,p.kda);setMatchCoins(r.id,r.cn);p.host=r.host;p.bot=r.bot;p.pi=r.pi||'';p.who=String(r.u||'').slice(0,16);p.wk=r.wk|0;
+    p.col=r.c;p.ready=r.ready;p.spec=r.spec;p.score=r.score;p.kda=goodKda(r.kd,p.kda);setMatchCoins(r.id,r.cn);p.host=r.host;p.bot=r.bot;p.pi=r.pi||'';p.who=String(r.u||'').slice(0,16);p.wk=r.wk|0;noteSeat(p.who,r.id);
   });
   Array.from(players.keys()).forEach(function(id){
     if(!seen.has(id)){destroyAvatar(players.get(id));players.delete(id);}
@@ -350,6 +351,7 @@ function greetGuest(conn,md,viaRelay){
   p.cid=cid||'';p.who=cid?h36(String(cid)):'';p.wear=goodWear(md&&md.w);p.pi=pi;p.wk=(viaRelay?2:0)+(md&&md.ph?1:0);
   /* a match is on: watch until the next round, and count as ready for the next match */
   p.spec=p.ready=G.phase!=='lobby';p.last=now();players.set(id,p);
+  claimSeat(p.who,id);   /* dropped out and back again: the coins of this match are still theirs */
   if(G.phase==='lobby')syncBots();
   var wel={t:'welcome',v:NETV,id:id,roster:rosterRows(),phase:G.phase,settings:settingsObj(),vote:ballotState()};
   if(inRound()||G.phase==='results')wel.round=currentRoundState();
@@ -759,7 +761,7 @@ export function guestData(d){
       if(r.mode==='royale')restoreRoyale(r.roy);
       G.phase='play';G.spectateId=null;showScreen('hud');if(!m||m.spec)announce('SPECTATING · you play next round',PAL.cyan);
       if(d.phase==='countdown'){G.phase='countdown';G.cd=r.cd;}
-      else if(d.phase==='results'&&d.last)handleEvent(d.last);   /* between two rounds */
+      else if(d.phase==='results'&&d.last){handleEvent(d.last);setTotals(d.roster);}   /* between two rounds */
     }else if(d.phase==='podium'&&d.last)handleEvent(d.last);
     else{
       G.phase='lobby';G.mode='tag';buildArena('tag');lobbyAvatars();showScreen('lobby');

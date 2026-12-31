@@ -79,7 +79,7 @@ export function handleEvent(d){
         var k=d.by&&players.get(d.by);
         if(helped)toast('ASSIST! You helped '+(k?k.name+' ':'')+'take down '+p.name,PAL.acid,'big');
         else if(d.by===ME&&G.mode==='royale')showKill(p.name,d.cause==='punch');
-        else if(k)toast((d.by===ME?'You':k.name)+(d.cause==='punch'?' knocked out ':' shot ')+p.name,d.by===ME?PAL.acid:PAL.dim);
+        else if(k)toast((d.by===ME?'You':k.name)+(d.cause==='punch'?' knocked out ':d.cause==='stock'?' took down ':' shot ')+p.name,d.by===ME?PAL.acid:PAL.dim);
         else toast(p.name+' '+(CAUSE_TEXT[d.cause]||'is out').toLowerCase(),PAL.dim);
         soundBy(p,60,function(){A.sfx(d.cause==='lava'?'splash':'pop');},.25);
       }

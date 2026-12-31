@@ -16,7 +16,7 @@ import {burst} from './confetti.js';
 import {A} from './audio.js';
 import {soundAt,soundBy} from './ears.js';
 import {map,loadMap,heightAt,surfaceAt,pushOut,bushAt,rayWorld,clearLine,zoneAt,zoneBite,WADE} from './royale-map.js';
-import {tracer,showItems,punchSwing} from './royale-look.js';
+import {tracer,showItems,punchSwing,stockSwing} from './royale-look.js';
 import {flashHurt,flashHit,showDamage} from './royale-hud.js';
 import {botsHelp,botHurt,botPunch,botsHear,prepareBots} from './royale-bots.js';
 import {aimFrom} from './view.js';
@@ -42,6 +42,8 @@ export const GUNS={
   smg:    {name:'VORTEX', dmg:5, head:1.4,rate:.055,mag:45,res:135,rel:1.7,spr:1.1,aim:.7,mv:.9,mva:.7,heat:.05,pel:1,close:1.1,pb:4,pe:9,near:12,far:40,fall:.35,zoom:56,kick:.32,auto:true}
 };
 export const GKEYS=Object.keys(GUNS),FIST={dmg:22,rate:.3,reach:2.3};
+/* a hit with the stock of the gun in hand: three of them for a player with full health. push as in GUNS */
+export const STOCK={dmg:35,rate:.9,reach:2.2,push:6};
 export const KITS_MAX=3,HEAL=50,HEAL_T=2,REVEAL_T=3,RANGE=150;
 const ASSIST_T=15;                          /* whoever hit them this many seconds before they went out gets an assist */
 /* how far each gun can be heard by players, in metres; it fades fast, see falloff() in ears.js */
@@ -56,7 +58,7 @@ var nextItem=1,nextNet=0;
 var hitAt={};                               /* where my last shot met each player, for the damage numbers */
 
 export function newKit(){
-  return {hp:100,slots:[null,null],cur:0,kits:0,shotT:0,relT:0,healT:0,reveal:0,kills:0,helps:0,hitBy:{},dealt:0,g:null,x:0,sc:{},shots:0,hurtT:9,zoneT:0,mv:0,heat:0};
+  return {hp:100,slots:[null,null],cur:0,kits:0,shotT:0,swT:0,relT:0,healT:0,reveal:0,kills:0,helps:0,hitBy:{},dealt:0,g:null,x:0,sc:{},shots:0,hurtT:9,zoneT:0,mv:0,heat:0};
 }
 export function heldGun(p){return p&&p.r?p.r.slots[p.r.cur]:null;}
 /* ---- attachments, see attach.js ---- */
@@ -236,17 +238,39 @@ export function shoot(p,yaw,pitch,aimed,miss){
   if(g&&s.m<=0)startReload(p);
   return true;
 }
+/* Hit with the stock of the gun p holds: whoever is nearest in front, no need to aim well.
+   Works with an empty gun and stops a reload; no shot until the swing is over. */
+export function stockHit(p,yaw){
+  var r=p.r,s=heldGun(p);if(!s||!p.alive||r.shotT>0||r.swT>0)return false;
+  r.shotT=r.swT=STOCK.rate;r.relT=r.healT=0;
+  var ox=p.x,oy=eyeY(p),oz=p.z,a=yaw*Math.PI/180,sx=Math.sin(a),sz=Math.cos(a),who=null,l=STOCK.reach,to=null,hits={};
+  players.forEach(function(q){
+    if(q===p||!q.alive||q.spec||!q.r||mates(p,q))return;
+    var c=posOf(q),dx=c[0]-ox,dz=c[2]-oz,d=Math.hypot(dx,dz),y=c[1]+1-.3*q.low;
+    if(d>=l||Math.abs(c[1]-p.y)>1.4||dx*sx+dz*sz<d*.75||!clearLine(ox,oy,oz,c[0],y,c[2]))return;
+    l=d;who=q;to=[c[0],y,c[2]];
+  });
+  if(!to)to=[ox+sx,oy-.3,oz+sz];
+  var end=to.map(function(v){return +v.toFixed(2);});end.push(who?1:0);
+  if(who){hits[who.id]=[1,0];if(p.id===ME)hitAt[who.id]=end;}
+  var shot={id:p.id,g:null,b:1,o:[+ox.toFixed(2),+oy.toFixed(2),+oz.toFixed(2)],e:[end]};
+  shotFx(shot);
+  if(NET.role==='host')landShot(p,shot,hits);
+  else netSend(NET.hostConn,{t:'ev',k:'shot',s:shot,h:hits});
+  if(p.id===ME&&who)flashHit(false);
+  return true;
+}
 /* host: tell everyone, then hand out the damage */
 function landShot(p,shot,hits){
   netEvent('shot',{s:shot});
   var noise=shot.q?QUIET:NOISE;
   if(bushAt(p.x,p.z))p.r.reveal=Math.max(p.r.reveal,noise.reveal);
   if(shot.g)botsHear(p,noise.bots);
-  var g=GUNS[shot.g]||null,s=g?heldGun(p):null,pow=powerOf(s),push=g?pow&&pow.push?pow.push[shot.g]:g.push||0:0;
+  var g=GUNS[shot.g]||null,s=g?heldGun(p):null,pow=powerOf(s),push=g?pow&&pow.push?pow.push[shot.g]:g.push||0:shot.b?STOCK.push:0;
   Object.keys(hits).forEach(function(id){
     var q=players.get(id),h=hits[id];if(!q||!q.alive||!q.r||q===p||mates(p,q))return;
     var body=clamp(h[0]|0,0,g?g.pel:1),head=clamp(h[1]|0,0,(g?g.pel:1)-body);
-    var dist=Math.hypot(q.x-p.x,q.z-p.z),dmg=FIST.dmg;
+    var dist=Math.hypot(q.x-p.x,q.z-p.z),dmg=shot.b?STOCK.dmg:FIST.dmg;
     if(g){
       dmg=(body+head*g.head)*g.dmg*power(g,dist)*times(s,'dmg');
       if(g.pel>1)dmg=Math.min(dmg,99);      /* a blast never kills from full health */
@@ -254,7 +278,7 @@ function landShot(p,shot,hits){
     /* bots go easier on each other, so that there is someone left to meet */
     if(p.bot)dmg*=DIFFS[S.diff].roy.dmg*(q.bot?.25:1);
     var was=q.r.hp;
-    hurt(q,dmg,p,head>0,shot.g?'shot':'punch',push*(body+head),g&&g.auto&&push>10);
+    hurt(q,dmg,p,head>0,shot.g?'shot':shot.b?'stock':'punch',push*(body+head),g&&g.auto&&push>10);
     if(pow&&pow.leech&&p.alive)p.r.hp=Math.min(100,p.r.hp+pow.leech*(was-Math.max(0,q.r.hp)));
   });
 }
@@ -262,10 +286,10 @@ function landShot(p,shot,hits){
 function shotFx(shot){
   var p=players.get(shot.id),g=GUNS[shot.g]||null,noise=shot.q?QUIET:NOISE;
   if(p&&p.r){p.r.fired=1;if(bushAt(p.rx,p.rz))p.r.reveal=Math.max(p.r.reveal,noise.reveal);}
-  function bang(){A.gun(shot.g,shot.q);}
+  function bang(){if(shot.b)A.sfx(shot.e[0][3]?'stock':'swing');else A.gun(shot.g,shot.q);}
   if(shot.id===(players.get(G.camTarget)||me()||{}).id)bang();
   else soundAt(shot.o[0],shot.o[1],shot.o[2],g?noise.ear||EAR[shot.g]:FIST_EAR,bang,0,g&&(shot.q?'hiss':'gun'));
-  if(g)tracer(p,shot);else punchSwing(p);
+  if(g)tracer(p,shot);else if(shot.b)stockSwing(p);else punchSwing(p);
   shot.e.forEach(function(e,i){
     if(e[3])burst(e[0],e[1]-.2,e[2],5,PAL.red,1.6,2.4);
     else if(g&&i<4)burst(e[0],e[1]-.2,e[2],2,'#cdbfa6',1.2,2);
@@ -355,7 +379,7 @@ export function swapFor(p,reach,id){
 function swapGun(p,id){
   var o=swapFor(p,SWAP_REACH+GRAB+(p.id===ME?0:LAG),id),r=p.r;if(!o)return;
   var s=r.slots[r.cur];
-  r.slots[r.cur]={g:o.t,m:o.m,s:o.s};r.relT=0;r.shotT=.35;fitFound(r);
+  r.slots[r.cur]={g:o.t,m:o.m,s:o.s};r.relT=0;r.shotT=Math.max(.35,r.swT);fitFound(r);
   netEvent('take',{i:o.i,id:p.id});
   var b=bare(s);
   putDown([makeItem(s.g,o.x,o.y,o.z,b[0],b[1])]);tellKit(p);
@@ -368,7 +392,8 @@ export function startReload(p){
 }
 function setSlot(p,k){
   var r=p.r;if(k===r.cur||!r.slots[k])return;
-  r.cur=k;r.relT=0;r.shotT=.3;if(p.id===ME)A.sfx('switch');
+  r.cur=k;r.relT=0;r.shotT=Math.max(.3,r.swT);   /* another gun does not cut a swing short */
+  if(p.id===ME)A.sfx('switch');
 }
 export function startHeal(p){
   var r=p.r;if(r.healT>0||r.kits<=0||r.hp>=100)return;
@@ -400,7 +425,12 @@ export function royaleFromGuest(p,d){
   if(!sh||!Array.isArray(sh.o)||!Array.isArray(sh.e)||sh.e.length>8)return;
   if(!sh.o.concat.apply(sh.o,sh.e).every(function(v){return typeof v==='number'&&isFinite(v);}))return;
   sh.id=p.id;delete sh.q;
-  if(sh.g){
+  if(sh.b){
+    if(!heldGun(p)||r.shotT>.2||r.swT>.2||!sh.e.length)return;
+    sh.b=1;sh.g=null;
+    if(r.relT>0&&r.relT<.5)finishReload(r);   /* done there already, as below */
+    r.shotT=r.swT=STOCK.rate;r.relT=0;
+  }else if(sh.g){
     if(!Object.prototype.hasOwnProperty.call(GUNS,sh.g))return;
     r.shots++;
     var k=r.slots.findIndex(function(s){return s&&s.g===sh.g;});if(k<0)return;
@@ -421,7 +451,7 @@ function finishReload(r){
 }
 function kitTime(p,dt){
   var r=p.r;
-  r.shotT-=dt;r.hurtT+=dt;
+  r.shotT-=dt;r.swT=Math.max(0,r.swT-dt);r.hurtT+=dt;
   /* unsteady at once when moving, steady again about a third of a second after stopping */
   var mv=p.grounded?clamp((p.speed-.6)/SPD,0,1.2):1.9;
   r.mv=lerp(r.mv,mv,clamp(dt*(mv>r.mv?18:9),0,1));if(r.mv<.01)r.mv=0;
@@ -440,7 +470,7 @@ function kitTime(p,dt){
 export var aiming=false;
 export function setAim(v){aiming=v;}
 export function aimZoom(){
-  var p=me();if(!aiming||G.mode!=='royale'||!p||!p.alive||p.spec||!p.r||p.r.relT>0||G.camTarget!==ME)return 0;
+  var p=me();if(!aiming||G.mode!=='royale'||!p||!p.alive||p.spec||!p.r||p.r.relT>0||p.r.swT>0||G.camTarget!==ME)return 0;
   var s=heldGun(p),c=ATTACH[onGun(s,'scope')];return !s?0:!c?GUNS[s.g].zoom:c.zoom||GUNS[s.g].zoom*c.near;
 }
 /* looking through a tube: 'own' for the one every sniper has, else the key of the scope */
@@ -477,16 +507,22 @@ function aimPunch(hard){
   rec.up=Math.min(rec.up,20);rec.side=clamp(rec.side,-16,16);
   tilt=side*hard*.4;CAM.shake=Math.max(CAM.shake,hard*.03);
 }
-var trigger=false,grabT=0;
+var trigger=false,grabT=0,stockT=0;
+/* X, or HIT on a phone. Pressed a moment too early it still counts */
+export function stockKey(){stockT=.3;}
 /* my own gun, on any client */
 export function royaleMe(dt){
-  var p=me();if(!p||!p.r||!p.alive||p.spec){rec.up=rec.side=rec.owe=tilt=0;rec.last=null;return;}
+  var p=me();if(!p||!p.r||!p.alive||p.spec){rec.up=rec.side=rec.owe=tilt=stockT=0;rec.last=null;return;}
   tilt=Math.abs(tilt)<.05?0:tilt*Math.exp(-5*dt);
   recoilStep(dt);
   /* E was pressed a moment too early, running up to a gun */
   if(grabT>0){var left=grabT-dt;grabT=0;if(swapFor(p,SWAP_REACH+GRAB))royaleAct('swap');else grabT=left;}
   if(NET.role!=='host')kitTime(p,dt);
   showHeld(p);
+  if(stockT>0){
+    stockT-=dt;
+    if(!typing()&&!G.paused&&G.phase==='play'&&stockHit(p,aimFrom(p,p.x,eyeY(p),p.z,CAM.yaw,CAM.pitch).yaw))stockT=0;
+  }
   var down=(IN.fire||touch.fire)&&!typing()&&!G.paused&&G.phase==='play',s=heldGun(p);
   /* the two rifles and the submachine gun keep firing while held; on touch, and with fists, everything does */
   if(down&&(!trigger||isTouch()||!s||GUNS[s.g].auto)){

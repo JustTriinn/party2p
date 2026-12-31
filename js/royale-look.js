@@ -540,6 +540,10 @@ export function tracer(p,shot){
 var JUMP={pistol:1.4,shotgun:2.4,rifle:1,sniper:2.6,battle:1.8,smg:.55};
 var MUZZLE={pistol:.3,shotgun:.88,rifle:.8,sniper:1.2,battle:.98,smg:.56},kickT=0,flashT=0,punchT=0,punchSide=0,drawn=null,drawT=0,aimT=0;
 export function punchSwing(p){if(p&&p.id===ME){punchT=1;punchSide=1-punchSide;}}
+/* a hit with the stock: the gun turns round and goes forward, quickly out and slower back */
+var SWING_T=.5;
+export function stockSwing(p){if(p)p.swingAt=now();}
+function swingOf(p){var k=(now()-(p.swingAt||-9))/SWING_T;return k>=0&&k<1?Math.sin(Math.PI*Math.pow(k,.6)):0;}
 
 /* ---- people ----
    Called for every avatar, every frame: hides who sits in a bush, puts the gun in
@@ -560,6 +564,7 @@ export function royaleAvatar(p){
     a.gun.visible=!!g;if(g)a.gun.geometry=kit().guns[g];
     mountParts(a.gun,g,{at:maskAt(p.r.x)});beamOn(a.gun,3.5,.012);
   }
+  if(a.gun&&g){var o=swingOf(p);a.gun.position.set(.2-.15*o,.84+.12*o,.42+.3*o);a.gun.rotation.set(0,-2.6*o,0);}
   return {hide:hide,noName:noName,armed:!!g};
 }
 /* ---- every frame, after the camera ---- */
@@ -619,10 +624,14 @@ function viewGun(dt){
     K.vgun.geometry=K.guns[g];mountParts(K.vgun,g,s);
     K.vgun.position.set(lerp(.2,0,aimT)+bx,lerp(-.21,-.115,aimT)+by-drawT*.3-low*.16,lerp(-.3,-.28,aimT)+kickT*.05*JUMP[g]);
     K.vgun.rotation.set(-(kickT*.09*JUMP[g])+drawT*.7+low*.55,Math.PI,low*.4);K.vgun.scale.setScalar(.6);
+    var o=swingOf(p),sw=2.3*o,sc=Math.cos(sw),ss=Math.sin(sw);
+    K.vgun.position.x-=.12*o;K.vgun.position.y+=.09*o;K.vgun.position.z-=.24*o;K.vgun.rotation.y+=sw;
     myBeam();
     var len=g==='pistol'?.05:g==='smg'?.2:.3;
-    K.vhands[0].position.set(K.vgun.position.x+.01,K.vgun.position.y-.075,K.vgun.position.z+.03);
-    K.vhands[1].position.set(K.vgun.position.x-.02,K.vgun.position.y-.045,K.vgun.position.z-len);
+    /* the hands stay on the gun while it turns */
+    [[.01,-.075,.03],[-.02,-.045,-len]].forEach(function(h,i){
+      K.vhands[i].position.set(K.vgun.position.x+h[0]*sc+h[2]*ss,K.vgun.position.y+h[1],K.vgun.position.z-h[0]*ss+h[2]*sc);
+    });
     K.vhands.forEach(function(h){h.scale.set(.085,.08,.1);});
   }else{
     if(K.dot)K.dot.visible=false;

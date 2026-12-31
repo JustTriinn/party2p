@@ -2,7 +2,7 @@ import {bindUI,onResize} from './wiring.js';
 import {buildArena,groundAt,obstacles} from './world.js';
 import {makeBeans} from './avatars.js';
 import {showScreen,toast} from './ui.js';
-import {S,G,CAM,players} from './state.js';
+import {S,G,CAM,players,savedName} from './state.js';
 import {PAL} from './constants.js';
 import {NET,updateNetChip} from './net.js';
 import {startOnline} from './online.js';
@@ -22,7 +22,7 @@ import {dropped} from './mouse.js';
 
 bindUI();
 buildArena('tag');makeBeans();
-$('myName').value=S.name;$('joinName').value=S.name;
+$('playName').value=savedName();
 showCoins();showScreen('menu');onResize();
 startLoop();
 setTimeout(function(){var l=$('loader');l.classList.add('gone');setTimeout(function(){l.remove();},600);},260);

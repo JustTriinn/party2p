@@ -18,7 +18,7 @@ import {S,G,players,aliveList,LOW} from './state.js';
 import {stepPlayer} from './sim.js';
 import {crouchStep} from './slide.js';
 import {map,heightAt,solidAt,clearLine,zoneAt,HALF} from './royale-map.js';
-import {GUNS,items,heldGun,eyeY,shoot,startHeal,startReload,wants,hiddenFrom} from './royale.js';
+import {GUNS,STOCK,items,heldGun,eyeY,shoot,stockHit,startHeal,startReload,wants,hiddenFrom} from './royale.js';
 import {ATTACH} from './attach.js';
 import {mates} from './teams.js';
 
@@ -198,8 +198,8 @@ export function botsTick(){planned=false;}
 export function royaleBot(p,dt){
   var r=p.r,D=DIFFS[S.diff],d=D.roy,b=p.rb;if(!r||!map)return;
   if(!b)b=p.rb={yaw:p.yaw,pitch:0,tgt:null,seen:0,lostT:9,last:null,sees:false,lookT:rnd(0,.3),goal:null,goalT:0,wait:0,
-    path:null,pathT:0,cutT:0,tx:0,tz:0,side:Math.random()<.5?-1:1,sideT:0,burst:0,restT:0,turnT:0,punch:0,stuckT:0,sx:p.x,sz:p.z,hop:false,kind:'',duck:false,slideT:rnd(2,6)};
-  b.lookT-=dt;b.lostT+=dt;b.goalT-=dt;b.restT-=dt;b.turnT-=dt;b.sideT-=dt;b.punch=Math.max(0,b.punch-dt);
+    path:null,pathT:0,cutT:0,tx:0,tz:0,side:Math.random()<.5?-1:1,sideT:0,burst:0,restT:0,turnT:0,punch:0,stockT:0,stuckT:0,sx:p.x,sz:p.z,hop:false,kind:'',duck:false,slideT:rnd(2,6)};
+  b.lookT-=dt;b.lostT+=dt;b.goalT-=dt;b.restT-=dt;b.turnT-=dt;b.sideT-=dt;b.stockT-=dt;b.punch=Math.max(0,b.punch-dt);
   if(b.lookT<=0){b.lookT=rnd(.14,.26);look(p,b,d);}
   if(b.sees)b.seen+=dt;
   var t=b.tgt,s=heldGun(p),z=zoneAt(G.zt+3.5*map.size),out=Math.hypot(p.x-z.x,p.z-z.z)>Math.max(.5,z.r-1.5),dir=[0,0],pace=1,want=null,pitch=0;
@@ -235,6 +235,12 @@ export function royaleBot(p,dt){
     }
     if(b.sees&&b.seen>d.react&&b.turnT<=.5){
       var off=Math.abs(turnTo(b.yaw,want));
+      /* someone right in front of it: now and then a hit with its gun. Not at once, and it often doesn't think of it */
+      if(!s||tl>STOCK.reach-.3)b.stockT=Math.max(b.stockT,rnd(.25,.5));
+      else if(b.stockT<=0&&off<35&&r.shotT<=0){
+        b.stockT=rnd(.7,1.5)*(1.5-d.push);
+        if(Math.random()<.3+.4*d.push&&stockHit(p,want))b.restT=Math.max(b.restT,STOCK.rate);
+      }
       if(loaded&&off<14&&b.restT<=0){
         var err=d.aim*(1+t.speed/9)*(1+1.4*Math.exp(-(b.seen-d.react)*1.4))*(tl<6?1.5:1)+9*b.punch;
         if(shoot(p,want,pitch,tl>10,err)){

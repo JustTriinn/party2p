@@ -13,7 +13,7 @@ import {hasRock} from './rocks.js';
 import {toggleHelp} from './help.js';
 import {hillOn} from './hill.js';
 import {givePress} from './give.js';
-import {royaleAct,setAim,aiming} from './royale.js';
+import {royaleAct,stockKey,setAim,aiming} from './royale.js';
 import {bagOpen,setBag,toggleBag,bagFreed} from './royale-bag.js';
 import {mouseEvent,mouseParts,mouseReset,mouseLock} from './mouse.js';
 import {toggleMute,applyName,doJoin,resume} from './wiring.js';
@@ -27,8 +27,8 @@ addEventListener('keydown',function(e){
   if(typing()){
     if(k==='escape'){document.activeElement.blur();e.preventDefault();}
     if(k==='enter'&&document.activeElement===$('chatin')){sendChat($('chatin').value);$('chatin').value='';$('chatin').classList.remove('on');$('chatin').blur();e.preventDefault();}
-    if(k==='enter'&&document.activeElement===$('myName')){applyName();$('myName').blur();}
-    if(k==='enter'&&document.activeElement===$('joinCode'))$('joinName').focus();
+    if(k==='enter'&&document.activeElement===$('playName')){applyName();$('playName').blur();}
+    if(k==='enter'&&document.activeElement===$('joinCode')){if($('joinNameField').hidden)doJoin();else $('joinName').focus();}
     if(k==='enter'&&document.activeElement===$('joinName'))doJoin();
     return;
   }
@@ -58,6 +58,7 @@ addEventListener('keydown',function(e){
   }
   if(k==='e'&&G.mode==='tag'&&G.screen==='hud'){if(!e.repeat)givePress();return;}
   if(k==='t'&&armed()){if(!e.repeat)toggleBag();return;}
+  if(k==='x'&&armed()){if(!e.repeat)stockKey();return;}
   if(armed()){
     var act={r:'reload',q:'next',e:'swap',f:'heal','1':'slot','2':'slot'}[k];
     if(act){if(!e.repeat)royaleAct(act,k==='2'?1:0);return;}
@@ -176,13 +177,13 @@ function touchEnd(){stickEnd();touch.lookId=null;touch.jumpHeld=false;touch.fire
   });
   f.addEventListener('pointermove',lookMove);
   ['pointerup','pointercancel','lostpointercapture'].forEach(function(t){f.addEventListener(t,function(){touch.fire=false;});});
-  [['giveBtn',givePress],['aimBtn',function(){setAim(!aiming);}],['duckBtn',function(){touch.crouch=!touch.crouch;}],['healBtn',function(){royaleAct('heal');}],['bagBtn',toggleBag],
+  [['giveBtn',givePress],['aimBtn',function(){setAim(!aiming);}],['duckBtn',function(){touch.crouch=!touch.crouch;}],['healBtn',function(){royaleAct('heal');}],['bagBtn',toggleBag],['stockBtn',stockKey],
     ['gunBtn',function(){royaleAct($('gunBtn').textContent==='TAKE'?'swap':'next');}]].forEach(function(b){
     $(b[0]).addEventListener('pointerdown',function(e){e.preventDefault();A.init();A.resume();b[1]();});
   });
   $('pauseTouch').addEventListener('click',function(){G.paused=true;showScreen('pause');});
   /* no magnifier, text selection or page gestures while playing */
-  [canvas,j,f,$('giveBtn'),$('duckBtn'),$('aimBtn'),$('bagBtn'),$('healBtn'),$('gunBtn')].forEach(function(n){n.addEventListener('touchstart',function(e){if(G.screen==='hud')e.preventDefault();},{passive:false});});
+  [canvas,j,f,$('giveBtn'),$('duckBtn'),$('aimBtn'),$('bagBtn'),$('healBtn'),$('gunBtn'),$('stockBtn')].forEach(function(n){n.addEventListener('touchstart',function(e){if(G.screen==='hud')e.preventDefault();},{passive:false});});
   document.addEventListener('visibilitychange',function(){if(document.hidden)touchEnd();});
 })();
 /* Keep a phone's screen on: watching or waiting in the lobby involves no touching,

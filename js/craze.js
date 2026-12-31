@@ -46,11 +46,31 @@ function shuffle(a){
 }
 /* I am the host from now on, and the old one had not said which colour comes next */
 export function crazeTakeOver(){if(G.cz&&G.cz.ph===0)plan=+pick(G.cz.f.split(''));}
+/* no two squares that share a side get the same colour (corners may touch). Filled one square
+   at a time, stepping back out of dead ends, with a limit on the tries */
 function drawFloor(){
   var a=shuffle(CRAZE.map(function(c,i){return i;})).slice(0,SQUARES/SAME),f=[];
-  a.forEach(function(c){for(var i=0;i<SAME;i++)f.push(c);});
+  var left=a.map(function(){return SAME;}),tries=2000;
+  function fill(q){
+    if(q===SQUARES)return true;
+    if(--tries<0)return false;
+    /* each colour as often as it is still left, so the ones with most left go first more often */
+    var pool=[],seen={};
+    left.forEach(function(n,i){for(var j=0;j<n;j++)pool.push(i);});
+    return shuffle(pool).some(function(i){
+      var c=a[i];
+      if(seen[i]||(q%SIDE&&f[q-1]===c)||(q>=SIDE&&f[q-SIDE]===c))return false;
+      seen[i]=true;f[q]=c;left[i]--;
+      if(fill(q+1))return true;
+      left[i]++;f.length=q;
+      return false;
+    });
+  }
+  /* last resort: the colours in turn, over every other square first */
+  if(!fill(0))for(var k=0,n=0;k<2;k++)for(var q=0;q<SQUARES;q++)
+    if((((q/SIDE)|0)+q%SIDE)%2===k)f[q]=a[(n++/SAME)|0];
   plan=pick(a);
-  return shuffle(f).join('');
+  return f.join('');
 }
 /* goes out with the round event, so that the first floor is there during the countdown */
 export function crazeFirst(){return drawFloor();}

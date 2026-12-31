@@ -21,6 +21,21 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.9.1 BETA',date:'31 December',new:[
+    ['royale','Hit someone close by with your gun: press X, or tap HIT on a phone.',
+      'It does 35 damage and pushes them back a little.',
+      'It works with an empty gun too, but it stops your reload.',
+      'Bots can do it as well.']
+  ],small:[
+    'Color Craze: squares that share a side never have the same colour.',
+    'In a round, the player count is in the top middle box and the top right corner is one tidy row.',
+    'Final standings: round coins, winning bonus and goal coins shown apart.',
+    'Drop out and come back: your coins of the match still show.',
+    'TNT Run shows how many players are left instead of a timer.',
+    'Hot Potato: the big number is now the potato\'s own countdown, red at the end.',
+    'The party hat no longer cuts into your head, and faces have smooth edges.',
+    'Pick your name in the main menu. It is remembered for next time.'
+  ]},
   {version:'0.9.02 BETA',date:'31 December',small:[
     'Voting for the first round has its own screen after START, and every vote shows a big timer.',
     'Betting: type your own amount, from 100 to 200 coins.',

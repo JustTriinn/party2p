@@ -58,11 +58,30 @@ export function earn(n){
 }
 /* player id: coins from the last round, and from this match. The match totals are in the roster too,
    for whoever joins halfway. */
-var lastRound=new Map(),total=new Map();
+var lastRound=new Map(),total=new Map(),bonus=new Map();
 export function roundCoins(id){return lastRound.get(id)||0;}
 export function matchCoins(id){return total.get(id)||0;}
+/* the part of matchCoins that came for winning, at the podium */
+export function bonusCoins(id){return bonus.get(id)||0;}
 export function setMatchCoins(id,n){if(n>=0)total.set(id,Math.floor(n));}
-export function newMatch(){lastRound.clear();total.clear();}
+/* the totals the host sent: after an old round event was played again, these count */
+export function setTotals(roster){roster.forEach(function(r){setMatchCoins(r.id,r.cn);});}
+export function newMatch(){lastRound.clear();total.clear();bonus.clear();goalSum=0;}
+/* what goals (goals.js) paid you during this match: in your wallet, but not in the match total,
+   which everyone sees */
+var goalSum=0;
+export function goalCoins(){return goalSum;}
+export function earnGoal(n){goalSum+=n;earn(n);}
+/* who -> the seat (id) their total is under. Someone who drops out and comes back gets a new seat,
+   and the coins of this match go with them (the host, in net.js). The others only note who sat where,
+   in case they become the host. */
+var seats=new Map();
+export function noteSeat(who,id){if(who)seats.set(who,id);}
+export function claimSeat(who,id){
+  var old=seats.get(who);
+  if(old&&old!==id&&!players.has(old)&&total.has(old)){total.set(id,total.get(old));total.delete(old);}
+  noteSeat(who,id);
+}
 /* rows as in the event, best first, with the player id first in each; [4] is -1 for a DNF. Playing alone pays nothing. */
 export function payRound(rows,id){
   lastRound.clear();
@@ -86,8 +105,9 @@ export function addTotals(rows){
   return rows;
 }
 export function payMatch(rows,id){
-  rows.forEach(function(r){setMatchCoins(r[0],r[2]);});
-  var n=amount(winBonus(rows,id),rows);if(n)earn(n);
+  bonus.clear();
+  rows.forEach(function(r){setMatchCoins(r[0],r[2]);bonus.set(r[0],amount(winBonus(rows,r[0]),rows));});
+  var n=bonusCoins(id);if(n)earn(n);
 }
 export function showCoins(){
   var n=coins()-held;$('coinVal').textContent=n.toLocaleString('en-US');
