@@ -19,6 +19,7 @@ import {goodWear} from './wear.js';
 import {toast,refreshLobby,showScreen,announce,leaveToMenu} from './ui.js';
 import {handleEvent} from './events.js';
 import {dropSession,relayBase,relayGuestSide,relayHostSide,h36} from './relay.js';
+import {onlineCount} from './online.js';
 import {listParty,delistParty} from './lobby.js';
 import {hostGone,endMove,hello,listen,knock,isBack,doorTaken,goBack} from './handover.js';
 import {matchCoins,setMatchCoins} from './coins.js';
@@ -224,7 +225,11 @@ export function updateNetChip(){
   var c=$('netChip');
   if(NET.role==='host')c.innerHTML=NET.code?('hosting · <b>'+NET.code+'</b> · '+NET.conns.size+' guest'+(NET.conns.size===1?'':'s')):'solo · offline';
   else if(NET.role==='guest')c.innerHTML=NET.welcomed?('connected · <b>'+NET.code+'</b>'):(NET.diag?('connecting · '+NET.diag+(TURN.creds&&now()<TURN.until?' · relay ready':'')):'connecting…');
-  else c.textContent='offline';
+  else{
+    var n=onlineCount();
+    if(n)c.innerHTML='<i></i><b>'+n+'</b><span> player'+(n===1?'':'s')+'</span> online';else c.textContent='offline';
+  }
+  c.classList.toggle('live',NET.role==='off'&&!!onlineCount());
 }
 export function rosterRows(){return Array.from(players.values()).map(function(p){
   return {id:p.id,n:p.name,c:p.col,w:p.wear,bot:p.bot,host:p.host,ready:p.ready,score:p.score,kd:p.kda,cn:matchCoins(p.id),spec:p.spec,pi:p.pi,wk:p.wk};});}

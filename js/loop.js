@@ -1,6 +1,7 @@
 /* party2p — loop module (split from the original single-file build) */
 import {PAL,DIFFS} from './constants.js';
 import {now,clamp,lerp,angLerp,rnd,pick,$,setText,setStyle} from './utils.js';
+import {onlineTick} from './online.js';
 import {S,G,CAM,players,me,aliveList,partList,beans,IN,ME,inRound} from './state.js';
 import {NET,netSend,netBroadcast,netEvent,netShutdown,joinStatus,removeGuest} from './net.js';
 import {beginRound} from './match.js';
@@ -198,6 +199,7 @@ function keepAlive(){
 var ticker=null;
 function hiddenTick(){
   if(!document.hidden)return;
+  onlineTick();
   var t=performance.now(),left=Math.min((t-prevT)/1000,1);prevT=t;
   /* solo play is paused; and the last guest may leave while we are away */
   if(!(NET.role==='guest'?NET.welcomed:NET.conns.size))return;

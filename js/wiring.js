@@ -14,6 +14,7 @@ import {setPreset,setOption} from './graphics.js';
 import {setVolume,keepVolume,setMusicVol,setSfxVol,setMuted,setFov,setSens,setInvert,setView,setRaw} from './settings.js';
 import {openStats} from './stats.js';
 import {openShop,closeShop} from './shop.js';
+import {spinGoals,spinOff} from './goals.js';
 import {quickPlay,quickBots,quickCancel} from './quick.js';
 import {invite,copyText} from './invite.js';
 
@@ -94,7 +95,8 @@ export function bindUI(){
   click('btnStatsBack',function(){showScreen('menu');});
   click('btnNews',function(){showScreen('news');});
   click('btnNewsBack',function(){showScreen('menu');});
-  function openGoals(){UI.goalBack=G.phase==='lobby'?'lobby':'menu';showScreen('goals');}
+  function openGoals(){UI.goalBack=G.phase==='lobby'?'lobby':'menu';spinOff();showScreen('goals');}
+  $('btnSpin').onclick=function(){A.init();A.resume();A.sfx('click');spinGoals();};
   click('btnGoals',openGoals);click('goalChip',openGoals);
   click('btnGoalsBack',function(){showScreen(UI.goalBack);});
   click('btnHow',function(){UI.howBack='menu';showScreen('howto');});

@@ -100,6 +100,11 @@ export function buy(id,price){
   if(n<price)return false;
   w.coins=n-price;w.owned=have.concat(id);save(w);return true;
 }
+/* the same for something that is used up at once */
+export function spend(n){
+  var w=load(),c=coins();if(c<n)return false;
+  w.coins=c-n;save(w);showCoins();return true;
+}
 /* a prize: yours without paying */
 export function gain(id){var w=load();w.owned=owned().filter(function(k){return k!==id;}).concat(id);save(w);}
 export function owned(){var o=load().owned;return Array.isArray(o)?o:[];}

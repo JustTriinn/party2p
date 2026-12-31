@@ -4,11 +4,18 @@
    A line is [where, what]. where = a gamemode key (tile, freeze, tag, lava, royale, race,
    craze, hill), which gives its name and colour, or a word of your own such as 'Lobby'.
    `small` holds the small fixes in the same form; they come under their own heading.
+   version = shown above the entry; the newest one that has it is also the version on the main
+   menu, so this is the only place to raise it. For a release its name is the title.
    Write for players: what they can do or notice now, one or two short sentences. */
 import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.8.0 BETA',date:'31 December 2026',title:'Locked & Loaded',lines:[
+    ['Goals','Don’t like your goals? RESPIN on the GOALS page swaps the ones you have not finished for new ones, for 500 coins.'],
+    ['Menu','The top of the main menu shows how many players are online right now. Bots do not count.'],
+    ['Menu','HOW TO PLAY is much shorter and easier to read, with bigger text.']
+  ]},
   {date:'31 December 2026',title:'Twist rounds, goals and prizes',lines:[
     ['Goals','New goals every hour, day, week and month, 88 different ones. Do them for extra coins, with friends or against bots. Look under GOALS on the main menu or at the top of the screen.'],
     ['Goals','Your goals are on the right of the screen while you play, and the results show how far you got.'],
@@ -135,6 +142,10 @@ const NEWS=[
   ]}
 ];
 
+/* the version on the main menu */
+var now=NEWS.find(function(n){return n.version;});
+$('version').textContent='v'+now.version+' · '+now.title;
+
 /* adds one line to the list it is called on */
 function line(l){
   var li=el('li'),m=Object.prototype.hasOwnProperty.call(MODES,l[0]),b=el('b',null,m?MODES[l[0]].name:l[0]);
@@ -145,7 +156,7 @@ export function buildNews(){
   var list=$('newsList');
   if(!list.firstChild)NEWS.forEach(function(n){
     var s=el('section','news'),ul=el('ul');
-    s.appendChild(el('p','when',n.date));s.appendChild(el('h3',null,n.title));
+    s.appendChild(el('p','when',(n.version?'v'+n.version+' · ':'')+n.date));s.appendChild(el('h3',null,n.title));
     n.lines.forEach(line,ul);s.appendChild(ul);
     if(n.small){
       ul=el('ul');n.small.forEach(line,ul);

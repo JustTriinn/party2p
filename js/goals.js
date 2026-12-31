@@ -6,8 +6,9 @@
    every browser counts only its own player and nothing is sent. Small and Chill rounds do not count, see why(). */
 import {PAL,MODES,MKEYS} from './constants.js';
 import {S,G,ME} from './state.js';
-import {$,el,setText,isTouch} from './utils.js';
-import {earn} from './coins.js';
+import {$,el,setText,isTouch,pick} from './utils.js';
+import {earn,coins,spend} from './coins.js';
+import {A} from './audio.js';
 import {roundRun} from './bests.js';
 import {toast} from './ui.js';
 
@@ -100,7 +101,8 @@ function left(ms){
   return days>1?days+' days':days?'1 day'+and(h%24,' h'):h?h+' h'+and(min%60,' min'):min+' min';
 }
 
-/* The only code that knows where they are kept: {hour: {k: its number, n: {what: how far}}, ...} */
+/* The only code that knows where they are kept: {hour: {k: its number, n: {what: how far},
+   g: [[what, how many], ...] after a respin, otherwise it follows the calendar}, ...} */
 var KEY='party2p.goals',mem={};   /* mem: for this visit only, when the browser blocks storage */
 function load(){
   try{
@@ -111,13 +113,18 @@ function load(){
 }
 function save(g){mem=g;try{localStorage.setItem(KEY,JSON.stringify(g));}catch(e){}}
 
+/* a respun list, if it is whole and from this very hour, day, week or month */
+function respun(s,k,show){
+  return s&&s.k===k&&Array.isArray(s.g)&&s.g.length===show&&s.g.every(function(g){
+    return Array.isArray(g)&&Object.prototype.hasOwnProperty.call(COUNT,g[0])&&g[1]>0;})?s.g:null;
+}
 /* every goal there is right now: {per, what, need, have, done} */
 function current(saved,d){
   var list=[];
   ALL.forEach(function(per){
-    var P=PERIODS[per],k=number(per,d),s=saved[per],n=s&&s.k===k&&s.n||{};
+    var P=PERIODS[per],k=number(per,d),s=saved[per],n=s&&s.k===k&&s.n||{},mine=respun(s,k,P.show);
     for(var i=0;i<P.show;i++){
-      var g=P.pool[(k*P.show+i)%P.pool.length],have=Math.min(g[1],Math.max(0,+n[g[0]]||0));
+      var g=mine?mine[i]:P.pool[(k*P.show+i)%P.pool.length],have=Math.min(g[1],Math.max(0,+n[g[0]]||0));
       list.push({per:per,what:g[0],need:g[1],have:have,done:have>=g[1]});
     }
   });
@@ -135,10 +142,11 @@ export function goalsRound(rows){
   if(!run||!mine)return;
   run.counted=true;
   if(why(G.starters)){news='This round did not count. '+why(G.starters);return;}
-  var d=new Date(),was=load(),now={},moved=[],done=[],coins=0;   /* read again: another tab may have saved too */
+  var d=new Date(),was=load(),now={},moved=[],done=[],paid=0;   /* read again: another tab may have saved too */
   ALL.forEach(function(per){
     var k=number(per,d),old=was[per];now[per]={k:k,n:{}};
     if(old&&old.k===k&&old.n&&old.n.seen)now[per].n.seen=old.n.seen;
+    if(respun(old,k,PERIODS[per].show))now[per].g=old.g;
   });
   current(was,d).forEach(function(g){
     var C=COUNT[g.what],add=g.done?0:C.add(mine,rows,run,now[g.per].n);
@@ -146,13 +154,13 @@ export function goalsRound(rows){
     g.have=Math.min(g.need,+(g.have+add).toFixed(1));
     now[g.per].n[g.what]=g.have;
     if(!add)return;
-    if(g.have>=g.need){done.push(g);coins+=PERIODS[g.per].pays;}else moved.push(g);
+    if(g.have>=g.need){done.push(g);paid+=PERIODS[g.per].pays;}else moved.push(g);
   });
   save(now);
   if(done.length){
-    earn(coins);big=true;
+    earn(paid);big=true;
     done.forEach(function(g){toast('Goal done: '+say(g)+' · +'+PERIODS[g.per].pays+' coins',PAL.amber);});
-    news=(done.length>1?done.length+' GOALS DONE':'GOAL DONE · '+say(done[0]))+' · +'+coins+' coins';
+    news=(done.length>1?done.length+' GOALS DONE':'GOAL DONE · '+say(done[0]))+' · +'+paid+' coins';
   }else if(moved.length){
     /* the one you are closest to */
     var g=moved.sort(function(a,b){return b.have/b.need-a.have/a.need;})[0];
@@ -165,16 +173,56 @@ export function showRoundGoal(){
 }
 
 var drawn='';
+/* ---- respin: new goals for coins (Josh, 2026-12-31) ---- */
+/* Every goal you have not finished is swapped for another from the same list, and starts at 0.
+   Finished ones stay, so a goal that was paid cannot come back. */
+const SPIN=500,SURE=5000,WAIT=600;   /* coins; ms to press again; ms before that counts, for a double click */
+var ask=null;   /* pressed once: {at: when, list: the goals it was about} */
+function open(){return current(load(),new Date()).filter(function(g){return !g.done;});}
+function names(list){return JSON.stringify(list.map(function(g){return [g.per,g.what,g.need];}));}
+export function spinGoals(){
+  var now=Date.now(),list=open();
+  if(!list.length||coins()<SPIN)return;
+  /* not when a new hour changed the goals between the two presses */
+  if(!ask||now-ask.at>SURE||ask.list!==names(list)){ask={at:now,list:names(list)};showGoals();return;}
+  if(now-ask.at<WAIT)return;
+  ask=null;
+  if(!spend(SPIN))return;
+  var d=new Date(),was=load(),next={};
+  ALL.forEach(function(per){
+    var mine=current(was,d).filter(function(g){return g.per===per;}),used=mine.map(function(g){return g.what;}),
+      k=number(per,d),old=was[per]&&was[per].k===k&&was[per].n||{},s=next[per]={k:k,n:{}};
+    s.g=mine.map(function(g){
+      var get=[g.what,g.need];
+      if(g.done)s.n[g.what]=g.have;
+      else{get=pick(PERIODS[per].pool.filter(function(q){return used.indexOf(q[0])<0;}));used.push(get[0]);}
+      if(get[0]==='modes'&&g.done)s.n.seen=old.seen;
+      return get;
+    });
+  });
+  save(next);A.sfx('win');toast(list.length===1?'1 new goal':list.length+' new goals',PAL.amber);showGoals();
+}
+export function spinOff(){ask=null;}
+function spinButton(list){
+  var b=$('btnSpin'),n=list.filter(function(g){return !g.done;}).length,short=SPIN-coins();
+  if(ask&&(Date.now()-ask.at>SURE||!n||short>0))ask=null;
+  b.disabled=!n||short>0;b.classList.toggle('sure',!!ask);
+  setText($('spinTxt'),!n?'ALL GOALS DONE':ask?'PRESS AGAIN TO PAY '+SPIN:short>0?'RESPIN · NEED '+short+' MORE':'RESPIN · '+SPIN+' COINS');
+  $('goalRule').classList.toggle('sure',!!ask);
+  setText($('goalRule'),ask?'You get '+(n===1?'1 new goal':n+' new goals')+' for the '+(n===1?'one':'ones')+' you have not finished. Their progress is lost.':
+    'Rounds count on Classic and Chaos with '+LEAST+' or more playing, bots included.');
+}
+
 /* in the lobby, before a match that does not count */
 export function goalNote(n){
   $('goalNote').hidden=!why(n);$('goalNote').textContent=why(n);
 }
 /* the chip at the top, and the page itself while it is open */
 export function showGoals(){
-  var d=new Date(),list=current(load(),d),open=G.screen==='goals';
-  setText($('goalRule'),'Rounds count on Classic and Chaos with '+LEAST+' or more playing, bots included.');
+  var d=new Date(),list=current(load(),d),shown=G.screen==='goals';
   setText($('goalVal'),list.filter(function(g){return g.done;}).length+'/'+list.length);
-  if(!open)return;
+  if(!shown)return;
+  spinButton(list);
   var state=JSON.stringify(list);
   if(state!==drawn||!$('goalList').firstChild){
     drawn=state;$('goalList').textContent='';
