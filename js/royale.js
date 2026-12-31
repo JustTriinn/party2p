@@ -59,8 +59,15 @@ export function newKit(){
 }
 export function heldGun(p){return p&&p.r?p.r.slots[p.r.cur]:null;}
 /* ---- attachments, see attach.js ---- */
+/* bullets in a full magazine of gun s */
+export function magOf(s){return Math.round(GUNS[s.g].mag*times(s,'mag'));}
+/* a big magazine came off: what no longer fits goes back to the reserve */
+function spill(s){var x=s?s.m-magOf(s):0;if(x>0){s.m-=x;s.s+=x;}}
+/* [loaded, reserve] of gun s for the ground, where it has nothing on it */
+function bare(s){var x=Math.max(0,s.m-GUNS[s.g].mag);return [s.m-x,s.s+x];}
 function setPart(p,v){
   if(!Array.isArray(v)||!putOn(p.r,v[0],v[1],v[2]))return;
+  p.r.slots.forEach(spill);
   if(p.id===ME)A.sfx('switch');
 }
 /* what others see p holding */
@@ -98,9 +105,10 @@ export function takeKit(p,k){
   function count(v,max){return clamp(Math.floor(+v||0),0,max);}
   r.slots=[0,1].map(function(i){
     var s=k.s[i];if(!s||!Object.prototype.hasOwnProperty.call(GUNS,s.g))return null;
-    return {g:s.g,m:count(s.m,GUNS[s.g].mag),s:count(s.s,GUNS[s.g].res*2),at:cleanAt(s.at,s.g)};
+    var w={g:s.g,at:cleanAt(s.at,s.g)};
+    w.m=count(s.m,magOf(w));w.s=count(s.s,GUNS[s.g].res*2+GUNS[s.g].mag);return w;
   });
-  r.cur=k.c?1:0;r.kits=count(k.n,KITS_MAX);r.shots=count(k.sh,1e6);oneEach(r);
+  r.cur=k.c?1:0;r.kits=count(k.n,KITS_MAX);r.shots=count(k.sh,1e6);oneEach(r);r.slots.forEach(spill);
   r.sc={};AKEYS.forEach(function(s){if(k.x&&k.x[s])r.sc[s]=1;});
 }
 export function royaleTakeOver(){
@@ -262,11 +270,6 @@ function shotFx(shot){
     else if(g&&i<4)burst(e[0],e[1]-.2,e[2],2,'#cdbfa6',1.2,2);
   });
 }
-function slideFx(p){
-  if(p.id!==ME&&hiddenFrom(p,me()||p))return;
-  burst(p.x,p.y+.1,p.z,7,'#cdbfa6',1.8,1.6);
-  soundBy(p,22,function(){A.sfx('slide');});
-}
 /* host only. push = m/s to knock q back with, away from by; quick = from a gun that keeps firing: a hard throw is the
    same, but with a lower hop and less of a jolt, or a few in a row would leave q helpless */
 export function hurt(q,dmg,by,head,cause,push,quick){
@@ -292,7 +295,7 @@ function helpers(q,by){
 /* ---- loot ---- */
 function dropAll(p){
   var r=p.r,out=[];
-  r.slots.forEach(function(s){if(s)out.push([s.g,s.m,s.s]);});
+  r.slots.forEach(function(s){if(s)out.push([s.g].concat(bare(s)));});
   for(var i=0;i<r.kits;i++)out.push(['med']);
   AKEYS.forEach(function(k){if(r.sc[k])out.push([k]);});
   /* never leave nothing: an ammo box for whoever wins the fight */
@@ -325,7 +328,7 @@ function takeItem(p,o){
   var r=p.r;
   if(o.t==='med')r.kits++;
   else if(known(o.t))r.sc[o.t]=1;
-  else if(o.t==='ammo')r.slots.forEach(function(s){if(s)s.s=Math.min(GUNS[s.g].res*2,s.s+Math.ceil(GUNS[s.g].res*.5));});
+  else if(o.t==='ammo')r.slots.forEach(function(s){if(s)s.s=Math.max(s.s,Math.min(GUNS[s.g].res*2,s.s+Math.ceil(GUNS[s.g].res*.5)));});
   else{
     var same=r.slots.find(function(s){return s&&s.g===o.t;});
     if(same)same.s=Math.min(GUNS[o.t].res*2,same.s+o.m+o.s);
@@ -352,12 +355,13 @@ function swapGun(p,id){
   var s=r.slots[r.cur];
   r.slots[r.cur]={g:o.t,m:o.m,s:o.s};r.relT=0;r.shotT=.35;fitFound(r);
   netEvent('take',{i:o.i,id:p.id});
-  putDown([makeItem(s.g,o.x,o.y,o.z,s.m,s.s)]);tellKit(p);
+  var b=bare(s);
+  putDown([makeItem(s.g,o.x,o.y,o.z,b[0],b[1])]);tellKit(p);
 }
 /* ---- things a player does besides shooting ---- */
 export function startReload(p){
   var r=p.r,s=heldGun(p);
-  if(!s||r.relT>0||s.s<=0||s.m>=GUNS[s.g].mag)return;
+  if(!s||r.relT>0||s.s<=0||s.m>=magOf(s))return;
   r.relT=GUNS[s.g].rel;r.healT=0;if(p.id===ME)A.sfx('reload');
 }
 function setSlot(p,k){
@@ -411,7 +415,7 @@ export function royaleFromGuest(p,d){
 }
 function finishReload(r){
   var s=r.slots[r.cur];r.relT=0;if(!s)return;
-  var n=Math.min(GUNS[s.g].mag-s.m,s.s);s.m+=n;s.s-=n;
+  var n=Math.min(magOf(s)-s.m,s.s);s.m+=n;s.s-=n;
 }
 function kitTime(p,dt){
   var r=p.r;
@@ -535,8 +539,6 @@ export function royaleHost(dt){
 /* every client: who is hidden, how long they stay outlined */
 export function royaleTick(dt){
   players.forEach(function(p){
-    if(p.cr===2&&!p.wasSlide)slideFx(p);
-    p.wasSlide=p.cr===2;
     if(!p.r)return;
     p.hid=p.alive&&inRound()&&!!bushAt(p.x,p.z)&&p.y-heightAt(p.x,p.z)<.5;
     p.r.reveal=Math.max(0,p.r.reveal-dt);
@@ -600,6 +602,7 @@ export function royaleEvent(d){
       p.r.cur=d.c?1:0;p.r.kits=d.n;p.r.hp=d.hp;oneEach(p.r,mine);
       var s=heldGun(p);
       if(s&&had&&had.g===s.g)s.m=Math.max(0,s.m-late);else p.r.relT=0;
+      p.r.slots.forEach(spill);
       if(s&&p.r.relT<=0&&s.m<=0)startReload(p);
       break;
   }

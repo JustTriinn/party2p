@@ -20,6 +20,16 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.8.4 BETA',date:'31 December',new:[
+    ['Every gamemode','Crouch and slide everywhere. Hold C, or tap CROUCH on a phone.',
+      'Press it while you sprint to slide: a quick burst forward.',
+      'After a slide you need a moment before you can sprint again.',
+      'The slide in LAST MAN STANDING is the same as before.'],
+    ['freeze','Careful: a slide on red still gets you caught.'],
+    ['tag','Now you can slide too. Only crouching hides your name, sliding does not.'],
+    ['royale','KILLED and the name now show big on your screen.',
+      'Find a BIG MAGAZINE: more bullets before you need to reload.']
+  ]},
   {version:'0.8.31 BETA',date:'31 December',small:[
     'WHAT’S NEW tells more about the very first day online.',
     'Very small updates now get one extra digit, like the 1 in 0.8.31.'

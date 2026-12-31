@@ -7,14 +7,14 @@ import {G,S,isOut} from './state.js';
 import {A} from './audio.js';
 import {setHelp} from './settings.js';
 
-const MOVE=[['W A S D','move'],['SPACE','jump'],['SHIFT','sprint']],
+const MOVE=[['W A S D','move'],['SPACE','jump'],['SHIFT','sprint'],['C','crouch or slide']],
       REST=[['V','camera'],['ENTER','chat'],['TAB','scores'],['P','pause']],
       KEYS={
   out:[['Q / E','switch player'],['← →','switch player'],['DRAG','look around'],['ENTER','chat'],['TAB','scores'],['P','pause']],
   all:MOVE.concat([['MOUSE','look'],['WHEEL','field of view']],REST),
-  tag:MOVE.concat([['C','crouch, hides your name'],['E','give the potato'],['CLICK / F','throw your rock']],REST),
+  tag:MOVE.slice(0,3).concat([['C','crouch (hides name), slide'],['E','give the potato'],['CLICK / F','throw your rock']],REST),
   hill:MOVE.concat([['CLICK / F','shove']],REST),
-  royale:MOVE.concat([['C','crouch or slide'],['CLICK','shoot'],['RIGHT CLICK','aim'],['R','reload'],['Q / WHEEL','switch gun'],
+  royale:MOVE.concat([['CLICK','shoot'],['RIGHT CLICK','aim'],['R','reload'],['Q / WHEEL','switch gun'],
     ['E','pick up gun'],['T','inventory'],['F','heal']],REST)
 };
 var shown='';

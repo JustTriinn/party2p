@@ -78,10 +78,10 @@
       </div>
       <h3>Controls</h3>
       <div class="keys ontouch">
-        <span class="kbd">LEFT THUMB</span> move, push all the way to sprint <span class="kbd">RIGHT THUMB</span> drag to look <span class="kbd">JUMP</span> tap, or hold to keep jumping
+        <span class="kbd">LEFT THUMB</span> move, push all the way to sprint <span class="kbd">RIGHT THUMB</span> drag to look <span class="kbd">JUMP</span> tap, or hold to keep jumping <span class="kbd">CROUCH</span> tap to crouch, or to slide while sprinting
       </div>
       <div class="keys onkeys">
-        <span class="kbd">W A S D</span> move <span class="kbd">SPACE</span> jump <span class="kbd">SHIFT</span> sprint
+        <span class="kbd">W A S D</span> move <span class="kbd">SPACE</span> jump <span class="kbd">SHIFT</span> sprint <span class="kbd">C</span> hold to crouch, or slide while sprinting
         <span class="kbd">MOUSE</span> look <span class="kbd">WHEEL</span> field of view <span class="kbd">V</span> third person
         <span class="kbd">ENTER</span> chat <span class="kbd">1 2 3</span> quick-chat <span class="kbd">TAB</span> scores
         <span class="kbd">M</span> mute <span class="kbd">H</span> show or hide the controls <span class="kbd">P / ESC</span> pause
@@ -96,12 +96,12 @@
       </div>
       <h3 style="margin-top:16px">Last man standing</h3>
       <div class="keys ontouch">
-        <span class="kbd">FIRE</span> hold, and drag to aim <span class="kbd">AIM</span> zoom in or out <span class="kbd">CROUCH</span> tap to crouch, or to slide while sprinting <span class="kbd">HEAL</span> use a medkit <span class="kbd">SWAP</span> change gun, or take the one on the ground <span class="kbd">BAG</span> your things: put scopes and more on your guns
+        <span class="kbd">FIRE</span> hold, and drag to aim <span class="kbd">AIM</span> zoom in or out <span class="kbd">HEAL</span> use a medkit <span class="kbd">SWAP</span> change gun, or take the one on the ground <span class="kbd">BAG</span> your things: put scopes and more on your guns
       </div>
       <div class="keys onkeys">
         <span class="kbd">CLICK</span> shoot or punch <span class="kbd">RIGHT CLICK</span> aim <span class="kbd">R</span> reload <span class="kbd">Q</span> or <span class="kbd">WHEEL</span> switch gun
         <span class="kbd">E</span> swap for the gun on the ground <span class="kbd">F</span> use a medkit
-        <span class="kbd">C</span> hold to crouch, or slide while sprinting <span class="kbd">T</span> your things: put scopes and more on your guns
+        <span class="kbd">T</span> your things: put scopes and more on your guns
       </div>
       <h3 style="margin-top:16px">When you're out</h3>
       <div class="keys ontouch">Drag to look around and use <b style="color:var(--cyan)">PREV / NEXT</b> to switch player.</div>
@@ -308,6 +308,7 @@
     <div class="chip" id="royDmg">DAMAGE <b>0</b></div>
     <div id="royArrow"><i></i></div>
     <div id="royShown"><b><svg viewBox="0 0 24 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 0C6.5 0 2 3.2 0 8c2 4.8 6.5 8 12 8s10-3.2 12-8C22 3.2 17.5 0 12 0zm0 13a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>REVEALED</b><span>Everyone can see you</span><i></i></div>
+    <div id="royKills" aria-live="polite"></div>
     <canvas id="royMap" width="264" height="264"></canvas>
     <div id="roy">
       <div id="royTip"></div>

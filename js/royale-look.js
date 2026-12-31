@@ -295,19 +295,23 @@ function attachShapes(){
     x3:tube(.066,.22,PAL.amber),x6:tube(.078,.4,PAL.cyan),
     /* silencer: round the barrel, its middle in the middle */
     sil:fuse([[C,dark,0,0,0,.078,.26,.078,X],[C,mid,0,0,-.115,.086,.03,.086,X],[C,mid,0,0,.05,.081,.012,.081,X],[C,mid,0,0,.085,.081,.012,.081,X],[C,'#0d0e13',0,0,.131,.04,.004,.04,X]]),
+    /* magazine: what sticks out under the gun's own, hanging from its top */
+    bigmag:fuse([[B,mid,0,-.04,0,.042,.08,.09],[B,PAL.amber,0,-.012,0,.048,.012,.096],[B,dark,0,-.085,0,.052,.016,.104]]),
     /* grips hang from their top, the laser sits round its middle */
     vgrip:fuse([[B,mid,0,-.012,0,.05,.03,.13],[C,dark,0,-.1,0,.05,.16,.05],[C,mid,0,-.175,0,.058,.02,.058],[C,PAL.amber,0,-.05,0,.054,.012,.054]]),
     agrip:fuse([[B,mid,0,-.012,0,.05,.03,.2],[B,dark,0,-.06,.02,.044,.05,.2,.5],[B,PAL.cyan,0,-.022,.095,.052,.012,.012]]),
     laser:fuse([[B,dark,0,0,0,.042,.05,.13],[C,mid,0,0,.07,.026,.02,.026,X],[C,PAL.red,0,0,.081,.018,.006,.018,X],[B,PAL.red,0,.027,-.03,.016,.006,.03]])
   };
 }
-/* where each kind sits on each gun: height, how far forward and (if any) how far to the side. A scope's height is the
-   line of sight when aiming, see viewGun() */
+/* where each kind sits on each gun: height, how far forward and (if any) how far to the side, how far it
+   leans and how thick it is. A scope's height is the line of sight when aiming, see viewGun() */
 var MOUNT={power:{pistol:[.055,.07,.04],shotgun:[.024,.175,.043],rifle:[.012,.12,.042],sniper:[-.006,.13,.046],battle:[.0,.08,.045],smg:[.03,.12,.046]},
   scope:{pistol:[.19,.02],shotgun:[.19,.06],rifle:[.19,.1],sniper:[.17,.12],battle:[.2,.1],smg:[.195,.1]},
   grip:{shotgun:[-.035,.42],rifle:[-.012,.46],sniper:[-.046,.4],battle:[.012,.5],smg:[-.06,.375]},
   laser:{pistol:[-.045,.2],shotgun:[.03,.62,.046],rifle:[.045,.5,.058],sniper:[.01,.36,.055],battle:[.05,.6,.054],smg:[.03,.33,.055]},
-  muzzle:{pistol:[.05,.4],shotgun:[.05,.96],rifle:[.05,.88],sniper:[.06,1.24],battle:[.05,1.05],smg:[-.01,.63]}};
+  muzzle:{pistol:[.05,.4],shotgun:[.05,.96],rifle:[.05,.88],sniper:[.06,1.24],battle:[.05,1.05],smg:[-.01,.63]},
+  /* the shotgun's is its tube made longer, so it points forward */
+  mag:{pistol:[-.188,-.068,0,.3],shotgun:[0,.77,0,-1.57,.45],rifle:[-.262,.222,0,-.65],sniper:[-.106,.152],battle:[-.254,.2,0,-.22],smg:[-.334,.278,0,-.15]}};
 /* puts attachments (s.at, see attach.js) on a gun mesh and takes the others off */
 function mountParts(gun,g,s){
   if(g==='sniper'&&onGun(s,'scope'))gun.geometry=kit().bare;   /* a found scope takes the place of its own */
@@ -315,7 +319,7 @@ function mountParts(gun,g,s){
     var x=g?onGun(s,kind):'',m=gun.userData[kind];
     if(!m){if(!x)continue;m=gun.userData[kind]=new THREE.Mesh(kit().attach[x],kit().std);gun.add(m);}
     m.visible=!!x;if(!x)continue;
-    var at=MOUNT[kind][g];m.geometry=kit().attach[x];m.castShadow=gun.castShadow;m.position.set(at[2]||0,at[0],at[1]);
+    var at=MOUNT[kind][g];m.geometry=kit().attach[x];m.castShadow=gun.castShadow;m.position.set(at[2]||0,at[0],at[1]);m.rotation.x=at[3]||0;m.scale.z=at[4]||1;
   }
 }
 /* the laser on a gun mesh, if it has one, shows a beam this long (0 = none) */

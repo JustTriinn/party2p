@@ -25,7 +25,8 @@ var ICONS={
   heavy:'M12 1c4 3 5 6 5 10H7c0-4 1-7 5-10zM7 13h10v6H7zM6 21h12v2H6z',
   knock:'M2 7h7v10H2zM11 4l3 0 4 8-4 8h-3l4-8zM17 4h3l4 8-4 8h-3l4-8z',
   rapid:'M14 1L4 14h6l-2 9 12-14h-7z',
-  leech:'M12 1c4 6 7 9 7 14a7 7 0 0 1-14 0c0-5 3-8 7-14zM11 11v3H8v2h3v3h2v-3h3v-2h-3v-3z'
+  leech:'M12 1c4 6 7 9 7 14a7 7 0 0 1-14 0c0-5 3-8 7-14zM11 11v3H8v2h3v3h2v-3h3v-2h-3v-3z',
+  bigmag:'M6 2h10v3H6zM7 6h9c0 5 1 9 3 13l-8 2C8 17 7 12 7 6zM11 22l9-2 1 2-9 2z'
 };
 export var bagOpen=false;
 /* tiles in the order of KINDS */
@@ -88,7 +89,7 @@ export function drawBag(){
   while(tiles.length<WIDE||tiles.length%WIDE)tiles.push('<div class="bagTile none"></div>');
   $('bagGrid').innerHTML=tiles.join('');
   var T=isTouch()?'Tap':'Click',s=r.slots[gun];
-  setText($('bagTip'),!found.length?'Nothing found yet. Scopes, grips, lasers and silencers lie around the island.':!s?'Pick up a gun first to put these on.':
+  setText($('bagTip'),!found.length?'Nothing found yet. Scopes, grips, lasers, silencers and magazines lie around the island.':!s?'Pick up a gun first to put these on.':
     T+' an attachment to put it on the '+GUNS[s.g].name.toLowerCase()+', again to take it off.');
 }
 /* the mouse on press, like the other buttons in a round: a redraw between press and release

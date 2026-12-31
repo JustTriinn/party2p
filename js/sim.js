@@ -1,7 +1,7 @@
 /* party2p — sim module (split from the original single-file build) */
 import {PAL,MODES,DIFFS,GRID,NT,GOAL_Z,CHAOS_FUSE,PASS_CD,PASS_CD_FEW,GRAV,JUMP,SPD,HOLDSPD,LAVA_LIMIT,LAVA_START,LAVA_GRIP,TILE_FALL} from './constants.js';
 import {clamp,rnd,pick,$} from './utils.js';
-import {G,S,CAM,players,me,aliveList,setPos,keys,touch,sprinting,ME,inRound,canCrouch,canSlide,holdBoost,lastPace} from './state.js';
+import {G,S,CAM,players,me,aliveList,setPos,keys,touch,sprinting,ME,inRound,holdBoost,lastPace} from './state.js';
 import {tileIJ,tileXZ,tileStay,groundAt,padsNear,obstacles,course} from './world.js';
 import {NET,netEvent,netSend} from './net.js';
 import {TRACK_Z0,TRACK_Z1,SEC_N,sectionAt,checkpointZ} from './course.js';
@@ -20,6 +20,7 @@ import {royaleHost,royaleStep,royalePace} from './royale.js';
 import {royaleBot,botsTick} from './royale-bots.js';
 import {potatoBot} from './potato-nav.js';
 import {giveNow,touching} from './give.js';
+import {crouchStep,tired} from './slide.js';
 import {tagStep,tagMap,blastHits} from './potato-map.js';
 
 export function issuePotato(id){
@@ -699,29 +700,6 @@ function fall(p,dt){
      gets snapped back up onto it instead of continuing to fall */
   if(g!==null&&p.y<=g+.001&&p.vy<=0&&prevY>=g-.05){p.y=g;p.vy=0;p.grounded=true;}
 }
-/* ---- crouch and slide ----
-   Crouching at a run turns into a slide: a burst of speed in a straight line that
-   runs out into a crouch. A jump ends it. want = crouch is held, run = at a sprint,
-   wx/wz = where to. Returns the speed as a share of the walking speed, or 0 to leave
-   it as it is; while sliding, the direction is p.slx, p.slz. */
-const SLIDE_T=.75,SLIDE_CD=.35;
-export function crouchStep(p,dt,want,run,wx,wz,jump){
-  if(p.slT<=0)p.slCd-=dt;                /* the wait starts when the slide ends, however it ends */
-  if(!want){p.cr=0;p.slT=0;p.slArm=true;return 0;}
-  if(p.slT>0){
-    p.slT-=dt;
-    if(jump&&p.grounded)p.slT=0;
-    if(p.slT>0)return .75+1.15*p.slT/SLIDE_T;
-  }else if(p.slArm&&p.grounded){       /* pressed in the air: slides on landing */
-    p.slArm=false;
-    if(run&&p.slCd<=0&&(wx||wz)){
-      var l=Math.hypot(wx,wz);p.slx=wx/l;p.slz=wz/l;p.slT=SLIDE_T;p.slCd=SLIDE_CD;p.cr=2;
-      return 1.9;
-    }
-  }
-  p.cr=1;
-  return p.grounded?.5:0;
-}
 export function typing(){
   var a=document.activeElement;
   return a===$('chatin')||a===$('myName')||a===$('joinCode')||a===$('joinName');
@@ -743,15 +721,13 @@ export function simMe(dt){
   if(p.stunT>0){wx=wz=0;jump=false;}
   var spd=(G.mode==='tag'&&G.holder===p.id)?HOLDSPD*holdBoost():SPD;
   spd*=lastPace();
-  if(sprinting())spd*=1.18;
   if(G.mode==='freeze'&&p.finished)spd*=.7;
-  if(canCrouch()){
-    var slid=p.cr===2,c=crouchStep(p,dt,crouch,canSlide()&&sprinting()&&p.speed>SPD*.9,wx,wz,jump);
-    if(c)spd=SPD*c;
-    if(p.cr===2){wx=p.slx;wz=p.slz;}
-    /* on a phone it is a tap, not a hold: up again after a slide or with a jump */
-    if(touch.crouch&&((slid&&p.cr!==2)||(jump&&p.grounded)))touch.crouch=false;
-  }
+  var slid=p.cr===2,c=crouchStep(p,dt,crouch,sprinting()&&p.speed>SPD*.9,wx,wz,jump);
+  if(p.cr===2){spd*=c;wx=p.slx;wz=p.slz;}      /* whoever runs faster, with the potato, slides faster */
+  else if(c)spd=SPD*c;
+  else if(sprinting()&&!tired(p))spd*=1.18;
+  /* on a phone it is a tap, not a hold: up again after a slide or with a jump */
+  if(touch.crouch&&((slid&&p.cr!==2)||(jump&&p.grounded)))touch.crouch=false;
   if(G.mode==='royale')spd*=royalePace(p);
   stepPlayer(p,dt,wx,wz,jump,spd);
   if(!G.paused)p.yaw=CAM.yaw; /* the body faces where you look, standing still or not */

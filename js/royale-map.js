@@ -23,7 +23,7 @@ const KINDS=[
    island, in a small Chaos lobby and in a crowd. New lines go last, so that the others stay where they are */
 const GEAR={
   vgrip:[2,2,3],agrip:[2,2,3],laser:[2,2,3],
-  sil:[2,2,3],
+  sil:[2,2,3],bigmag:[2,2,3],
   heavy:[1,1,2],knock:[1,1,2],rapid:[1,1,2],leech:[1,1,2]
 };
 export function islandSeed(seed,n,chaos){

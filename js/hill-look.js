@@ -3,7 +3,7 @@
    and the light round the top take the king's colour. */
 import {PAL,MAP} from './constants.js';
 import {lin,now,clamp,lerp,mulberry32} from './utils.js';
-import {G,players,inRound,firstPerson,me} from './state.js';
+import {G,players,inRound,firstPerson,me,LOW} from './state.js';
 import {camera} from './renderer.js';
 import {GEO,glow,mesh} from './assets.js';
 import {noiseTex,stone,rockGeo,rockMat,columnGeo} from './surfaces.js';
@@ -147,7 +147,7 @@ export function hillFx(dt){
   /* the crown hangs over the king's name */
   if(!crown){crown=mesh(kit().crown,K.gold,0,0,0,1.05);crown.castShadow=true;}
   crown.visible=!!k&&inRound()&&k.alive&&!firstPerson(k);
-  if(crown.visible){crown.position.set(k.rx,k.ry+2.72+Math.sin(t*2.4)*.06,k.rz);crown.rotation.y=t*1.1;}
+  if(crown.visible){crown.position.set(k.rx,k.ry+2.72-LOW*k.low+Math.sin(t*2.4)*.06,k.rz);crown.rotation.y=t*1.1;}
   /* the round shadow under each bean lies along the slope */
   players.forEach(function(p){
     if(!p.shadow||!p.shadow.visible)return;

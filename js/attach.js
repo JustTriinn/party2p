@@ -16,6 +16,7 @@ export const KINDS={
   grip:{name:'GRIP'},
   laser:{name:'LASER'},
   muzzle:{name:'MUZZLE'},
+  mag:{name:'MAG'},
   power:{name:'POWER'}
 };
 /* zoom = field of view when aiming (the red dot instead takes a share, `near`, of the gun's own);
@@ -23,6 +24,7 @@ export const KINDS={
    mva = times what moving adds; full = you look through the tube, like the sniper's own 4x;
    kick = times how far a shot throws the view up; sway = times how far it goes sideways;
    hip = times the spread from the hip, moving or not (never better than aimed and standing still);
+   mag = times the bullets in a magazine, see magOf in royale.js;
    quiet = a silenced gun, see QUIET in royale.js; on = the guns it fits; info = its line in the inventory */
 /* Powerups (kind power) give one thing and take another: dmg = times the damage, rate = times
    the seconds between shots, push = m/s each bullet knocks back with, in place of the gun's
@@ -39,13 +41,14 @@ export const ATTACH={
   heavy:{kind:'power',name:'HEAVY SHOT',tag:'HEAVY',col:'#ff3030',dmg:1.3,rate:1.4,per:{battle:{dmg:1.75,rate:1.8}},on:ALL,info:'More damage, fires slower'},
   knock:{kind:'power',name:'KNOCKBACK',tag:'KNOCK',col:'#ff7a00',dmg:.75,per:{battle:{dmg:.6,rate:1.5}},push:{pistol:9,shotgun:9,rifle:3.2,sniper:26,battle:35.2,smg:1.5},on:ALL,info:'Throws people back, less damage'},
   rapid:{kind:'power',name:'RAPID FIRE',tag:'RAPID',col:'#3f6bff',dmg:.8,rate:.7,per:{smg:{rate:.5}},on:ALL,info:'Fires faster, less damage'},
-  leech:{kind:'power',name:'LEECH',tag:'LEECH',col:'#ff4fd8',dmg:.8,leech:.35,on:ALL,info:'Hits heal you, less damage'}
+  leech:{kind:'power',name:'LEECH',tag:'LEECH',col:'#ff4fd8',dmg:.8,leech:.35,on:ALL,info:'Hits heal you, less damage'},
+  bigmag:{kind:'mag',name:'BIG MAGAZINE',tag:'MAG',mag:1.5,on:ALL,info:'Half again as many bullets'}
 };
 export const AKEYS=Object.keys(ATTACH);
 /* what goes on a gun by itself when found: of each kind, the first one you have */
-const SUITS={pistol:['dot','x3','laser','sil','rapid','heavy','knock','leech'],shotgun:['dot','vgrip','agrip','laser','sil','rapid','knock','leech','heavy'],rifle:['x3','dot','x6','vgrip','agrip','laser','sil','heavy','leech','rapid','knock'],sniper:['x6','vgrip','agrip','laser','sil','heavy','rapid','knock','leech'],
-  battle:['x3','dot','x6','vgrip','agrip','laser','sil','heavy','leech','rapid','knock'],
-  smg:['dot','x3','agrip','vgrip','laser','sil','leech','heavy','rapid','knock']};
+const SUITS={pistol:['dot','x3','laser','sil','bigmag','rapid','heavy','knock','leech'],shotgun:['dot','vgrip','agrip','laser','sil','bigmag','rapid','knock','leech','heavy'],rifle:['x3','dot','x6','vgrip','agrip','laser','sil','bigmag','heavy','leech','rapid','knock'],sniper:['x6','vgrip','agrip','laser','sil','bigmag','heavy','rapid','knock','leech'],
+  battle:['x3','dot','x6','vgrip','agrip','laser','sil','bigmag','heavy','leech','rapid','knock'],
+  smg:['dot','x3','agrip','vgrip','laser','sil','bigmag','leech','heavy','rapid','knock']};
 
 function own(o,k){return typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k);}
 export function known(k){return own(ATTACH,k);}

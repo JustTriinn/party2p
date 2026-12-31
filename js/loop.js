@@ -33,6 +33,7 @@ import {crazeFx} from './craze-look.js';
 import {royaleFx} from './royale-look.js';
 import {musicUpdate} from './music.js';
 import {stepsTick} from './ears.js';
+import {slideTick} from './slide.js';
 import {moving,hostGone,hello} from './handover.js';
 import {playing} from './portal.js';
 
@@ -93,7 +94,7 @@ function tick(dt){
   }else if(G.phase==='play'&&!soloPause){
     if(G.mode==='race')raceClock(gdt);
     simMe(gdt);players.forEach(function(p){p.low=lerp(p.low,p.cr?1:0,clamp(gdt*13,0,1));});
-    stepsTick(gdt);rocksTick(gdt);giveTick(gdt);crazeTick(gdt);bestTick(gdt);
+    slideTick();stepsTick(gdt);rocksTick(gdt);giveTick(gdt);crazeTick(gdt);bestTick(gdt);
     if(G.mode==='hill')hillTick(gdt);
     if(G.mode==='royale'){royaleTick(gdt);royaleMe(gdt);}
     if(NET.role==='host'){

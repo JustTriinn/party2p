@@ -1,6 +1,6 @@
 /* party2p — LAST MAN STANDING on-screen display: health, gun, medkits, minimap */
 import {PAL} from './constants.js';
-import {$,clamp,now,isTouch,setText,setStyle} from './utils.js';
+import {$,el,clamp,now,isTouch,setText,setStyle} from './utils.js';
 import {G,CAM,players,me,aliveList,isOut,inRound} from './state.js';
 import {map,zoneAt,HALF,CELL,VN} from './royale-map.js';
 import {GUNS,heldGun,scopeView,swapFor,aimZoom,spreadOf,eyeY} from './royale.js';
@@ -11,6 +11,13 @@ import {camera} from './renderer.js';
 
 var hitT=0,hurtT=0,hurtFrom=null,mapFor=null,back=null,mapT=0,shown=false,seenMax=0;
 export function flashHit(head){hitT=.18;$('hitMark').classList.toggle('head',!!head);}
+/* I put someone out: their name under the crosshair. Quick ones stack, the newest at the bottom */
+export function showKill(name,punch){
+  var box=$('royKills'),e=el('div','',punch?'KNOCKED OUT ':'KILLED ');
+  e.appendChild(el('b','',name));box.appendChild(e);
+  while(box.children.length>3)box.firstChild.remove();
+  setTimeout(function(){e.remove();},2600);
+}
 /* someone hit me: redden the edges and point at them */
 export function flashHurt(by,dmg){hurtT=clamp(.35+dmg/80,.4,1);hurtFrom=by?[by.x,by.z]:null;}
 

@@ -430,8 +430,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .bagGun b i{font-style:normal;color:var(--cyan);font-size:11px;margin-left:4px}
 .bagGun.none b{grid-column:auto}
 .bagGun>svg{width:86px;height:28px}
-.bagSlots{grid-column:1/-1;display:flex;gap:5px}
-.bagSlot{flex:1 1 0;min-width:0;max-width:64px;height:44px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent;border:1.5px dashed var(--line);border-radius:6px;color:var(--dim);font-size:11px;font-weight:700}
+.bagSlots{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px}
+.bagSlot{flex:1 1 30%;min-width:0;height:40px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent;border:1.5px dashed var(--line);border-radius:6px;color:var(--dim);font-size:11px;font-weight:700}
 .bagSlot svg{width:22px;height:22px}
 .bagSlot u{text-decoration:none;font-size:17px;line-height:20px}
 .bagSlot.full{border:1.5px solid var(--amber);color:var(--amber);background:rgba(255,176,32,.1)}
@@ -464,6 +464,14 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 #royHits b.head{color:#ffe11f}
 .royale #royArrow{display:block;position:absolute;left:50%;top:50%;width:0;height:0;opacity:0;color:var(--red)}
 #royArrow i{position:absolute;left:-15px;top:-108px;border:15px solid transparent;border-top:none;border-bottom:17px solid currentColor}
+/* who you put out: big, under the crosshair; above it while REVEALED has that place */
+#royKills{display:none}
+.royale #royKills{display:flex;flex-direction:column;align-items:center;gap:4px;position:absolute;left:50%;top:58%;transform:translateX(-50%);width:max-content;max-width:94vw;pointer-events:none}
+.royale #royShown.on~#royKills{top:auto;bottom:62%}
+#royKills div{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;font-size:34px;font-weight:900;line-height:1.2;color:#ff5266;-webkit-text-stroke:6px var(--deep);paint-order:stroke fill;animation:killed 2.6s ease-out forwards}
+#royKills b{color:#fff}
+@keyframes killed{0%{opacity:0;scale:1.5}7%{opacity:1;scale:1}80%{opacity:1}100%{opacity:0}}
+@media(pointer:coarse){#royKills div{font-size:23px;-webkit-text-stroke-width:4px}}
 /* the view through a sniper's scope */
 /* you gave yourself away in a bush: under the crosshair, clear of what you aim at */
 .royale #royShown.on{display:block;position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:8px 16px 10px;text-align:center;white-space:nowrap;background:rgba(60,6,18,.92);border:2px solid #ff5266;border-radius:8px;color:#fff;animation:seen .22s ease-out}
@@ -744,7 +752,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .koth #fireBtn.wait{opacity:.5}
   .touchplay.hot:not(.out) #giveBtn{display:block;position:absolute;right:112px;bottom:52px;width:74px;height:74px;border-radius:50%;pointer-events:auto;background:var(--violet);color:#fff;font-weight:700;font-size:13px;opacity:.5}
   .touchplay.hot #giveBtn.ready{background:#ff8a3c;color:#2a1204;opacity:1}
-  /* Hot Potato: above GIVE, beside THROW */
+  /* CROUCH, in all but LAST MAN STANDING: above GIVE, beside THROW and SHOVE */
   .touchplay.duck #duckBtn{display:block;position:absolute;right:110px;bottom:136px;width:58px;height:58px;border-radius:50%;pointer-events:auto;background:var(--violet);color:#fff;font-weight:700;font-size:11px}
   .touchplay.duck #duckBtn.held{background:var(--cyan);color:#06222a}
   .touchplay #giveTip{font-size:14px}
