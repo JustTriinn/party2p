@@ -1,6 +1,7 @@
 /* party2p — state module (split from the original single-file build) */
 import {PCOLS,MKEYS,MANY_BOTS,CHAOS_HOLD,LAST_FAST,LAST_SEEN,LAST_PACE,NT,LAVA_START} from './constants.js';
 import {now} from './utils.js';
+import {cleanName} from './clean.js';
 
 export const S={name:'Player'+((Math.random()*90+10)|0),col:PCOLS[0],bots:5,rounds:MKEYS.length,diff:'classic',
   order:MKEYS.slice(),wear:'',sens:1,fov:75,invert:0,view:0,raw:2,help:1,listed:true,twists:true};
@@ -34,6 +35,7 @@ export const touch={active:false,mx:0,my:0,sprint:false,jumpT:0,jumpHeld:false,f
 export function sprinting(){return !!keys['shift']||touch.sprint;}
 
 export function mkPlayer(id,name,col,bot,host){
+  if(!bot)name=cleanName(name);
   return {id:id,name:name,col:col,wear:'',bot:!!bot,host:!!host,ready:!!bot,score:0,kda:[0,0,0],spec:false,alive:true,finished:false,place:0,
     x:0,y:0,z:0,rx:0,ry:0,rz:0,yaw:0,ryaw:0,vx:0,vz:0,vy:0,speed:0,grounded:true,wasGround:true,
     tx:0,ty:0,tz:0,tyaw:0,last:now(),aiT:0,ax:0,az:0,aiFail:0,ak:-1,ak2:-1,cpZ:0,rsec:-2,route:null,ri:0,r:null,rb:null,hid:false,cr:0,low:0,slT:0,slCd:0,slArm:false,slx:0,slz:0,kx:0,kz:0,rock:false,stunT:0,stunSafe:0,pb:null,bumpAt:{},root:null,parts:null,shadow:null,tagSprite:null,

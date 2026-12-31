@@ -16,6 +16,7 @@ import {A} from './audio.js';
 import {startLoop} from './loop.js';
 import {showCoins} from './coins.js';
 import {openInvite} from './invite.js';
+import {showSpot} from './spot.js';
 import './input.js';
 import {dropped} from './mouse.js';
 
@@ -27,7 +28,7 @@ startLoop();
 setTimeout(function(){var l=$('loader');l.classList.add('gone');setTimeout(function(){l.remove();},600);},260);
 if(window.__noPeer||typeof Peer==='undefined')toast('PeerJS unavailable — solo practice still works',PAL.amber);
 addEventListener('pointerdown',function(){A.init();A.resume();},{once:true});
-openInvite();
+openInvite();showSpot();
 if(!window.__noPeer)startOnline(updateNetChip,function(){return !!NET.code;});
 
 /* debug/testing handle (harmless in production) */

@@ -1,12 +1,12 @@
 /* party2p — events module (split from the original single-file build) */
 import {isTouch} from './utils.js';
-import {PAL,MODES,CAUSE_TEXT,PASS_CD,LAST_FAST,LAST_SEEN} from './constants.js';
+import {PAL,MODES,CAUSE_TEXT,PASS_CD,LAST_FAST,LAST_SEEN,NETV} from './constants.js';
 import {G,players,me,winners,mustFinish,CAM,ME,standUp,aliveList,isChaos} from './state.js';
 import {crumble,statuePhase,buildArena} from './world.js';
 import {lobbyAvatars} from './avatars.js';
 import {burst} from './confetti.js';
 import {potatoTo,potatoBoom} from './potato.js';
-import {NET,netBroadcast,netSend,mergeRoster,takeSettings} from './net.js';
+import {NET,netBroadcast,netSend,mergeRoster,takeSettings,joinStatus} from './net.js';
 import {applyRound,podiumScene} from './match.js';
 import {UI,announce,toast,chatLine,showScreen,refreshLobby,leaveToMenu,exitLock} from './ui.js';
 import {A} from './audio.js';
@@ -139,7 +139,14 @@ export function handleEvent(d){
          "host closed the party" text cannot overwrite it. */
       toast('The host removed you from the party',PAL.red);
       leaveToMenu();break;
-    case 'full':toast('That party is full',PAL.red);leaveToMenu();break;
+    case 'full':
+      leaveToMenu();
+      if(d.v===undefined){toast('That party is full',PAL.red);break;}
+      /* v: the party runs another version of the game */
+      showScreen('join');
+      joinStatus(d.v>NETV?'That party has a newer version of the game. Reload this page to update, then join again. Still not working? Play on the same website as your friend.':
+        'That party has an older version of the game. Ask the host to reload the page and host again. Still not working? Play on the same website as your friend.',true);
+      break;
     case 'newhost':hostGone(d);break;
     case 'closed':toast('Host closed the party',PAL.red);leaveToMenu();break;
   }

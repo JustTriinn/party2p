@@ -328,6 +328,7 @@ function beamOn(gun,long,thick){
 }
 /* my own laser, from the hip: the beam ends in a dot on whatever the crosshair is on */
 function myBeam(){
+  if(!K.vgun.userData.laser||!K.vgun.userData.laser.visible){if(K.dot)K.dot.visible=false;return;}
   camera.getWorldDirection(_a);
   var c=camera.position,l=rayWorld(c.x,c.y,c.z,_a.x,_a.y,_a.z,90),b=aimT>.3?null:beamOn(K.vgun,1,.009);
   if(!b)beamOn(K.vgun,0,0);
@@ -340,7 +341,7 @@ function myBeam(){
 function kit(){
   if(K)return K;
   var B=GEO.box,S=GEO.sphere,cone=new THREE.ConeGeometry(.5,1,8),cyl=new THREE.CylinderGeometry(.5,.5,1,8);
-  K={wall:new THREE.CylinderGeometry(1,1,1,96,1,true).translate(0,.5,0),zone:zoneMat()};
+  K={cells:{},wall:new THREE.CylinderGeometry(1,1,1,96,1,true).translate(0,.5,0),zone:zoneMat()};
   K.std=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.08});
   K.wood=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0,flatShading:true});
   K.leaf=leafMat();K.ground=groundMat();
@@ -398,6 +399,28 @@ function instances(geo,mat,list,shadow,place){
   });
   im.castShadow=!!(shadow&1);im.receiveShadow=!!(shadow&2);im.frustumCulled=false;im.userData.shared=true;home.add(im);return im;
 }
+/* The leaves are most of the triangles there are, twice over with their shadows. So they are
+   split into squares of the island, and three.js skips each square that is out of view.
+   A square needs a shape with its own bounds: these share all the data of the real one, and
+   are kept for the next island. */
+const SQUARE=36;
+function squares(name,mat,list,shadow){
+  var parts={},n=0,geo=K[name],own=K.cells[name]||(K.cells[name]=[]);
+  if(!geo.boundingSphere)geo.computeBoundingSphere();
+  var ball=geo.boundingSphere,reach=ball.center.length()+ball.radius;
+  list.forEach(function(o){var k=Math.floor(o[0]/SQUARE)+','+Math.floor(o[2]/SQUARE);(parts[k]||(parts[k]=[])).push(o);});
+  for(var k in parts){
+    var g=own[n];
+    if(!g){g=own[n]=new THREE.BufferGeometry();g.attributes=geo.attributes;g.index=geo.index;g.boundingBox=new THREE.Box3();g.boundingSphere=new THREE.Sphere();}
+    n++;g.boundingBox.makeEmpty();
+    parts[k].forEach(function(o){
+      var r=reach*Math.max(o[3],o[4],o[5]);
+      g.boundingBox.expandByPoint(_p.set(o[0]-r,o[1]-r,o[2]-r)).expandByPoint(_p.set(o[0]+r,o[1]+r,o[2]+r));
+    });
+    g.boundingBox.getBoundingSphere(g.boundingSphere);
+    instances(g,mat,parts[k],shadow,function(o){return o;}).frustumCulled=true;
+  }
+}
 export function buildRoyale(seed,group,b){
   var M=loadMap(seed),k=kit(),i,j,rng=mulberry32((seed>>>0)^0x9e37),n;
   home=group;
@@ -450,7 +473,7 @@ export function buildRoyale(seed,group,b){
   var balls=[];
   round.forEach(function(t){[[0,3.9,0,1.75],[.95,3.4,.3,1.2],[-.8,3.5,-.4,1.25]].forEach(function(o){var s=Math.sin(t.a),q=Math.cos(t.a);
     balls.push([t.x+(o[0]*q+o[2]*s)*t.s,t.y+o[1]*t.s,t.z+(o[2]*q-o[0]*s)*t.s,o[3]*t.s,o[3]*t.s*.85,o[3]*t.s,t.a,new THREE.Color().copy(lin('#7ea64a')).lerp(lin('#c98f3f'),rng()*.5)]);});});
-  instances(k.crown,k.leaf,balls,3,function(o){return o;});
+  squares('crown',k.leaf,balls,3);
   /* bushes: a ring of leafy balls round a tall middle, big enough to hide a bean */
   balls=[];
   M.bushes.forEach(function(u){
@@ -459,7 +482,7 @@ export function buildRoyale(seed,group,b){
     for(var i=0;i<m;i++){var a=i/m*6.283+u.k*6,l=u.r*.62,x=u.x+Math.sin(a)*l,z=u.z+Math.cos(a)*l;
       balls.push([x,heightAt(x,z)+.75+rng()*.2,z,u.r*.52,1.1+rng()*.3,u.r*.52,a,tint.clone().multiplyScalar(.88+rng()*.24)]);}
   });
-  instances(k.bush,k.leaf,balls,3,function(o){return o;});
+  squares('bush',k.leaf,balls,3);
   /* grass */
   var tufts=[];
   for(i=0;i<5200*M.size&&tufts.length<3400*M.size;i++){
@@ -542,12 +565,20 @@ export function royaleFx(dt){
   /* loot turns and bobs */
   var count={};
   for(var key in itemMeshes)count[key]=0;
+  camera.updateMatrixWorld();
+  _view.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   _q.setFromAxisAngle(UP,t*1.3);
   shown.forEach(function(o){
     var im=itemMeshes[o.t],gun=!!GUNS[o.t],s=gun?1.45:ATTACH[o.t]?ATTACH[o.t].col?3.4:2.6:1.25;if(count[o.t]>=60)return;
+    /* out of view, and too far out for its shadow to fall into it */
+    _ball.center.set(o.x,o.y,o.z);if(!_view.intersectsSphere(_ball))return;
     im.setMatrixAt(count[o.t]++,_m.compose(_p.set(o.x,o.y+(gun||ATTACH[o.t]?.62:.42)+Math.sin(t*2+o.i)*.07,o.z),_q,_s.set(s,s,s)));
   });
-  for(key in itemMeshes){itemMeshes[key].count=count[key];itemMeshes[key].instanceMatrix.needsUpdate=true;}
+  for(key in itemMeshes){
+    var im=itemMeshes[key],mx=im.instanceMatrix;
+    im.count=count[key];im.visible=im.count>0;
+    if(im.visible){mx.updateRange.count=im.count*16;mx.needsUpdate=true;}   /* sends only what is in use */
+  }
   /* tracers */
   var live=0;
   for(i=0;i<trail.length;i++){
@@ -564,7 +595,7 @@ export function royaleFx(dt){
   uClear.value=lerp(uClear.value,bushAt(camera.position.x,camera.position.z)||(self&&bushAt(self.rx,self.rz))?5.2:2,clamp(dt*8,0,1));
   viewGun(dt);
 }
-var _c=new THREE.Color();
+var _c=new THREE.Color(),_view=new THREE.Frustum(),_ball=new THREE.Sphere(new THREE.Vector3(),7);
 function viewGun(dt){
   var p=me(),v=K.view;
   v.visible=!!(p&&p.r&&p.alive&&!p.spec&&G.screen==='hud'&&firstPerson(p));

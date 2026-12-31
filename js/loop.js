@@ -34,6 +34,7 @@ import {royaleFx} from './royale-look.js';
 import {musicUpdate} from './music.js';
 import {stepsTick} from './ears.js';
 import {moving,hostGone,hello} from './handover.js';
+import {playing} from './portal.js';
 
 var prevT=performance.now();
 export function frame(){
@@ -181,7 +182,7 @@ function tick(dt){
   cameraUpdate(dt);potatoUpdate(dt);rocksDraw();royaleFx(soloPause?0:gdt);raceFx();crazeFx(soloPause?0:gdt);hillFx(dt);updateLighting();
   if(G.screen==='hud')updateHUD();
   else{setStyle($('vig'),'opacity',0);CAM.red=0;setStyle($('bumpRed'),'opacity',0);$('deadBanner').classList.remove('on');}
-  musicUpdate();
+  musicUpdate();playing(G.screen==='hud'&&inRound());
 }
 /* The watchdogs in tick() are driven purely by incoming traffic, and ps/snap only
    flow during a round, so an idle party needs this to stay connected. It runs on

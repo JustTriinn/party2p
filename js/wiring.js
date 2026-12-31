@@ -17,11 +17,13 @@ import {openShop,closeShop} from './shop.js';
 import {spinGoals,spinOff} from './goals.js';
 import {quickPlay,quickBots,quickCancel} from './quick.js';
 import {invite,copyText} from './invite.js';
+import {ON} from './portal.js';
+import {cleanName} from './clean.js';
 
 export function applyName(){
   var v=$('myName').value.trim().slice(0,14);if(!v)return;
   S.name=v;var p=me();if(!p)return;
-  p.name=v;refreshName(p);
+  p.name=cleanName(v);refreshName(p);
   if(NET.role==='host'){broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
   else if(NET.role==='guest')netSend(NET.hostConn,{t:'ev',k:'setname',n:v});
 }
@@ -177,8 +179,9 @@ export function bindUI(){
   choices('invSeg','i',function(v){setInvert(+v);refreshSettings();});
   choices('rawSeg','r',function(v){setRaw(+v);refreshSettings();});
   choices('viewSeg','w',function(v){setView(+v);refreshSettings();});
-  /* phones only, and not on an iPhone that lacks it; hides the browser's bars */
-  if(isTouch()&&document.fullscreenEnabled){
+  /* phones only, and not on an iPhone that lacks it; hides the browser's bars. CrazyGames has
+     its own button and allows no other */
+  if(!ON&&isTouch()&&document.fullscreenEnabled){
     $('fsBtn').hidden=false;
     $('fsBtn').onclick=function(){
       var p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'});

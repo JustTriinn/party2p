@@ -13,7 +13,7 @@
      finds out by itself. Nobody can claim the code while the old host is still there, so a guest
      whose own connection failed does not start a second party.
    Nothing moves while the host changes (moving()), for at most HOLD seconds. */
-import {PAL,DIFFS} from './constants.js';
+import {PAL,DIFFS,NETV} from './constants.js';
 import {now,rnd,isTouch} from './utils.js';
 import {S,G,ME,CID,players,me,partList,inRound} from './state.js';
 import {NET,netSend,netShutdown,netBroadcast,netRelease,newPeer,newDoor,hostId,createHostPeer,openHostRelay,dropPlayer,
@@ -41,7 +41,7 @@ export function moving(){return M.on||(NET.role==='host'&&M.hold>now());}
 export function endMove(){M.run++;if(M.stop)M.stop();M.on=false;M.hold=0;M.back=null;}
 /* what a guest says when it knocks; re = the player it already is */
 export function hello(){
-  var h={t:'hello',n:S.name,c:S.col,w:S.wear,cid:CID,ph:isTouch()?1:0};
+  var h={t:'hello',n:S.name,c:S.col,w:S.wear,cid:CID,ph:isTouch()?1:0,v:NETV};
   if(M.on){h.re=ME;h.kit=myKit();}
   return h;
 }

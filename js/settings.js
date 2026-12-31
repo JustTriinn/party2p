@@ -3,6 +3,7 @@
 import {S} from './state.js';
 import {A} from './audio.js';
 import {clamp} from './utils.js';
+import {ON} from './portal.js';
 
 const KEY='party2p.settings';
 var kept=A.volume;   /* 40% for new players (Josh, 2026-12-29); the volume that comes back when the sound is switched on again */
@@ -10,6 +11,9 @@ var kept=A.volume;   /* 40% for new players (Josh, 2026-12-29); the volume that 
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify({volume:kept,muted:A.muted,music:A.musicVol,sfx:A.sfxVol,fov:S.fov,sens:S.sens,invert:S.invert,view:S.view,raw:S.raw,help:S.help}));}catch(e){}
 }
+/* the small window on the page of CrazyGames: the controls panel would cover the middle, so
+   it starts closed, until the player opens it */
+if(ON&&(innerWidth<1000||innerHeight<560))S.help=0;
 (function(){
   var d=null;
   try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}
@@ -23,7 +27,7 @@ function save(){
   S.invert=d.invert?1:0;
   S.view=d.view===1?1:0;
   if(d.raw===0||d.raw===1)S.raw=d.raw;
-  if(d.help===0)S.help=0;
+  if(d.help===0||d.help===1)S.help=d.help;
 })();
 
 /* while the slider moves; all the way down is the same as muted */

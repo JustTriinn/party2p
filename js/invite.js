@@ -1,11 +1,13 @@
 /* party2p — invite links: <game address>?join=CODE opens straight into that lobby */
 import {$,isTouch} from './utils.js';
-import {S} from './state.js';
+import {S,G} from './state.js';
 import {PAL} from './constants.js';
 import {NET,joinParty} from './net.js';
 import {showScreen,toast} from './ui.js';
+import {ON,ready,portalLink,invitedTo} from './portal.js';
 
-export function inviteLink(){return location.origin+location.pathname+'?join='+NET.code;}
+/* on CrazyGames the address of the game itself is no use to a friend: they make the link */
+export function inviteLink(){return ON?portalLink(NET.code):location.origin+location.pathname+'?join='+NET.code;}
 
 /* the clipboard needs https; the hidden text box also works without it */
 export function copyText(text,done){
@@ -22,6 +24,7 @@ export function copyText(text,done){
 /* a phone opens its share menu, a computer copies the link */
 export function invite(){
   var url=inviteLink();
+  if(!url){copyText(NET.code,'Code copied: '+NET.code+'. Your friend presses JOIN WITH CODE.');return;}
   function copy(){copyText(url,'Invite link copied. Send it to a friend!');}
   if(!isTouch()||!navigator.share){copy();return;}
   navigator.share({title:'Party2p',text:'Join my Party2p lobby!',url:url}).catch(function(e){
@@ -31,11 +34,15 @@ export function invite(){
 /* Once at start. The code leaves the address bar, so a reload later on does not
    pull the player back into a party they have left. */
 export function openInvite(){
+  if(ON){ready.then(function(){var c=invitedTo();if(c&&G.screen==='menu')joinInvite(c);});return;}
   var q=new URLSearchParams(location.search),code=q.get('join');
   if(code===null)return;
   q.delete('join');var rest=q.toString();
   history.replaceState(null,'',location.pathname+(rest?'?'+rest:'')+location.hash);
-  code=code.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
+  joinInvite(code);
+}
+function joinInvite(code){
+  code=String(code).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
   $('joinCode').value=code;$('joinName').value=S.name;
   showScreen('join');joinParty(code);
 }

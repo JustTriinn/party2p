@@ -118,6 +118,15 @@ h1.title svg{height:1em;width:auto;max-width:100%}
 .lgbox{fill:var(--amber)}.lgcut{fill:var(--card)}
 .sub{text-align:center;color:var(--dim);font-size:clamp(13px,1.6vw,16px);margin-top:10px}
 .menu-card{width:min(860px,100%)}
+/* the picture beside the menu (js/spot.js): only with a mouse and where it fits well clear of the buttons */
+#menuSpot{display:none}
+@media(min-width:1280px) and (min-height:480px) and (pointer:fine){
+  #menuSpot{display:block;position:absolute;left:calc(50% + 462px);top:50%;transform:translateY(-50%);width:min(300px,calc(50vw - 486px));
+    padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--dim);text-decoration:none}
+  #menuSpot:hover{border-color:var(--ink)}
+  #menuSpot span{display:block;font-size:12px;font-weight:700;line-height:1;margin:1px 2px 6px}
+  #menuSpot img{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:4px}
+}
 .modechips{display:grid;gap:8px;grid-template-columns:repeat(4,1fr);max-width:780px;margin:18px auto 14px}
 @media(max-width:640px){.modechips{grid-template-columns:repeat(2,1fr)}}
 .mchip{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px 10px;border-radius:6px;font-size:12px;font-weight:700;letter-spacing:.02em;text-align:center;border:1px solid var(--line);background:var(--well)}
@@ -271,11 +280,13 @@ h3{font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)
 .row .nm{flex:1;font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* server selector: name with difficulty and details under it, then players and JOIN */
 .srv .who{flex:1;min-width:0}
+.srv.other .who,.srv.other .num{opacity:.6}
 .srv .info{font-size:12px;color:var(--dim);margin-top:3px;line-height:1.5}
 .srv .tag{margin-right:7px;padding:1px 6px}
 .srv .tag.live{background:var(--surface);border:1px solid var(--amber);color:var(--amber)}
 .srv .num{font-family:var(--mono);font-size:14px;min-width:44px;text-align:right}
-.tag{font-family:var(--mono);font-size:10px;padding:3px 7px;border-radius:4px}
+#fsBtn[hidden]{display:none}
+.tag{font-family:var(--mono);font-size:11px;padding:3px 7px;border-radius:4px}
 .tag.host{background:rgba(255,176,32,.16);color:var(--amber);border:1px solid rgba(255,176,32,.4)}
 .tag.bot{background:rgba(123,77,255,.18);color:#c3b0ff;border:1px solid rgba(123,77,255,.45)}
 .tag.rdy{background:rgba(168,255,62,.14);color:var(--acid);border:1px solid rgba(168,255,62,.4)}
@@ -335,7 +346,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 #hFuse i{display:block;height:100%;background:var(--orange);transform-origin:left}
 .koth #hFuse i{background:#ffc83c}.koth #hHolder{color:#ffc83c}
 .sb{position:absolute;top:64px;left:12px;width:196px;background:rgba(11,6,32,.78);border:1px solid var(--line);border-radius:8px;padding:10px}
-.sb h5{font-size:10px;letter-spacing:.18em;color:var(--dim);margin-bottom:8px;font-weight:700}
+.sb h5{font-size:11px;letter-spacing:.18em;color:var(--dim);margin-bottom:8px;font-weight:700}
 .sbrow{display:flex;align-items:center;gap:7px;font-size:12.5px;padding:3px 0}
 .sbrow .d{width:9px;height:9px;border-radius:2px;flex:0 0 auto}
 .sbrow .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -346,10 +357,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 /* your goals during a round (js/goals.js sets top, and how many fit); the size follows the height of the screen */
 #goalHud{position:absolute;right:12px;visibility:hidden;font-size:clamp(12.5px,1.5vh,23px);width:16em;padding:.6em .75em .7em;background:rgba(11,6,32,.78);border:1px solid var(--line);border-radius:8px;line-height:1.25}
 #goalHud.on{visibility:visible}
-#goalHud h5{font-size:.8em;letter-spacing:.18em;color:#cfc8ea}
+#goalHud h5{font-size:max(11px,.8em);letter-spacing:.18em;color:#cfc8ea}
 #goalHud p{margin-top:.5em}
 .hgoal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25em .7em;align-items:end;margin-top:.55em}
-.hgoal .far{font-family:var(--mono);font-size:.92em;font-weight:700;color:var(--cyan)}
+.hgoal .far{font-family:var(--mono);font-size:max(11px,.92em);font-weight:700;color:var(--cyan)}
 .hgoal .bar{grid-column:1/-1;height:.28em;border-radius:2px;background:var(--line);overflow:hidden}
 .hgoal .bar i{display:block;height:100%;background:var(--cyan)}
 .hgoal.later{color:#b9b0dc}.hgoal.later .far{color:#b9b0dc}.hgoal.later .bar i{background:#8f84c4}
@@ -415,11 +426,11 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .bagGun.sel{border-color:var(--cyan);color:var(--ink)}
 .bagGun.none{border-style:dashed;cursor:default;color:var(--dim);justify-content:center}
 .bagGun b{font-size:12px;letter-spacing:.05em}
-.bagGun b i{font-style:normal;color:var(--cyan);font-size:10px;margin-left:4px}
+.bagGun b i{font-style:normal;color:var(--cyan);font-size:11px;margin-left:4px}
 .bagGun.none b{grid-column:auto}
 .bagGun>svg{width:86px;height:28px}
 .bagSlots{grid-column:1/-1;display:flex;gap:5px}
-.bagSlot{flex:1 1 0;min-width:0;max-width:64px;height:44px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent;border:1.5px dashed var(--line);border-radius:6px;color:var(--dim);font-size:10px;font-weight:700}
+.bagSlot{flex:1 1 0;min-width:0;max-width:64px;height:44px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent;border:1.5px dashed var(--line);border-radius:6px;color:var(--dim);font-size:11px;font-weight:700}
 .bagSlot svg{width:22px;height:22px}
 .bagSlot u{text-decoration:none;font-size:17px;line-height:20px}
 .bagSlot.full{border:1.5px solid var(--amber);color:var(--amber);background:rgba(255,176,32,.1)}
@@ -646,15 +657,15 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .shopgrid{gap:6px;margin-top:8px}
   .shopitem{padding:4px 2px 6px}
   .shopitem img{width:min(84px,90%)}
-  .shopitem .nm{font-size:10.5px;letter-spacing:-.01em}
+  .shopitem .nm{font-size:11px;letter-spacing:-.01em}
   .shopitem .st{font-size:11px}
   #scr-shop .btnrow{margin-top:10px}
   #shopTabs{margin-top:8px}
   .prizegrid{gap:5px;margin-top:8px}
   .shopitem.prize{gap:6px;padding:3px 5px}
   .shopitem.prize img{width:42px}
-  .shopitem.prize .how{font-size:10.5px}
-  #prizeNote{margin-top:7px;font-size:10.5px}
+  .shopitem.prize .how{font-size:11px}
+  #prizeNote{margin-top:7px;font-size:11px}
   #prize{left:12px;right:12px;top:58px;transform:none;width:auto;display:none;padding:8px 10px;text-align:left}
   #ui[data-screen=podium] #prize.on{display:flex;align-items:center;gap:10px}
   #prize img{width:64px;margin:0}
@@ -680,7 +691,6 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .howcard .ontouch{display:inline}
   .onkeys,#help{display:none}
   #muteBtn{min-width:0;white-space:nowrap}
-  #fsBtn[hidden]{display:none}
   #netChip{overflow:hidden;text-overflow:ellipsis}
   #setTabs{display:flex;margin:0 0 14px}
   .setpane:not(.on),#scr-settings h2,#scr-settings h3{display:none}
@@ -695,20 +705,20 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .touchplay #toasts{top:auto;bottom:150px}
   .touchplay #topbar{padding:0}
   .touchplay #topbar>:not(#fpsChip){display:none}
-  .touchplay #fpsChip{position:absolute;right:8px;top:110px;padding:3px 7px;font-size:10px}
+  .touchplay #fpsChip{position:absolute;right:8px;top:110px;padding:3px 7px;font-size:11px}
   .touchplay .hudtop{top:8px;padding:3px 10px 4px;min-width:0;width:auto;left:8px;right:56px;transform:none;max-width:none}
   .touchplay #hMode,.touchplay #hTimer{display:inline-block;vertical-align:middle;line-height:1.2}
-  .touchplay #hMode{font-size:10.5px;letter-spacing:.06em;margin-right:8px}
+  .touchplay #hMode{font-size:11px;letter-spacing:.06em;margin-right:8px}
   .touchplay #hTimer{font-size:18px}
   .touchplay #hSub{font-size:11px;line-height:1.25}
   .touchplay #hHolder{font-size:11.5px;margin-top:0}
   .touchplay #hFuse{margin-top:3px;height:4px}
   .touchplay .sb{top:82px;left:8px;width:104px;padding:3px 7px}
   .touchplay .sb h5,.touchplay #hRole{display:none}
-  .touchplay .sbrow{font-size:10.5px;line-height:13px;padding:1px 0;gap:5px}
+  .touchplay .sbrow{font-size:11px;line-height:13px;padding:1px 0;gap:5px}
   .touchplay .sbrow .d{width:7px;height:7px}
   .touchplay .hudright{top:82px;right:8px}
-  .touchplay .hudright .chip{padding:3px 7px;font-size:10px}
+  .touchplay .hudright .chip{padding:3px 7px;font-size:11px}
   #pauseTouch{width:40px;height:40px;font-size:13px}
   #stick{width:116px;height:116px;left:18px;bottom:18px}
   #nub{width:48px;height:48px;margin:-24px 0 0 -24px}
@@ -720,7 +730,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .touchplay #deadBanner{top:auto;bottom:12px;transform:translateX(-50%);animation:none;width:max-content;max-width:96vw;padding:10px 14px}
   .touchplay #deadTitle{font-size:18px}
   .touchplay #deadCause{margin-top:2px;font-size:12px}
-  .touchplay #deadSub{margin-top:6px;font-size:10.5px}
+  .touchplay #deadSub{margin-top:6px;font-size:11px}
   .touchplay #specRow{flex-wrap:nowrap;margin-top:8px;gap:8px}
   .touchplay #specName{min-width:0;width:140px;font-size:13px;padding:10px 8px}
   .touchplay .specBtn{padding:12px 13px;white-space:nowrap}
@@ -734,17 +744,17 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .touchplay.hot:not(.out) #giveBtn{display:block;position:absolute;right:112px;bottom:52px;width:74px;height:74px;border-radius:50%;pointer-events:auto;background:var(--violet);color:#fff;font-weight:700;font-size:13px;opacity:.5}
   .touchplay.hot #giveBtn.ready{background:#ff8a3c;color:#2a1204;opacity:1}
   /* Hot Potato: above GIVE, beside THROW */
-  .touchplay.duck #duckBtn{display:block;position:absolute;right:110px;bottom:136px;width:58px;height:58px;border-radius:50%;pointer-events:auto;background:var(--violet);color:#fff;font-weight:700;font-size:10px}
+  .touchplay.duck #duckBtn{display:block;position:absolute;right:110px;bottom:136px;width:58px;height:58px;border-radius:50%;pointer-events:auto;background:var(--violet);color:#fff;font-weight:700;font-size:11px}
   .touchplay.duck #duckBtn.held{background:var(--cyan);color:#06222a}
   .touchplay #giveTip{font-size:14px}
   .touchplay #rushTxt{font-size:min(5vw,12vh)}
   .touchplay.royale:not(.out) .royBtn.on{display:block;position:absolute;width:52px;height:52px;border-radius:50%;pointer-events:auto;background:var(--violet);color:#fff;font-weight:700;font-size:11px;right:110px;bottom:134px}
   .touchplay.royale:not(.out) #gunBtn.on{bottom:74px}
-  .touchplay.royale:not(.out) #duckBtn.on{right:170px;bottom:44px;font-size:9.5px}
+  .touchplay.royale:not(.out) #duckBtn.on{right:170px;bottom:44px;font-size:11px}
   .touchplay.royale:not(.out) #bagBtn.on{right:170px;bottom:104px}
   .touchplay.royale #duckBtn.held{background:var(--cyan);color:#06222a}
   .touchplay.royale:not(.out) #healBtn.on{bottom:14px;background:var(--acid);color:#12240a}
-  .touchplay.royale #royDmg.on{left:8px;right:auto;top:190px;padding:3px 7px;font-size:10px}
+  .touchplay.royale #royDmg.on{left:8px;right:auto;top:190px;padding:3px 7px;font-size:11px}
   .touchplay #royHits b{font-size:21px;-webkit-text-stroke-width:4px}
   .touchplay.royale #roy.on{bottom:206px;width:210px}
   .touchplay.royale:not(.out) #toasts{bottom:308px}
@@ -753,9 +763,9 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .touchplay #royBusy{margin-bottom:3px}
   /* small slots: the picture says which gun, so no names and no keys */
   .touchplay #royKit{gap:4px;margin-bottom:4px}
-  .touchplay .royslot{padding:3px 5px 2px;justify-content:center;border-width:1.5px;border-radius:6px;font-size:10px;min-height:38px;align-content:center}
+  .touchplay .royslot{padding:3px 5px 2px;justify-content:center;border-width:1.5px;border-radius:6px;font-size:11px;min-height:38px;align-content:center}
   .touchplay .royslot>i,.touchplay .royslot:not(.none) b,.touchplay .royslot.none svg{display:none}
-  .touchplay .royslot u{right:4px;top:1px;font-size:9px}
+  .touchplay .royslot u{right:4px;top:1px;font-size:11px}
   .touchplay .royslot svg{height:17px;margin-bottom:1px}.touchplay .royslot span{font-size:11px}
   .touchplay .royslot.med{flex-basis:34px}.touchplay .royslot.med em{font-size:14px;line-height:17px}
   .touchplay .royLife{padding:4px 9px}.touchplay #royHp{height:8px}.touchplay #royHpN{font-size:12px}
@@ -765,10 +775,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .royale #bag.on{left:auto;right:230px;top:8px;bottom:auto;transform:none;width:min(400px,calc(100% - 238px));max-height:calc(100% - 16px);overflow-y:auto;touch-action:pan-y;padding:7px 8px 8px}
   .bagTop{margin-bottom:5px}#bagX{padding:6px 14px}
   #bagGuns,#bagGrid{gap:6px;margin-bottom:6px}
-  .bagGun{min-height:0;padding:5px 6px;gap:3px 6px}.bagGun>svg{width:58px;height:20px}.bagGun b{white-space:nowrap;font-size:11px;letter-spacing:0}.bagGun b i{font-size:9px;margin-left:1px}
-  .bagSlots{gap:2px}.bagSlot,.bagSlot.full{height:36px;font-size:7.5px;letter-spacing:-.02em;border-width:1px}.bagSlot svg{width:18px;height:18px}.bagSlot u{line-height:16px}
-  .bagTile{min-height:0;padding:5px 2px}.bagTile svg{width:22px;height:22px}.bagTile b{font-size:10px;letter-spacing:0}
-  .bagTile span{font-size:9.5px;line-height:1.15}#bagTip{margin-top:0;font-size:11px}
+  .bagGun{min-height:0;padding:5px 6px;gap:3px 6px}.bagGun>svg{width:58px;height:20px}.bagGun b{white-space:nowrap;font-size:11px;letter-spacing:0}.bagGun b i{font-size:11px;margin-left:1px}
+  .bagSlots{gap:2px;flex-wrap:wrap}.bagSlot,.bagSlot.full{flex-basis:30%;max-width:none;height:34px;font-size:11px;letter-spacing:-.02em;border-width:1px}.bagSlot svg{width:18px;height:18px}.bagSlot u{line-height:16px}
+  .bagTile{min-height:0;padding:5px 2px}.bagTile svg{width:22px;height:22px}.bagTile b{font-size:11px;letter-spacing:0}
+  .bagTile span{font-size:11px;line-height:1.15}#bagTip{margin-top:0;font-size:11px}
 }
 @media(pointer:coarse) and (max-width:560px){
   .royale #bag.on{left:8px;right:8px;width:auto;top:66px;max-height:calc(100% - 326px)}
@@ -794,7 +804,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .menu-grid .btn:nth-child(n+6){padding:12px 2px;font-size:13px}
   .btnrow{margin-top:12px;gap:8px}
   .btnrow .btn{min-width:0;padding-left:8px;padding-right:8px}
-  .seg button{padding:10px 2px;font-size:clamp(10.5px,3.1vw,12.5px)}
+  .seg button{padding:10px 2px;font-size:clamp(11px,3.1vw,12.5px)}
   .gfxgrid{grid-template-columns:1fr 1fr;gap:0 10px}
   .gfxgrid .field:nth-child(-n+4){grid-column:1/-1;margin-bottom:12px}
   .howcard{padding:12px}
@@ -816,7 +826,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .srv .info{grid-area:2/1/3/4;margin:0}
   #scr-lobby .row{gap:6px;padding:7px 8px}
   #scr-lobby .row .nm{font-size:12.5px}
-  #scr-lobby .row .tag{font-size:8.5px;padding:2px 5px}
+  #scr-lobby .row .tag{font-size:11px;padding:2px 5px}
   /* KICK becomes a cross */
   #scr-lobby .row .btn.sm{padding:3px 8px;font-size:0;margin:-3px -3px -3px 0}
   #scr-lobby .row .btn.sm:after{content:'\2715';font-size:13px}
@@ -834,17 +844,17 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .swatches{gap:4px;flex-wrap:nowrap}
   .sw{flex:1;width:auto;min-width:0;height:28px}
   #hostSettings .field{display:flex;align-items:center;gap:8px;margin-bottom:7px}
-  #hostSettings .field>.lbl{flex:0 0 76px;margin:0;font-size:9.5px;letter-spacing:.08em}
-  #coinRateTag{float:none;display:block;margin-top:3px;font-size:10px;white-space:normal}
+  #hostSettings .field>.lbl{flex:0 0 76px;margin:0;font-size:11px;letter-spacing:.08em}
+  #coinRateTag{float:none;display:block;margin-top:3px;font-size:11px;white-space:normal}
   #hostSettings .field>div{flex:1;min-width:0}
   #hostSettings .seg button{padding:8px 2px;font-size:11px}
   #hostSettings .stepper .val{padding:4px;font-size:15px}
   #hostSettings .stepper button{width:42px;height:32px}
-  #hostSettings .rotline{gap:3px;font-size:9px}
+  #hostSettings .rotline{gap:3px;font-size:11px}
   #hostSettings .rotpill{padding:2px 5px}
-  #hostSettings .picks button{padding:6px 1px;font-size:9.5px}
+  #hostSettings .picks button{padding:6px 1px;font-size:11px}
   #hostSettings .field>.btn{margin:0!important;padding:8px 10px;font-size:0;gap:0}
-  #hostSettings .field>.btn:after{content:'SHUFFLE';font-size:10.5px}
+  #hostSettings .field>.btn:after{content:'SHUFFLE';font-size:11px}
   /* bots and rounds share a line, which makes room for the gamemodes */
   #hostSettings{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 10px}
   #hostSettings>*{grid-column:1/-1}
@@ -905,7 +915,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .menu-card h1.title{grid-area:1/1;margin-bottom:24px}
   #version{grid-area:1/1;align-self:end;margin:0;font-size:13px}
   .modechips{grid-area:2/1;grid-template-columns:1fr 1fr;gap:6px;margin:0;align-self:end}
-  .mchip{flex-direction:row;justify-content:flex-start;gap:6px;padding:7px 5px 6px 6px;font-size:9.5px;letter-spacing:0;text-align:left;min-width:0}
+  .mchip{flex-direction:row;justify-content:flex-start;gap:6px;padding:7px 5px 6px 6px;font-size:11px;letter-spacing:0;text-align:left;min-width:0}
   .mchip svg{width:28px;height:21px;flex:0 0 auto}
   .menu-grid{grid-column:2;grid-row:1/3;gap:7px;margin:0;max-width:none;width:100%}
   .menu-grid .btn,.menu-grid .btn:nth-child(n+6){padding:10px 6px;font-size:13px}
@@ -918,7 +928,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .cols{grid-template-columns:1.12fr 1fr;gap:8px}
   .pane{padding:10px 12px;background:var(--card)}
   #scr-lobby h2{font-size:16px}
-  #scr-lobby h3{font-size:10px;margin-bottom:6px}
+  #scr-lobby h3{font-size:11px;margin-bottom:6px}
   #scr-lobby .pane:first-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);grid-template-rows:repeat(5,auto) 1fr;gap:0 12px;align-items:start}
   #scr-lobby .pane:first-child>*{grid-column:1}
   #scr-lobby .pane:first-child>h3{grid-column:2;grid-row:1;align-self:center}
@@ -926,8 +936,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .row{padding:4px 8px;gap:6px;border-radius:5px}
   .row .nm{font-size:12px}
   .row .dot{width:9px;height:9px}
-  .tag{font-size:8.5px;padding:2px 5px}
-  .row .btn.sm{padding:5px 8px;font-size:10px}
+  .tag{font-size:11px;padding:2px 5px}
+  .row .btn.sm{padding:5px 8px;font-size:11px}
   #scr-lobby .row{padding:3px 8px}
   #scr-lobby .row .btn.sm{padding:1px 7px;font-size:0}
   #scr-lobby .row .btn.sm:after{content:'\2715';font-size:12px}
@@ -937,16 +947,16 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   /* the code on its own line, INVITE LINK and COPY CODE below it */
   .codebox{flex-wrap:wrap}
   .codebox .code{flex:1 0 100%}
-  .codebox .btn{flex:1;padding:7px 3px;font-size:10px;white-space:nowrap}
+  .codebox .btn{flex:1;padding:7px 3px;font-size:11px;white-space:nowrap}
   #codeWrap[style*="flex"]+#lobbyHint{display:none}
-  #lobbyHint{font-size:10.5px;line-height:1.4;margin:0 0 7px!important}
+  #lobbyHint{font-size:11px;line-height:1.4;margin:0 0 7px!important}
   #privacyWrap{margin:0 0 7px!important}
   #privacyWrap .btn{padding:7px 4px;font-size:11px}
   #scr-lobby .btnrow{margin:0;flex-wrap:nowrap;gap:6px}
   #scr-lobby .btnrow .btn{min-width:0;padding:10px 4px;font-size:12px}
   #scr-lobby .btnrow .btn.a{flex:1.7}
   #startWait{margin-top:6px!important}
-  #startWait .notice{font-size:10.5px}
+  #startWait .notice{font-size:11px}
   /* name and colour share a line, without headings */
   #scr-lobby .pane:last-child{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:0 10px;align-content:start;align-items:center}
   #scr-lobby .pane:last-child h3,#scr-lobby .pane:last-child>.field>.lbl{display:none}
@@ -956,23 +966,23 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .swatches{gap:4px;flex-wrap:nowrap}
   .sw{flex:1;width:auto;min-width:0;height:28px}
   #hostSettings .field{display:flex;align-items:center;gap:8px;margin-bottom:7px}
-  #hostSettings .field>.lbl{flex:0 0 76px;margin:0;font-size:9.5px;letter-spacing:.08em}
-  #coinRateTag{float:none;display:block;margin-top:3px;font-size:10px;white-space:normal}
+  #hostSettings .field>.lbl{flex:0 0 76px;margin:0;font-size:11px;letter-spacing:.08em}
+  #coinRateTag{float:none;display:block;margin-top:3px;font-size:11px;white-space:normal}
   #hostSettings .field>div{flex:1;min-width:0}
   #hostSettings .seg button{padding:8px 2px;font-size:11px}
   #hostSettings .stepper .val{padding:4px;font-size:15px}
   #hostSettings .stepper button{width:42px;height:32px}
-  #hostSettings .rotline{gap:3px;font-size:9px}
+  #hostSettings .rotline{gap:3px;font-size:11px}
   #hostSettings .rotpill{padding:2px 5px}
-  #hostSettings .picks button{padding:6px 1px;font-size:9.5px}
+  #hostSettings .picks button{padding:6px 1px;font-size:11px}
   #hostSettings .field>.btn{margin:0!important;padding:8px 10px;font-size:0;gap:0}
-  #hostSettings .field>.btn:after{content:'SHUFFLE';font-size:10.5px}
+  #hostSettings .field>.btn:after{content:'SHUFFLE';font-size:11px}
   #hostSettings .field{margin-bottom:5px}
   #hostSettings .seg{padding:2px}
   #hostSettings .seg button{padding:6px 2px}
   #hostSettings .stepper button{height:28px}
   #hostSettings .stepper .val{padding:2px}
-  #hostSettings .rotline{font-size:8px;gap:2px}
+  #hostSettings .rotline{font-size:11px;gap:2px}
   #hostSettings .rotpill{padding:1px 4px}
   #hostSettings .field:last-child{margin-bottom:0}
   /* bots and rounds share a line, which makes room for the volume bars */
@@ -983,7 +993,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #hostSettings>.field:has(#roundsVal)>.lbl{flex-basis:auto}
   #hostSettings .stepper{gap:5px}
   #hostSettings .stepper button{width:34px}
-  .sound3 .lbl{font-size:9px;margin-bottom:0}
+  .sound3 .lbl{font-size:11px;margin-bottom:0}
   .setgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .setgrid .field:nth-child(n){grid-column:auto}
 
@@ -1008,7 +1018,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .gfxgrid{grid-template-columns:repeat(12,1fr);gap:0 10px}
   .gfxgrid .field{grid-column:span 2}
   .gfxgrid .field:nth-child(-n+4){grid-column:span 3;margin-bottom:8px}
-  .gfxgrid .lbl{font-size:9px;letter-spacing:.02em;white-space:nowrap}
+  .gfxgrid .lbl{font-size:11px;letter-spacing:-.045em;white-space:nowrap}
   #scr-settings .seg button{padding:7px 2px;font-size:11px}
   #scr-pause #pauseNote{margin:0 0 6px!important;font-size:12px}
   #scr-pause .btnrow{margin-top:6px}
@@ -1016,25 +1026,25 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #scr-shop>.card{width:min(520px,66%);padding:8px 10px}
   #scr-shop h2{display:none}
   .shopgrid{gap:5px;margin-top:0}
-  .shopgrid h3{font-size:9px}
+  .shopgrid h3{font-size:11px}
   .shopitem{padding:2px 2px 4px;gap:0}
   .shopitem img{width:58px}
-  .shopitem .nm{font-size:10.5px}
-  .shopitem .st{font-size:10px}
+  .shopitem .nm{font-size:11px}
+  .shopitem .st{font-size:11px}
   #scr-shop .btnrow{margin-top:7px}
   #shopTabs{margin:0 0 6px;padding:2px}
   #shopTabs button{padding:5px 2px;font-size:11px}
   .prizegrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:0}
   .shopitem.prize{gap:5px;padding:3px 5px}
   .shopitem.prize img{width:38px}
-  .shopitem.prize .how{font-size:9.5px;line-height:1.2}
-  #prizeNote{margin-top:5px;font-size:9.5px}
+  .shopitem.prize .how{font-size:11px;line-height:1.2}
+  #prizeNote{margin-top:5px;font-size:11px}
   #prize{left:calc(8px + env(safe-area-inset-left));top:46px;transform:none;width:196px;padding:7px 8px;text-align:left}
   #ui[data-screen=podium] #prize.on{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-items:center}
   #prize img{width:50px;margin:0}
   #prize .go{grid-column:1/-1}
   #prize b{font-size:14px}
-  #prize small{font-size:9.5px;letter-spacing:.06em}
+  #prize small{font-size:11px;letter-spacing:.06em}
   #prize .what span{font-size:11px}
   #prize .go{margin-top:6px;gap:5px}
   #prize .btn{padding:7px 4px;font-size:11px}
@@ -1062,8 +1072,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #champLine{font-size:11px;margin:0}
   #scr-podium .btnrow .btn{padding:8px 12px;font-size:12px}
   .podgrid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin-top:6px}
-  .podcell{padding:3px 6px;font-size:10.5px}
-  .podcell b,.podcell .pts{font-size:10px}
+  .podcell{padding:3px 6px;font-size:11px}
+  .podcell b,.podcell .pts{font-size:11px}
 }
 /* more than ten players: results and standings close up so that everyone fits */
 #resRows.many,#fsRows.many{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
@@ -1078,9 +1088,9 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 @media(max-width:560px){
   #resRows.many,#fsRows.many{grid-template-columns:minmax(0,1fr);gap:3px}
   .many .resrow{padding:0 9px;font-size:12px}
-  .many .medal{height:18px;font-size:10px}
+  .many .medal{height:18px;font-size:11px}
   .podgrid.many{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
-  .podgrid.many .podcell{padding:1px 5px;font-size:10px}
+  .podgrid.many .podcell{padding:1px 5px;font-size:11px}
 }
 @media(pointer:coarse) and (max-height:500px) and (orientation:landscape){
   #scr-results .card:has(.many){width:min(820px,100%)!important}
@@ -1088,10 +1098,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .many .resrow{padding:1px 8px;font-size:12px}
   .many .medal{height:19px}
   .podgrid.many{grid-auto-flow:row;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
-  .podgrid.many .podcell{padding:1px 4px;font-size:9.5px}
+  .podgrid.many .podcell{padding:1px 4px;font-size:11px}
 }
 @media(max-width:560px),(pointer:coarse) and (max-height:500px) and (orientation:landscape){
-  #chaosNote{margin:-3px 0 7px;font-size:10.5px}
+  #chaosNote{margin:-3px 0 7px;font-size:11px}
 }
 @media(pointer:coarse) and (max-height:500px) and (orientation:landscape){
   #scr-goals .sub{position:absolute;left:14px;right:14px;top:38px;margin:0;font-size:12px}

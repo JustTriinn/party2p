@@ -2,7 +2,7 @@
    QUICK PLAY: one press and you are in a game. Joins an open public party if there
    is one that answers quickly, and otherwise starts a short match with bots. That match is a
    public party too, so people who press QUICK PLAY find each other (Josh, 2026-12-31). */
-import {MKEYS} from './constants.js';
+import {MKEYS,NETV} from './constants.js';
 import {$,shuffled} from './utils.js';
 import {S,G,me} from './state.js';
 import {NET,netSend,netShutdown,hostParty,joinParty} from './net.js';
@@ -30,7 +30,7 @@ function stop(){
 /* the list has lobbies first, then parties in a match, and the fullest of each on top: more
    people is more fun. Not one in its last round, where there is nothing left to play. */
 function best(){
-  return list.find(function(p){return skip.indexOf(p.code)<0&&p.code!==NET.code&&(!p.round||p.round<p.rounds);});
+  return list.find(function(p){return p.v===NETV&&skip.indexOf(p.code)<0&&p.code!==NET.code&&(!p.round||p.round<p.rounds);});
 }
 export function quickPlay(){
   stop();

@@ -1,7 +1,8 @@
 /* party2p — net module (split from the original single-file build) */
 import {goodKda} from './stats.js';
 import {setTwist} from './twist.js';
-import {PAL,PCOLS,MAXP,MODES,MKEYS,DIFFS,LAVA_START,setGrid} from './constants.js';
+import {PAL,PCOLS,MAXP,MODES,MKEYS,DIFFS,LAVA_START,NETV,netVer,setGrid} from './constants.js';
+import {cleanName} from './clean.js';
 import {takeBump} from './bump.js';
 import {raceSnap} from './race.js';
 import {shoveFromGuest,hillSnap,takeHill} from './hill.js';
@@ -264,7 +265,7 @@ export function mergeRoster(rows){
     var p=players.get(r.id);
     var w=goodWear(r.w);
     if(!p){p=mkPlayer(r.id,r.n,r.c,r.bot,r.host);p.wear=w;players.set(p.id,p);if(G.phase!=='lobby')buildAvatar(p);}
-    if(p.name!==r.n){p.name=r.n;refreshName(p);}
+    var rn=r.bot?r.n:cleanName(r.n);if(p.name!==rn){p.name=rn;refreshName(p);}
     if(p.wear!==w){p.wear=w;redress(p);}
     p.col=r.c;p.ready=r.ready;p.spec=r.spec;p.score=r.score;p.kda=goodKda(r.kd,p.kda);setMatchCoins(r.id,r.cn);p.host=r.host;p.bot=r.bot;p.pi=r.pi||'';p.wk=r.wk|0;
   });
@@ -323,6 +324,12 @@ function greetGuest(conn,md,viaRelay){
     setTimeout(function(){try{conn.close();}catch(e){}},350);
     return;
   }
+  /* another version of the game, see NETV. As 'full', which copies from before NETV know too */
+  if(netVer(md&&md.v)!==NETV){
+    netSend(conn,{t:'ev',k:'full',v:NETV});
+    setTimeout(function(){try{conn.close();}catch(e){}},350);
+    return;
+  }
   /* only real players count: a bot makes room for this one */
   if(realPlayers()>=MAXP&&!back){
     netSend(conn,{t:'ev',k:'full'});
@@ -335,14 +342,14 @@ function greetGuest(conn,md,viaRelay){
   var id;
   do id='C'+(NET.conns.size+1)+'_'+((Math.random()*90+10)|0);while(players.has(id)); /* never take over a seat in use */
   NET.conns.set(id,conn);conn._pid=id;
-  var name=String((md&&(md.name||md.n))||'Player').slice(0,14);
+  var name=cleanName(String((md&&(md.name||md.n))||'Player').slice(0,14));
   if(Array.from(players.values()).some(function(p){return p.name===name;}))name+=((Math.random()*9)|0);
   var p=mkPlayer(id,name,goodColour(md&&(md.col||md.c),PCOLS[players.size%PCOLS.length]));
   p.cid=cid||'';p.wear=goodWear(md&&md.w);p.pi=pi;p.wk=(viaRelay?2:0)+(md&&md.ph?1:0);
   /* a match is on: watch until the next round, and count as ready for the next match */
   p.spec=p.ready=G.phase!=='lobby';p.last=now();players.set(id,p);
   if(G.phase==='lobby')syncBots();
-  var wel={t:'welcome',id:id,roster:rosterRows(),phase:G.phase,settings:settingsObj()};
+  var wel={t:'welcome',v:NETV,id:id,roster:rosterRows(),phase:G.phase,settings:settingsObj()};
   if(inRound()||G.phase==='results')wel.round=currentRoundState();
   if(p.spec){wel.idx=G.ridx;wel.order=G.order;wel.last=NET.last;}
   netSend(conn,wel);
@@ -357,7 +364,7 @@ function seat(conn,p,md,viaRelay){
   if(old&&old!==conn){old._pid=null;try{if(old._relay)old.detach();else old.close();}catch(e){}}
   p.last=now();p.cid=md.cid||'';p.wk=(viaRelay?2:0)+(md.ph?1:0);
   if(G.mode==='royale'&&inRound())takeKit(p,md.kit);
-  netSend(conn,{t:'welcome',re:1,id:p.id,roster:rosterRows(),phase:G.phase,settings:settingsObj(),idx:G.ridx,last:NET.last,
+  netSend(conn,{t:'welcome',v:NETV,re:1,id:p.id,roster:rosterRows(),phase:G.phase,settings:settingsObj(),idx:G.ridx,last:NET.last,
     round:inRound()?currentRoundState():undefined});
   isBack(p);broadcastRoster();updateNetChip();
 }
@@ -703,7 +710,7 @@ function hostData(conn,d){
   }else if(d.t==='ev'){
     if(d.k==='chat'){var m=String(d.m||'').slice(0,90);if(m){netBroadcast({t:'ev',k:'chat',n:p.name,m:m});handleEvent({k:'chat',n:p.name,m:m});}}
     else if(d.k==='ready'){p.ready=!!d.v;broadcastRoster();}
-    else if(d.k==='setname'){p.name=String(d.n||p.name).slice(0,14)||p.name;refreshName(p);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
+    else if(d.k==='setname'){p.name=cleanName(String(d.n||p.name).slice(0,14))||p.name;refreshName(p);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
     else if(d.k==='setcolor'){p.col=goodColour(d.c,p.col);refreshName(p);if(G.phase==='lobby')syncBots();broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
     else if(d.k==='setwear'){p.wear=goodWear(d.w);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();else redress(p);}
     else if(d.k==='shot'||d.k==='act')royaleFromGuest(p,d);
@@ -721,6 +728,7 @@ export function guestData(d){
     /* On the relay path the guest repeats 'hello' until welcomed, so a second
        welcome can arrive. Re-applying it would re-seat our player id mid-game. */
     if(NET.welcomed)return;
+    if(netVer(d.v)!==NETV){handleEvent({k:'full',v:netVer(d.v)});return;}   /* a host from before NETV lets anyone in */
     NET.welcomed=true;NET.last=null;setME(d.id);mergeRoster(d.roster);takeSettings(d.settings);
     if(d.order){G.order=d.order;G.ridx=d.idx;}
     if(['countdown','play','results'].indexOf(d.phase)>=0&&d.round){

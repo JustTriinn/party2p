@@ -19,6 +19,13 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.8.3 BETA',date:'31 December',small:[
+    'LAST MAN STANDING runs smoother on slow computers, most of all in Chaos lobbies.',
+    'Bad words in the chat and in names turn into stars.',
+    'The smallest texts are bigger, on phones and on PC.',
+    'The full screen button on PC did nothing, so it is gone. Phones keep it.',
+    'The SERVER SELECTOR shows which parties have another version of the game.'
+  ]},
   {version:'0.8.2 BETA',date:'31 December',small:[
     'QUICK PLAY puts you together with other people who press it. Alone, you still play with bots.'
   ]},

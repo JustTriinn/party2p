@@ -26,6 +26,9 @@ const QUIET={
   battle: {len:.2, hiss:[.032,2300,7800],body:.13,clack:[.10,.06,3800],out:1.28},
   smg:    {len:.12,hiss:[.017,3100,9500],body:.07,clack:[.09,.032,4800],out:1.04}
 };
+/* Everything that dies away is multiplied by the same bit less each sample: that is Math.exp of
+   the time, without working it out anew 48000 times a second. t = seconds it takes to die */
+function fade(t,rate){return Math.exp(-1/(t*rate));}
 function silencedShot(s,rate){
   var n=Math.floor(s.len*rate),o=new Float32Array(n),a=0,b=0,c=0,top=0,i;
   function low(hz){return 1-Math.exp(-6.283*hz/rate);}
@@ -50,17 +53,21 @@ export function gunshot(g,quiet,rate){
   var s=LOUD[g],n=Math.floor(s.len*rate),o=new Float32Array(n);
   var a=0,b=0,hp=0,tl=0,ph=0,top=0,dt=1/rate,i;
   function low(hz){return 1-Math.exp(-6.283*hz/rate);}
-  var kt=low(s.tail[2]),kh=low(2200);
+  var kt=low(s.tail[2]),kh=low(2200),e=1,cr=1,pt=1,th=1,up=1,tr=1,ck=0;
+  var eF=fade(s.blast[1],rate),crF=fade(s.crack[1],rate),ptF=fade(s.thump[1]*.5,rate),thF=fade(s.thump[1],rate),upF=fade(.02,rate),trF=fade(s.tail[1],rate),ckF=fade(.007,rate);
   for(i=0;i<n;i++){
-    var t=i*dt,w=Math.random()*2-1,v,e=Math.exp(-t/s.blast[1]);
-    hp+=kh*(w-hp);v=s.crack[0]*(w-hp)*Math.exp(-t/s.crack[1]);
-    var k=low(s.blast[3]+(s.blast[2]-s.blast[3])*e);a+=k*(w-a);b+=k*(a-b);v+=s.blast[0]*1.9*b*e;
-    if(s.drive)v=Math.tanh(v*s.drive);     /* before the thump, which would smother the crackle */
-    ph+=6.283*dt*(s.thump[3]+(s.thump[2]-s.thump[3])*Math.exp(-t/(s.thump[1]*.5)));
-    v+=s.thump[0]*Math.sin(ph)*Math.exp(-t/s.thump[1]);
-    var c=t-s.clack[1];if(c>0)v+=s.clack[0]*(Math.sin(6.283*s.clack[2]*c)+.6*Math.sin(9.613*s.clack[2]*c)+.5*w)*Math.exp(-c/.007);
+    var t=i*dt,w=Math.random()*2-1,v=0;
+    if(e>1e-6){                            /* after that there is nothing left to hear of these two */
+      hp+=kh*(w-hp);v=s.crack[0]*(w-hp)*cr;
+      var k=low(s.blast[3]+(s.blast[2]-s.blast[3])*e);a+=k*(w-a);b+=k*(a-b);v+=s.blast[0]*1.9*b*e;
+      if(s.drive)v=Math.tanh(v*s.drive);   /* before the thump, which would smother the crackle */
+    }
+    ph+=6.283*dt*(s.thump[3]+(s.thump[2]-s.thump[3])*pt);
+    v+=s.thump[0]*Math.sin(ph)*th;
+    var c=t-s.clack[1];if(c>0){ck=ck?ck*ckF:Math.exp(-c/.007);if(ck>1e-7)v+=s.clack[0]*(Math.sin(6.283*s.clack[2]*c)+.6*Math.sin(9.613*s.clack[2]*c)+.5*w)*ck;}
     /* the tail comes up just behind the blast */
-    tl+=kt*(Math.random()*2-1-tl);v+=s.tail[0]*3*tl*(1-Math.exp(-t/.02))*Math.exp(-t/s.tail[1]);
+    tl+=kt*(Math.random()*2-1-tl);v+=s.tail[0]*3*tl*(1-up)*tr;
+    e*=eF;cr*=crF;pt*=ptF;th*=thF;up*=upF;tr*=trF;
     v*=Math.min(1,t/.0004,(n-1-i)*dt/.02);
     o[i]=v;top=Math.max(top,Math.abs(v));
   }

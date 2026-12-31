@@ -5,6 +5,15 @@ export const PAL={deep:'#0b0620',bg:'#140b2e',surface:'#1d1240',panel:'#261a52',
 /* the most that can play at once, real players and bots together (Josh, 2026-12-28).
    Real players go first: each one who joins takes a bot's place. See syncBots in match.js. */
 export const MAXP=15;
+/* Who can play together. The game runs in more than one place (Josh's site, an uploaded copy),
+   and those copies are not always equally new. Only the same NETV can be in one party, so raise
+   it by 1 when an update makes an older copy show or do something else in a party: a new gamemode,
+   gun or message, another map from the same seed, other movement. Leave it alone for everything
+   else (looks, menus, sounds, clothes, numbers only the host uses), or it splits the players for
+   nothing. */
+export const NETV=1;
+/* copies from before this number was sent count as 1 */
+export function netVer(v){return v===undefined?1:v|0;}
 /* A lobby with this many bots is a Chaos lobby (not the Chaos difficulty), and every bot after
    them costs coins. Picking Chaos in the lobby asks for CHAOS_BOTS of them. */
 export const MANY_BOTS=7,CHAOS_BOTS=10;

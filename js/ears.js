@@ -42,7 +42,9 @@ export function soundAt(x,y,z,range,play,floor,guns){
   if(!h||live>24&&h.vol<.06||live>60)return;
   live++;setTimeout(function(){live--;},700);
   if(guns==='hiss')h.cut=Math.max(h.cut,7000);
-  h.hrtf=!isTouch();                       /* too much work for some phones: those get plain left and right */
+  /* a lot of work for the machine: some phones, and in a big firefight whatever comes after the
+     first dozen, get plain left and right */
+  h.hrtf=!isTouch()&&live<=12;
   A.at(h,play,guns);
 }
 /* the same for something a player does; for who I play or watch it is simply here */

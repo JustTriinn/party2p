@@ -1,5 +1,5 @@
 /* party2p — ui module (split from the original single-file build) */
-import {PAL,PCOLS,MAXP,MODES,DIFFS,GOAL_Z} from './constants.js';
+import {PAL,PCOLS,MAXP,NETV,MODES,DIFFS,GOAL_Z} from './constants.js';
 import {$,el,clamp,isTouch,setText,setStyle} from './utils.js';
 import {CAM,S,G,players,me,aliveList,partList,ME,isOut,waitingPlayers,winners,IN,isChaos,allModes} from './state.js';
 import {A} from './audio.js';
@@ -27,6 +27,8 @@ import {showStats,hasKda} from './stats.js';
 import {royaleHud} from './royale-hud.js';
 import {promote,handOff} from './handover.js';
 import {setTwist,twistName,twistText} from './twist.js';
+import {ON} from './portal.js';
+import {clean} from './clean.js';
 
 export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',setBack:'menu',setPane:'paneGame',shopBack:'menu',goalBack:'menu'};
 var SCREENS=['menu','news','stats','goals','quick','howto','join','servers','lobby','results','podium','pause','settings','shop'];
@@ -59,7 +61,8 @@ export function showScreen(name){
   if(!hudOn)$('ui').classList.remove('out');
 }
 /* On a touch screen the open menu grows or shrinks to fill the height it has. A page too
-   long to stay readable that way (how to play, usually) keeps its size and scrolls. */
+   long to stay readable that way (how to play, usually) keeps its size and scrolls. On
+   CrazyGames nothing shrinks: they want no text under 11 px. */
 export function fitScreen(){
   var s=$('scr-'+G.screen),card=s&&s.querySelector('.card');
   if(G.screen==='podium'){
@@ -67,7 +70,7 @@ export function fitScreen(){
     CAM.cover=clamp(1-card.getBoundingClientRect().top/innerHeight,0,.6);return;
   }
   if(!isTouch())return;
-  $('ui').style.setProperty('--hud',clamp(Math.min(innerWidth,innerHeight)/370,.92,1.6).toFixed(2));
+  $('ui').style.setProperty('--hud',clamp(Math.min(innerWidth,innerHeight)/370,ON?1:.92,1.6).toFixed(2));
   /* the on-screen keyboard shrinks the page too; leave the menu alone while typing */
   if(!card||/^text$/.test(document.activeElement.type||''))return;
   card.style.zoom='';
@@ -76,7 +79,7 @@ export function fitScreen(){
   var c=getComputedStyle(s),room=s.clientHeight-parseFloat(c.paddingTop)-parseFloat(c.paddingBottom);
   if(!(room>0))return;
   /* text wraps differently at each size, so home in on the largest that fits */
-  var lo=.72,hi=1.35,fits=function(z){card.style.zoom=z;return s.scrollHeight<=s.clientHeight&&card.scrollWidth<=card.clientWidth+1;};
+  var lo=ON?1:.72,hi=1.35,fits=function(z){card.style.zoom=z;return s.scrollHeight<=s.clientHeight&&card.scrollWidth<=card.clientWidth+1;};
   if(!fits(lo)){card.style.zoom='';return;}
   for(var i=0;i<6;i++){var z=(lo+hi)/2;if(fits(z))lo=z;else hi=z;}
   card.style.zoom=lo.toFixed(3);
@@ -100,7 +103,7 @@ export function toast(msg,col,cls){
   var l=$('toasts');while(l.children.length>5)l.firstChild.remove();
 }
 export function chatLine(n,m){
-  var d=el('div',null,n+': '+m);$('chatlog').appendChild(d);
+  var d=el('div',null,n+': '+clean(m));$('chatlog').appendChild(d);
   setTimeout(function(){d.style.transition='opacity .4s';d.style.opacity='0';setTimeout(function(){d.remove();},420);},12000);
   var l=$('chatlog');while(l.children.length>6)l.firstChild.remove();
 }
@@ -192,22 +195,24 @@ function serverRow(code,onJoin){
   r.diff=line.appendChild(el('span','tag host'));r.diff.title='Difficulty';
   r.info=line.appendChild(el('span'));
   r.n=r.appendChild(el('span','num'));
-  b.onclick=function(){onJoin(code);};r.appendChild(b);
+  b.onclick=function(){onJoin(code);};r.join=r.appendChild(b);
   return r;
 }
 /* a listing can say anything, 'constructor' included */
 function has(o,k){return Object.prototype.hasOwnProperty.call(o,k);}
 function count(n,what){return n+' '+what+(n===1?'':'s');}
 export function renderServers(list,onJoin,state){
-  var box=$('srvList'),was=srvRows.size,seen=new Set();
+  var box=$('srvList'),was=srvRows.size,seen=new Set(),open=0;
   list.forEach(function(p,i){
     var r=srvRows.get(p.code);
     if(!r)srvRows.set(p.code,r=serverRow(p.code,onJoin));
     seen.add(p.code);
     r.nm.textContent=p.name+"'s party";
+    var other=p.v!==NETV;if(!other)open++;
+    r.join.disabled=other;r.classList.toggle('other',other);
     var on=p.round>0,mode=has(MODES,p.mode)?MODES[p.mode].name:'';
     r.live.hidden=!on;r.live.title=p.round<p.rounds?'You play from the next round':'You play in the next match';
-    r.info.textContent=[!mode?'':on?mode:'Starts with '+mode,
+    r.info.textContent=other?(p.v>NETV?'Newer':'Older')+' version of the game':[!mode?'':on?mode:'Starts with '+mode,
       on?(p.round<p.rounds?'Round '+p.round+' of '+p.rounds:'Last round'):p.rounds?count(p.rounds,'round'):'',
       p.rounds?count(p.bots,'bot'):'',p.chaos?'Chaos lobby':''].filter(Boolean).join(' · ');   /* older hosts send no rounds or bots */
     r.diff.hidden=!has(DIFFS,p.diff);r.diff.textContent=p.diff.toUpperCase();
@@ -215,7 +220,8 @@ export function renderServers(list,onJoin,state){
     if(box.children[i]!==r)box.insertBefore(r,box.children[i]||null);
   });
   srvRows.forEach(function(r,code){if(!seen.has(code)){r.remove();srvRows.delete(code);}});
-  $('srvStatus').textContent=list.length?count(list.length,'server')+' open. The list updates by itself.':
+  $('srvStatus').textContent=open?count(open,'server')+' open. The list updates by itself.':
+    list.length?'These parties have another version of the game. Reload the page to get the newest one, or host a party yourself.':
     state==='looking'?'Looking for servers…':
     state==='offline'?"Can't reach the server list right now. Trying again…":
     'No open servers right now. A party shows here while it is PUBLIC and has room. Host one yourself and others can find you.';
