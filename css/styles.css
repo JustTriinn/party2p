@@ -184,7 +184,7 @@ h1.title svg{height:1em;width:auto;max-width:100%}
 #betWho .row{text-align:left;border-color:var(--line)}
 #betWho .row.on{border-color:var(--amber);background:var(--raised)}
 #betWho .row:disabled{opacity:.45;cursor:default}
-#betVal{color:var(--amber);font-size:16px}
+#ui #betVal{width:64px;margin:0 3px 4px;padding:4px;border-color:var(--amber);text-align:center;color:var(--amber);font-family:var(--mono);font-size:16px;font-weight:700}
 #betSums button{padding:9px 2px;font-size:14px}#betSums button:disabled{opacity:.4;cursor:default}
 #betNote{margin:4px 0 0}#betNote:empty{display:none}
 #betIf{margin:14px 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -349,13 +349,26 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .picks button{padding:7px 4px;border-radius:4px;font-size:11px;line-height:1.15;font-weight:700;color:var(--mode)}
 .picks button:hover{background:var(--panel)}
 .picks button.on{background:var(--mode);color:#14161a}
-#orderSeg+.rotline,#orderSeg~.vote{margin-top:9px}
+#orderSeg+.rotline{margin-top:9px}
 .rotline[hidden],#ui .vote[hidden]{display:none}
 #resNext{min-height:1.6em}   /* its line is there before the text is */
-/* the vote for the next gamemode (vote.js), in the lobby and on the results: big buttons, and
-   under each name how many voted for it, with a dot in the colour of everyone who did */
-.vote p{font-size:14px;font-weight:700;color:var(--ink);margin:0 0 6px}
-#voteGuest{margin-top:12px}
+/* the vote for the next gamemode (vote.js), on its own screen before the first round and then on the
+   results: the time left, big buttons, and under each name how many voted for it, with a dot in
+   the colour of everyone who did */
+.votehead{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.vote p{font-size:14px;font-weight:700;color:var(--ink);margin:0}
+.votetime{font-family:var(--mono);font-size:32px;line-height:1.1;font-weight:700;color:var(--amber)}
+.votetime.low{color:var(--red)}
+.votebar{height:6px;margin:5px 0 8px;border-radius:3px;background:var(--well);overflow:hidden}
+.votebar i{display:block;height:100%;background:var(--amber);transform-origin:0 50%}
+.votehead:has(.low)+.votebar i{background:var(--red)}
+.vote small{display:none}
+#voteRes:not([hidden])~#resNext{display:none}   /* the clock says it */
+#scr-vote>.card{width:min(860px,100%)}
+#scr-vote h2{margin:0}
+#scr-vote .vote p{font-size:15px;font-weight:500;color:var(--dim);margin-top:4px}
+#scr-vote .votetime{font-size:72px;line-height:1}
+#scr-vote .votebar{height:10px;margin:14px 0;border-radius:5px}
 /* on the results it stays in sight, however many players there are */
 .resfoot{position:sticky;bottom:0;background:var(--card);padding-top:6px;z-index:1}
 @media(pointer:fine) and (min-width:561px){#scr-results:has(#voteRes:not([hidden])) .resrow{padding-top:6px;padding-bottom:6px;margin-bottom:4px}}
@@ -364,6 +377,13 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .vote .picks button.on{border-color:var(--mode)}
 .votes{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;height:14px;font-family:var(--mono);font-size:13px}
 .votes i{flex:0 1 9px;min-width:0;height:9px;border-radius:3px;box-shadow:0 0 0 1px #14161a}
+#scr-vote .picks{gap:8px;padding:8px}
+#scr-vote .picks button{min-height:170px;padding:20px 12px 16px;gap:10px;font-size:21px}
+#scr-vote .picks small{display:block;margin-bottom:auto;font-size:14px;line-height:1.35;font-weight:500;color:var(--ink)}
+#scr-vote .picks .on small{color:inherit}
+#scr-vote .votes{height:22px;gap:4px;font-size:20px}
+#scr-vote .votes i{flex-basis:14px;height:14px}
+@media(max-width:560px){#scr-vote .picks{grid-auto-flow:row}#scr-vote .picks button{min-height:112px;padding:12px;gap:6px}}
 .rotline{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;font-family:var(--mono)}
 .rotpill{padding:4px 8px;border-radius:4px;border:1px solid var(--line);background:var(--well);font-weight:700}
 .arrow{color:var(--dim)}
@@ -911,13 +931,9 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   /* the order: what comes under the buttons gets the whole width */
   #hostSettings .field:has(#orderSeg){flex-wrap:wrap;row-gap:5px}
   #hostSettings #orderSeg~*{flex:1 0 100%;margin:0}
-  .vote p{font-size:12px;margin-bottom:4px}
-  #voteGuest{margin-top:8px}
   .resfoot{padding-top:0}
-  #voteHost{display:flex;align-items:center;gap:8px}
-  #voteHost p{flex:0 0 76px;margin:0}
-  #voteHost .picks{flex:1}
-  .vote .picks button{padding:6px 2px 5px;font-size:11px;gap:3px}
+  #voteRes p{font-size:13px}
+  #voteRes .picks button{padding:8px 2px 6px;font-size:11px;gap:3px}
   /* bots and rounds share a line, which makes room for the gamemodes */
   #hostSettings{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 10px}
   #hostSettings>*{grid-column:1/-1}
@@ -1041,18 +1057,24 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   /* the order: what comes under the buttons gets the whole width */
   #hostSettings .field:has(#orderSeg){flex-wrap:wrap;row-gap:5px}
   #hostSettings #orderSeg~*{flex:1 0 100%;margin:0}
-  .vote p{font-size:12px;margin-bottom:4px}
-  #voteGuest{margin-top:8px}
   .resfoot{padding-top:0}
-  #voteHost{display:flex;align-items:center;gap:8px}
-  #voteHost p{flex:0 0 76px;margin:0}
-  #voteRes{display:flex;align-items:center;gap:8px;margin-top:6px}
-  #voteRes p{flex:0 0 76px;margin:0}
-  :is(#voteHost,#voteRes) .picks{flex:1;padding:2px}
-  :is(#voteHost,#voteRes) .picks button{padding:3px 2px 2px;gap:0}
-  #voteRes .picks button{padding:7px 2px 6px}
+  /* question and clock beside the buttons, the bar above both */
+  #voteRes{display:grid;grid-template-columns:150px minmax(0,1fr);gap:5px 10px;align-items:center;margin-top:6px}
+  #voteRes .votebar{grid-column:1/-1;grid-row:1;margin:0;height:5px}
+  #voteRes .votehead{gap:8px}
+  #voteRes p{font-size:14px;line-height:1.25}
+  #voteRes .votetime{font-size:36px}
+  #voteRes .picks{padding:2px}
+  #voteRes .picks button{padding:9px 2px 8px;font-size:14px;gap:4px}
   #resNext{margin-top:4px!important}
-  .vote .picks button{padding:6px 2px 5px;font-size:11px;gap:3px}
+  #scr-vote .votetime{font-size:48px}
+  #scr-vote .votebar{height:8px;margin:6px 0 8px}
+  #scr-vote .vote p{font-size:13px;margin:0}
+  #scr-vote .picks{gap:6px;padding:5px}
+  #scr-vote .picks button{min-height:112px;padding:10px 8px 8px;gap:5px;font-size:17px}
+  #scr-vote .picks small{font-size:12px;line-height:1.3}
+  #scr-vote .votes{height:16px;font-size:16px}
+  #scr-vote .votes i{flex-basis:11px;height:11px}
   #hostSettings .field{margin-bottom:5px}
   #hostSettings .seg{padding:2px}
   #hostSettings .seg button{padding:6px 2px}
@@ -1175,6 +1197,25 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #resRows.many:has(.kda) .tot{white-space:nowrap}
   .many .resrow{padding:1px 8px;font-size:12px}
   .many .medal{height:19px}
+  /* with a vote under them: the whole width, big groups three beside each other, and no explanation of the
+     gamemode just played, so that the text stays readable */
+  #scr-results:has(#voteRes:not([hidden])) .card{width:min(820px,100%)!important;padding:8px 12px}
+  #scr-results:has(#voteRes:not([hidden])) #resSub{display:none}
+  #scr-results:has(#voteRes:not([hidden])) h2{font-size:17px;margin-bottom:4px}
+  #scr-results:has(#voteRes:not([hidden])) #resRows:has(>:nth-child(9)):not(:has(.kda)){grid-template-columns:repeat(3,minmax(0,1fr))}
+  #scr-results:has(#voteRes:not([hidden])) #resRows:has(>:nth-child(9)) :is(.coins,.tot){min-width:0}
+  #scr-results:has(#voteRes:not([hidden])) #resRows:has(>:nth-child(9)) .resrow{gap:6px;font-size:12.5px}
+  #scr-results:has(#voteRes:not([hidden])) #resRows:has(>:nth-child(9)) :is(.tot,.coins){font-size:12.5px;white-space:nowrap}
+  #scr-results:has(#voteRes:not([hidden])) #resRows .time{display:none}
+  #scr-results:has(#voteRes:not([hidden])) :is(#resBest,#resBest[hidden]~#resGoal){position:absolute;top:10px;right:14px;max-width:50%;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #scr-results:has(#voteRes:not([hidden])) #resRows{gap:3px 6px}
+  #scr-results:has(#voteRes:not([hidden])) #resRows .resrow{padding:1px 8px;line-height:1.35}
+  #scr-results:has(#voteRes:not([hidden])) #resRows:has(>:nth-child(9))~.resfoot .picks button{padding:5px 2px 4px;gap:2px}
+  #scr-results:has(#voteRes:not([hidden])) #resRows .medal{font-size:12.5px;width:26px;height:21px}
+  #scr-results:has(#voteRes:not([hidden])) #resRows:has(>:nth-child(9)) .medal{height:18px}
+  #scr-results:has(#voteRes:not([hidden])) #resRows.many{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #scr-results:has(#voteRes:not([hidden])) #resRows.many :is(.resrow,.tot,.kda){font-size:12.5px}
+  #scr-results:has(#voteRes:not([hidden])) #resRows.many:has(.kda) .coins{display:none}   /* room for the names */
   .podgrid.many{grid-auto-flow:row;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
   .podgrid.many .podcell{padding:1px 4px;font-size:11px}
 }

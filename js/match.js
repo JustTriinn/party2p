@@ -19,7 +19,7 @@ import {prepareBots} from './royale-bots.js';
 import {crazeGrid,crazeSide,crazeFirst,crazeStart} from './craze.js';
 import {bumpReset} from './bump.js';
 import {pickTwist,setTwist,giftRock,twistPoints} from './twist.js';
-import {resultsVote,countVotes} from './vote.js';
+import {voting,firstVote,resultsVote} from './vote.js';
 import {dealTeams,setTeams,sidesLeft,teamOrder} from './teams.js';
 import {showScreen,roundTitle,toast} from './ui.js';
 
@@ -130,8 +130,8 @@ export function beginRound(){
 }
 export function startMatch(force){
   if(NET.role!=='host')return;
-  /* READY now means something: the party waits for every human guest. "Start
-     anyway" passes force so one idle player cannot hold the whole party up. */
+  /* The party waits for every human guest to be READY; the host can kick one who
+     never is. QUICK PLAY, PLAY AGAIN and RESTART pass force and do not wait. */
   var waiting=waitingPlayers();
   if(waiting.length&&!force){
     toast('Waiting for '+waiting.map(function(p){return p.name;}).join(', ')+' to ready up',PAL.amber);
@@ -141,8 +141,8 @@ export function startMatch(force){
   players.forEach(function(p){p.score=0;});
   var base=S.vote?shuffled(S.order):S.order;
   G.order=[];for(var i=0;i<S.rounds;i++)G.order.push(base[i%base.length]);
-  countVotes(0);
-  G.ridx=0;netEvent('start',{order:G.order});beginRound();
+  G.ridx=0;netEvent('start',{order:G.order});
+  if(voting())firstVote();else beginRound();   /* loop.js starts the round when the time is up */
 }
 /* as: ids of those who helped, in last man standing */
 export function eliminate(p,cause,by,as){

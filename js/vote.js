@@ -4,20 +4,21 @@
    - The host draws the choices and counts, and sends the whole ballot after every vote. Everyone
      keeps it in G.ballot {c: gamemodes to choose from, v: player id > gamemode}, null when there
      is nothing to vote on, so a new host can go on where the old one stopped.
-   - The first round is voted on in the lobby, until the host starts; the next ones on the results.
+   - The first round is voted on after START and PLAY AGAIN, on a screen of its own (G.phase 'vote',
+     G.ridx -1); the next ones on the results, next to the standings (Josh). Both show a timer.
    - G.order is always a full plan for the match, and a vote only changes the round that comes next.
      So coins, music and the party list need to know nothing about voting. */
 import {MODES} from './constants.js';
-import {$,el,pick,shuffled} from './utils.js';
+import {$,el,pick,shuffled,setText,setStyle} from './utils.js';
 import {S,G,ME,players} from './state.js';
 import {NET,netSend,netBroadcast} from './net.js';
 import {A} from './audio.js';
-import {fitScreen} from './ui.js';
+import {showScreen,fitScreen} from './ui.js';
 
 const CHOICES=3,
-      TIME=10,        /* seconds to vote on the results screen */
+      TIME=10,        /* seconds to vote */
       DONE=2;         /* seconds left once everyone has voted: enough to see it, or to change your mind */
-const BOXES=['voteHost','voteGuest','voteRes'];
+const BOXES=['voteFirst','voteRes'];
 
 /* with one gamemode there is nothing to choose */
 export function voting(){return S.vote&&S.order.length>1;}
@@ -29,26 +30,22 @@ function draw(played){
   function times(m){return played.filter(function(q){return q===m;}).length;}
   return shuffled(pool).sort(function(a,b){return times(a)-times(b);}).slice(0,CHOICES);
 }
-/* the ballot as it is sent; s = seconds left, on the results screen */
+/* the ballot as it is sent; s = seconds left, i = the round it is for */
 export function ballotState(){
   var b=G.ballot;
-  return {c:b?b.c:[],v:b?Array.from(b.v):[],s:b&&G.phase==='results'?+G.reT.toFixed(1):undefined};
+  return b?{c:b.c,v:Array.from(b.v),s:+G.reT.toFixed(1),i:G.ridx+1}:{c:[],v:[]};
 }
+/* someone who is away while the host changes may still have to vote, so they count too */
 function share(){
-  if(G.ballot&&G.phase==='results'){
-    var real=Array.from(players.values()).filter(function(p){return !p.bot&&!p.away;});
-    if(real.every(function(p){return G.ballot.v.has(p.id);}))G.reT=Math.min(G.reT,DONE);
-  }
+  var real=Array.from(players.values()).filter(function(p){return !p.bot;});
+  if(real.every(function(p){return G.ballot.v.has(p.id);}))G.reT=Math.min(G.reT,DONE);
   netBroadcast(Object.assign({t:'ev',k:'vote'},ballotState()));
   showVote(true);
 }
-/* in the lobby, whenever the settings may have changed: a new ballot only if the old one no longer fits */
-export function lobbyVote(){
-  if(NET.role!=='host'||G.phase!=='lobby')return;
-  var b=G.ballot,on=voting();
-  if(on?b&&b.c.length===Math.min(CHOICES,S.order.length)&&b.c.every(function(m){return S.order.indexOf(m)>=0;}):!b)return;
-  G.ballot=on?{c:draw([]),v:new Map()}:null;
-  share();
+/* before the first round, after the 'start' event */
+export function firstVote(){
+  G.ballot={c:draw([]),v:new Map()};G.reT=TIME;
+  openVote();share();
 }
 /* after a round, with another one to come */
 export function resultsVote(){
@@ -82,11 +79,20 @@ export function castVote(m){
   G.ballot.v.set(ME,m);showVote(true);   /* at once; the host's answer follows */
   netSend(NET.hostConn,{t:'ev',k:'vote',m:m});
 }
+/* the screen for the first round. G.ridx -1: no round yet, so whoever joins now plays along from the first */
+function openVote(){
+  G.ridx=-1;G.paused=false;
+  if(G.phase==='vote')return;
+  G.phase='vote';showScreen('vote');
+}
 /* the ballot from the host, taken only as far as it makes sense */
 export function takeBallot(d){
   var c=(d&&Array.isArray(d.c)?d.c:[]).filter(function(m){return Object.prototype.hasOwnProperty.call(MODES,m);}).slice(0,CHOICES);
   G.ballot=c.length?{c:c,v:new Map((Array.isArray(d.v)?d.v:[]).filter(function(r){return Array.isArray(r)&&c.indexOf(r[1])>=0;}))}:null;
-  if(G.ballot&&d.s>=0)G.reT=Math.min(TIME,+d.s);
+  if(G.ballot){
+    if(d.s>=0)G.reT=Math.min(TIME,+d.s);
+    if(d.i===0)openVote();
+  }
   showVote(true);
 }
 function voters(b,m){return Array.from(players.values()).filter(function(p){return b.v.get(p.id)===m;});}
@@ -102,7 +108,7 @@ export function showVote(fit){
       grew=true;box.dataset.key=key;box.hidden=!b;list.textContent='';
       if(b)b.c.forEach(function(m){
         var e=el('button');e.dataset.mode=m;
-        e.appendChild(el('span',null,MODES[m].name));e.appendChild(el('span','votes'));
+        e.append(el('span',null,MODES[m].name),el('small',null,MODES[m].tag),el('span','votes'));
         e.onclick=function(){A.init();A.resume();A.sfx('click');castVote(m);};
         list.appendChild(e);
       });
@@ -116,5 +122,17 @@ export function showVote(fit){
       who.forEach(function(p){var i=el('i');i.style.background=p.col;row.appendChild(i);});
     });
   });
-  if(fit&&grew&&['lobby','results'].indexOf(G.screen)>=0)fitScreen();
+  voteClock();
+  if(b)setText($('voteSub'),'Round 1 of '+G.order.length+' · most votes wins');
+  if(fit&&grew&&(G.screen==='vote'||G.screen==='results'))fitScreen();
+}
+/* the time left, every frame while there is a vote */
+export function voteClock(){
+  if(!G.ballot)return;
+  var n=Math.max(0,Math.ceil(G.reT));
+  BOXES.forEach(function(id){
+    var t=$(id).querySelector('.votetime');
+    setText(t,String(n));t.classList.toggle('low',n<=3);
+    setStyle($(id).querySelector('.votebar i'),'transform','scaleX('+Math.min(1,Math.max(0,G.reT/TIME)).toFixed(3)+')');
+  });
 }

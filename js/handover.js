@@ -193,7 +193,8 @@ function welcomeBack(c,d){
       players.forEach(function(p){if(!p.spec){p.alive=r.alive.indexOf(p.id)>=0;p.finished=r.fin.indexOf(p.id)>=0;}});
       G.holder=r.holder;G.passCd=r.passCd||0;G.fuse=r.fuse;G.timer=r.timer;
       if(r.ph!==G.ph){G.ph=r.ph;statuePhase(G.ph);}
-    }else if(!here||(d.idx!==G.ridx&&d.phase!=='lobby'))handleEvent(d.phase!=='lobby'&&d.last||{k:'lobby'});
+    }else if(d.phase==='vote'){if(!here)handleEvent({k:'start',order:d.order});}   /* I missed the start; takeBallot() below opens the vote */
+    else if(!here||(d.idx!==G.ridx&&d.phase!=='lobby'))handleEvent(d.phase!=='lobby'&&d.last||{k:'lobby'});
     refreshLobby();if(G.phase==='lobby')lobbyAvatars();
   }
   if(d.re){

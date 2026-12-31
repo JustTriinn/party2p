@@ -7,6 +7,7 @@
    last one (0.8.0 > 0.8.1), and the entry has no title, just `small`. Very small updates,
    such as a text, add a digit to the last number (0.8.3 > 0.8.31 > 0.8.32, then 0.8.4), also just `small`. The menu shows the
    newest number, with the title of the last big one. This list is the only place to change.
+   index.html also loads the game's files under that number, so give every live update a new one.
    An update that is not live yet: add to the newest entry (and make its number a big one if
    that fits now). Already live: a new entry at the TOP.
 
@@ -20,6 +21,12 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.9.02 BETA',date:'31 December',small:[
+    'Voting for the first round has its own screen after START, and every vote shows a big timer.',
+    'Betting: type your own amount, from 100 to 200 coins.',
+    'New versions now show up by themselves on phones.',
+    'START ANYWAY is gone: the match starts when everyone is ready.'
+  ]},
   {version:'0.9.01 BETA',date:'31 December',small:[
     'WHAT\'S NEW scrolls on phones now.'
   ]},

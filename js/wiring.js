@@ -17,7 +17,6 @@ import {openShop,closeShop} from './shop.js';
 import {openBet,betLeft} from './bet.js';
 import {spinGoals,spinOff} from './goals.js';
 import {quickPlay,quickBots,quickCancel} from './quick.js';
-import {lobbyVote} from './vote.js';
 import {invite,copyText} from './invite.js';
 import {ON} from './portal.js';
 import {cleanName} from './clean.js';
@@ -108,7 +107,6 @@ export function bindUI(){
   click('btnJoinBack',function(){netShutdown();goMenu();});
   click('btnJoinGo',doJoin);
   click('btnStart',function(){startMatch();});
-  click('btnStartAny',function(){startMatch(true);});
   click('btnLeave',leaveToMenu);
   click('btnInvite',invite);
   click('btnCopy',function(){copyText(NET.code,'Code copied: '+NET.code);});
@@ -160,7 +158,7 @@ export function bindUI(){
   $('myName').addEventListener('change',applyName);
   $('myName').addEventListener('blur',applyName);
   click('btnAgain',function(){startMatch(true);});
-  click('btnToLobby',function(){if(NET.role==='host'){syncBots();netEvent('lobby');lobbyVote();broadcastRoster();}});
+  click('btnToLobby',function(){if(NET.role==='host'){syncBots();netEvent('lobby');broadcastRoster();}});
   click('btnPodLeave',leaveToMenu);
   click('btnResume',resume);
   click('btnRestart',function(){if(NET.role==='host'){G.paused=false;startMatch(true);}});

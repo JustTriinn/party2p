@@ -5,7 +5,7 @@ import {onlineTick} from './online.js';
 import {S,G,CAM,players,me,aliveList,partList,beans,IN,ME,inRound} from './state.js';
 import {NET,netSend,netBroadcast,netEvent,netShutdown,joinStatus,removeGuest} from './net.js';
 import {beginRound} from './match.js';
-import {countVotes} from './vote.js';
+import {countVotes,voteClock} from './vote.js';
 import {simMe,simBots,hostModes,issuePotato} from './sim.js';
 import {tileFx,trackFx,updatePadColors,lavaPlane,lavaU,beacon,beaconRing} from './world.js';
 import {avatarUpdate} from './avatars.js';
@@ -133,10 +133,11 @@ function tick(dt){
       });
       if(G.mode==='tag')G.passCd-=gdt;
     }
-  }else if(G.phase==='results'){
+  }else if(G.phase==='results'||G.phase==='vote'){
     if(!soloPause)G.reT-=dt;
+    voteClock();
     var host=NET.role==='host';
-    setText($('resNext'),host||G.ballot?(UI.resNext?'Next round':'Final results')+' in '+Math.max(0,Math.ceil(G.reT))+'…':'Waiting for the host…');
+    setText($('resNext'),host?(UI.resNext?'Next round':'Final results')+' in '+Math.max(0,Math.ceil(G.reT))+'…':'Waiting for the host…');
     if(host){
       if(G.reT<=0){
         if(G.ridx+1<G.order.length){countVotes(++G.ridx);beginRound();}

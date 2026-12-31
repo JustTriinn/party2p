@@ -188,8 +188,7 @@
           <button class="btn sm wide" id="btnBet" hidden>BET ON A PLAYER</button>
           <div class="btnrow"><button class="btn a" id="btnStart">START PARTY</button><button class="btn ghost" id="btnLeave">LEAVE</button></div>
           <div id="startWait" style="display:none;margin-top:10px">
-            <p class="notice" id="startHint" style="margin:0 0 8px"></p>
-            <button class="btn sm ghost wide" id="btnStartAny">START ANYWAY</button>
+            <p class="notice" id="startHint" style="margin:0"></p>
           </div>
         </div>
         <div class="pane">
@@ -206,12 +205,11 @@
             <div class="field"><span class="lbl" title="Sets how good the bots are and how fast the whole game runs">Difficulty</span><div class="seg" id="diffSeg"><button data-d="chill">CHILL</button><button data-d="classic">CLASSIC</button><button data-d="chaos">CHAOS</button></div></div>
             <div class="field"><span class="lbl" title="About every third round has one rule changed for everyone, such as low gravity. The first round never has one.">Twist rounds</span><div class="seg" id="twistSeg"><button data-t="1">ON</button><button data-t="0">OFF</button></div></div>
             <div class="field"><span class="lbl" title="Pick one or more, played in the order you pick them. Pick none to play them all.">Gamemode</span><div class="picks" id="modePicks"></div></div>
-            <div class="field"><span class="lbl">Order<span class="coins" id="coinRateTag" title="Compared with Classic, all modes and four real players. Real players, more different modes and a harder difficulty pay more. Bots pay less than real players, and after the seventh each bot shrinks the bonus. Matches with only bots have their own, lower base."><i class="coin"></i><span id="coinRate"></span></span></span><div class="seg" id="orderSeg"><button data-o="picked" title="The gamemodes you picked, in that order">PICKED</button><button data-o="shuffle" title="All gamemodes in a random order">SHUFFLE</button><button data-o="vote" title="Players vote on the gamemode before each round. If you picked some, only those come up.">VOTE</button></div><div class="rotline" id="rotation"></div><div class="vote" id="voteHost" hidden><p>Vote for the first round</p><div class="picks"></div></div></div>
+            <div class="field"><span class="lbl">Order<span class="coins" id="coinRateTag" title="Compared with Classic, all modes and four real players. Real players, more different modes and a harder difficulty pay more. Bots pay less than real players, and after the seventh each bot shrinks the bonus. Matches with only bots have their own, lower base."><i class="coin"></i><span id="coinRate"></span></span></span><div class="seg" id="orderSeg"><button data-o="picked" title="The gamemodes you picked, in that order">PICKED</button><button data-o="shuffle" title="All gamemodes in a random order">SHUFFLE</button><button data-o="vote" title="Players vote on the gamemode before each round. If you picked some, only those come up.">VOTE</button></div><div class="rotline" id="rotation"></div></div>
           </div>
           <div id="guestSettings" style="display:none">
             <h3 style="margin-top:18px">Match settings</h3>
             <p class="notice" id="guestSummary"></p>
-            <div class="vote" id="voteGuest" hidden><p>Vote for the first round</p><div class="picks"></div></div>
             <button class="btn wide v" id="btnReady" style="margin-top:12px">READY UP</button>
           </div>
         </div>
@@ -226,7 +224,7 @@
       <div class="betcols">
         <div id="betWho"></div>
         <div>
-          <span class="lbl">Your bet · <b id="betVal">0</b> coins</span>
+          <span class="lbl">Your bet · <input type="text" id="betVal" value="0" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" enterkeyhint="done" aria-label="Your bet in coins, type 100 to 200"> coins</span>
           <div class="seg" id="betSums"></div>
           <p class="notice" id="betNote"></p>
           <h3 id="betIf"></h3>
@@ -238,6 +236,16 @@
     </div>
   </section>
 
+  <section class="screen" id="scr-vote">
+    <div class="card pe">
+      <div class="vote" id="voteFirst">
+        <div class="votehead"><div><h2>Vote for the first round</h2><p id="voteSub"></p></div><b class="votetime" title="Seconds left to vote"></b></div>
+        <div class="votebar"><i></i></div>
+        <div class="picks"></div>
+      </div>
+    </div>
+  </section>
+
   <section class="screen" id="scr-results">
     <div class="card pe" style="width:min(620px,100%)">
       <h2 id="resTitle">Round results</h2>
@@ -246,7 +254,11 @@
       <p id="resGoal" hidden></p>
       <div id="resRows"></div>
       <div class="resfoot">
-        <div class="vote" id="voteRes" hidden><p>Vote for the next round</p><div class="picks"></div></div>
+        <div class="vote" id="voteRes" hidden>
+          <div class="votehead"><p>Vote for the next round</p><b class="votetime" title="Seconds left to vote"></b></div>
+          <div class="votebar"><i></i></div>
+          <div class="picks"></div>
+        </div>
         <p class="notice center" id="resNext" style="margin-top:14px"></p>
       </div>
     </div>
@@ -392,6 +404,67 @@
 
 <script src="js/vendor/three.min.js" onerror="window.__noThree=1"></script>
 <script src="js/vendor/peerjs.min.js" onerror="window.__noPeer=1"></script>
-<script type="module" src="js/main.js"></script>
+<script>
+/* Starts the game. A browser can keep old js and css (iPhone Safari does, even after a reload), so the
+   game's files are loaded as file?v=<newest version in js/changelog.js>: a new version is a new address.
+   There is no number to raise here. The list of files is read from the imports once per version and kept
+   in party2p.files. If anything fails, the game still starts.
+   On a test server (localhost) every file is asked for again on each load, version or not. */
+(function(){
+  var KEY='party2p.files',begun=false,started=false,old=null,seen={},whole=true;
+  var dev=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var maps=!!(HTMLScriptElement.supports&&HTMLScriptElement.supports('importmap'));
+  try{old=JSON.parse(localStorage.getItem(KEY));if(!old.v||!old.files.length)old=null;}catch(e){old=null;}
+  function tail(v){return '?v='+encodeURIComponent(v);}
+  /* no-cache = ask the server, and download only what changed */
+  function get(url){return fetch(url,{cache:'no-cache'}).then(function(r){if(!r.ok)throw r.status;return r.text();});}
+  function walk(v,f){
+    if(seen[f])return;
+    seen[f]=true;
+    return get('js/'+f+(maps?tail(v):'')).then(function(text){
+      var re=/\b(?:from|import)\s*['"]\.\/([\w-]+\.js)['"]/g,next=[],m;
+      while((m=re.exec(text)))next.push(walk(v,m[1]));
+      return Promise.all(next);
+    }).catch(function(){whole=false;});
+  }
+  function add(props){var n=document.createElement('script');for(var k in props)n[k]=props[k];document.body.appendChild(n);}
+  function start(b){
+    if(started)return;
+    started=true;
+    var q='';
+    if(b&&maps){
+      var imports={};
+      q=tail(b.v);
+      b.files.forEach(function(f){imports['./js/'+f]='./js/'+f+q;});
+      add({type:'importmap',textContent:JSON.stringify({imports:imports})});
+    }
+    add({type:'module',src:'js/main.js'+q});
+  }
+  /* the new style sheet first, then the game */
+  function begin(b){
+    if(begun)return;
+    begun=true;
+    var was=document.querySelector('link[href="css/styles.css"]');
+    if(!b||!was)return start(b);
+    var n=document.createElement('link');
+    n.rel='stylesheet';n.href='css/styles.css'+tail(b.v);
+    n.onload=function(){was.remove();start(b);};
+    n.onerror=function(){n.remove();start(b);};
+    was.after(n);
+    setTimeout(function(){start(b);},5000);
+  }
+  setTimeout(function(){begin(old);},20000);   /* a hanging connection */
+  get('js/changelog.js').then(function(text){
+    var v=text.match(/version:\s*'([^']+)'/)[1];
+    if(old&&old.v===v&&!dev)return begin(old);
+    var css=get('css/styles.css'+tail(v)).catch(function(){});
+    return Promise.all([walk(v,'main.js'),css]).then(function(){
+      var b={v:v,files:Object.keys(seen)};
+      if(whole)try{localStorage.setItem(KEY,JSON.stringify(b));}catch(e){}
+      begin(b);
+    });
+  }).catch(function(){begin(old);});
+})();
+</script>
 </body>
 </html>

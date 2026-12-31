@@ -34,7 +34,7 @@ import {ON} from './portal.js';
 import {clean} from './clean.js';
 
 export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',setBack:'menu',setPane:'paneGame',shopBack:'menu',goalBack:'menu'};
-var SCREENS=['menu','news','stats','goals','quick','howto','join','servers','lobby','results','podium','pause','settings','shop','bet'];
+var SCREENS=['menu','news','stats','goals','quick','howto','join','servers','lobby','vote','results','podium','pause','settings','shop','bet'];
 /* A PAL colour as its CSS variable, so the menus show their muted version of it */
 export function tone(col){for(var k in PAL)if(PAL[k]===col)return 'var(--'+k+')';return col;}
 export function showScreen(name){
@@ -45,7 +45,7 @@ export function showScreen(name){
   if(name!=='shop')shopLeft();
   $('coinChip').disabled=['menu','lobby'].indexOf(name)<0;
   $('goalChip').hidden=$('coinChip').disabled;
-  $('chatwrap').classList.toggle('on',hudOn||['lobby','results','podium'].indexOf(name)>=0);
+  $('chatwrap').classList.toggle('on',hudOn||['lobby','vote','results','podium'].indexOf(name)>=0);
   $('scoreboard').classList.remove('on');
   if(!hudOn)$('deadBanner').classList.remove('on');
   if(name==='menu')showBests();
@@ -127,8 +127,7 @@ export function refreshLobby(){
   $('hostSettings').style.display=isHost?'':'none';
   $('guestSettings').style.display=isHost?'none':'';
   $('btnStart').style.display=isHost?'':'none';
-  /* READY gates the start: show who is still outstanding, and offer an escape
-     so one idle guest cannot hold the party hostage. */
+  /* READY gates the start: show the host who is still outstanding. */
   var waiting=waitingPlayers();
   $('btnStart').disabled=waiting.length>0;
   $('startWait').style.display=(isHost&&waiting.length)?'':'none';
@@ -178,8 +177,8 @@ export function refreshLobby(){
     if(i)rot.appendChild(el('span','arrow','→'));
     rot.appendChild(el('span','rotpill',n));
   });
-  if(S.vote&&!vote)rot.appendChild(el('span','arrow','One gamemode, so no vote'));
-  rot.hidden=vote;showVote();
+  if(vote)rot.textContent='Everyone votes before each round';
+  else if(S.vote)rot.appendChild(el('span','arrow','One gamemode, so no vote'));
   var rate=rateText(order,Array.from(players.keys()));
   $('coinRate').textContent=rate;
   var p=me();

@@ -46,6 +46,7 @@ function forget(a,b){bufs.forEach(function(v,k){if(k!==a&&k!==b&&(v.list||v.retr
 
 function wanted(){
   if(G.phase==='menu'||G.phase==='lobby')return 'menu';
+  if(G.phase==='vote')return cur?cur.key:'menu';   /* what was on already */
   return TRACKS[G.mode]?G.mode:'menu';   /* the podium is a mode of its own */
 }
 function upNext(){

@@ -28,8 +28,8 @@ export const BETTING=true;          /* false takes betting out of the game every
 const WIN={chill:[1.25,1.4,1.5],classic:[1.5,1.75,2],chaos:[1.6,1.9,2.2]},BOT_CHAOS=[1.75,2.1,2.5],
       PAYS=[1,.5,.25],
       BOTS_MIN=5,                   /* with fewer you could come last on purpose and earn on any bot (Josh said yes) */
-      SUMS=[0,100,125,150,175,200],  /* what you can choose; 0 is no bet */
-      DAY_MAX=5,MIN=SUMS[1],BEAT=20000,GONE=150000;   /* ms: sign of life, and when a bet without one is refunded */
+      SUMS=[0,100,125,150,175,200],  /* the buttons; you can also type any number from MIN to MAX. 0 is no bet */
+      DAY_MAX=5,MIN=SUMS[1],MAX=SUMS[SUMS.length-1],BEAT=20000,GONE=150000;   /* ms: sign of life, and when a bet without one is refunded */
 
 var pick=null,        /* {id,name,bot}: chosen in the lobby */
     sum=0,
@@ -49,8 +49,8 @@ function whoOf(p){return p.who||'n:'+p.name;}
 /* your own second window: a bet on yourself after all */
 function self(p){return !p.bot&&p.who===h36(CID);}
 function botsOk(){return others().filter(function(p){return p.bot;}).length>=BOTS_MIN;}
-/* the highest choice up to n that you can pay */
-function allowed(n){return SUMS.filter(function(v){return v<=n&&v<=coins();}).pop()||0;}
+/* n as a bet: whole coins, at most MAX and what you have; under MIN is no bet */
+function allowed(n){var v=Math.floor(Math.min(n,MAX,coins()))||0;return v>=MIN?v:0;}
 /* what 1st pays; d = difficulty, r = rounds in the match */
 export function betWin(d,r,bot){return (bot&&d==='chaos'?BOT_CHAOS:WIN[d]||WIN.classic)[r<3?0:r<6?1:2];}
 function times(place,win){return place===1?win:PAYS[place-2]||0;}
@@ -72,6 +72,7 @@ function back(why){
   if(unstake(b.key,b.n,true))toast(why+' You got your bet of '+money(b.n)+' back.',PAL.amber);
 }
 export function betStart(){
+  $('betVal').blur();               /* still typing: the keyboard goes */
   result='';
   if(live){if(!players.has(live.id))back(live.name+' is gone.');return;}   /* started over */
   var q=pick&&players.get(pick.id),n=allowed(sum);pick=null;sum=0;
@@ -133,6 +134,18 @@ export function betCheck(){
 }
 export function openBet(){drawn='';showScreen('bet');}
 function betSum(n){sum=n;betCheck();}
+/* your own number. The box keeps what you type until you leave it, then shows what counts */
+function typedBet(){
+  var f=$('betVal');
+  f.onfocus=function(){f.value='';};
+  f.oninput=function(){f.value=f.value.replace(/\D/g,'');betSum(allowed(+f.value));};
+  f.onkeydown=function(e){if(e.key==='Enter')f.blur();};
+  f.onblur=function(){
+    if(f.value!==''&&+f.value!==sum)toast(range(),PAL.amber);
+    f.value=sum;drawBet();
+  };
+}
+function range(){return 'Bets are '+MIN+' to '+MAX+' coins'+(coins()<MAX?', and you have '+coins():'')+'.';}
 export function drawBet(){
   var list=others(),ok=botsOk(),poor=coins()<MIN,box=$('betWho');
   /* only made again when something changed, or a click could miss its button */
@@ -151,12 +164,18 @@ export function drawBet(){
   }
   Array.from(box.children).forEach(function(b){b.classList.toggle('on',!!pick&&b.dataset.id===pick.id);});
   var seg=$('betSums');
-  if(!seg.children.length)SUMS.forEach(function(v){
-    var b=el('button','',v);b.dataset.n=v;b.onclick=function(){betSum(v);};seg.appendChild(b);
-  });
+  var f=$('betVal'),typing=document.activeElement===f;
+  if(!seg.children.length){
+    typedBet();
+    SUMS.forEach(function(v){
+      var b=el('button','',v);b.dataset.n=v;b.onclick=function(){f.blur();betSum(v);};seg.appendChild(b);
+    });
+  }
   Array.from(seg.children).forEach(function(b){var v=+b.dataset.n;b.classList.toggle('on',v===sum);b.disabled=v>coins();});
-  setText($('betVal'),sum);
+  if(!typing)f.value=sum;
+  f.disabled=poor;
   setText($('betNote'),!list.length?'Nobody to bet on yet.':poor?'You need at least '+MIN+' coins to bet.':
+    typing&&+f.value&&+f.value!==sum?range():
     pick&&!sum?'Choose how much.':
     list.some(function(p){return used(p)>=DAY_MAX;})?'You can bet on the same player '+DAY_MAX+' times a day. More tomorrow!':
     !ok&&list.some(function(p){return p.bot;})?'Bets on bots need '+BOTS_MIN+' bots or more.':

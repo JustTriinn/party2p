@@ -17,7 +17,7 @@ import {A} from './audio.js';
 import {buildArena,setTileVisual,statuePhase,updatePadColors} from './world.js';
 import {redress,buildAvatar,destroyAvatar,destroyAllAvatars,lobbyAvatars,refreshName} from './avatars.js';
 import {resetRound,checkEnd,eliminate,syncBots} from './match.js';
-import {voting,lobbyVote,ballotState,takeBallot,voteFromGuest,voterLeft} from './vote.js';
+import {voting,ballotState,takeBallot,voteFromGuest,voterLeft} from './vote.js';
 import {goodWear} from './wear.js';
 import {toast,refreshLobby,showScreen,announce,leaveToMenu} from './ui.js';
 import {handleEvent} from './events.js';
@@ -259,7 +259,7 @@ export function currentRoundState(){
     spawns:partList().map(function(p){return [p.id,[p.x,p.y,p.z]];})};
 }
 export function broadcastRoster(){netBroadcast({t:'ev',k:'roster',roster:rosterRows(),bl:Array.from(NET.blocked)});refreshLobby();}
-export function broadcastSettings(){netBroadcast({t:'ev',k:'set',settings:settingsObj()});lobbyVote();refreshLobby();}
+export function broadcastSettings(){netBroadcast({t:'ev',k:'set',settings:settingsObj()});refreshLobby();}
 export function mergeRoster(rows){
   var seen=new Set();
   rows.forEach(function(r){
@@ -286,7 +286,7 @@ export function hostParty(solo,quiet){
     else{NET.retry=0;NET.neterrs=0;NET.code=makeCode();createHostPeer(NET.code);}
   }
   syncBots();
-  G.phase='lobby';G.mode='tag';G.holder=G.ballot=null;lobbyVote();
+  G.phase='lobby';G.mode='tag';G.holder=G.ballot=null;
   buildArena('tag');lobbyAvatars();showScreen('lobby');
   if(!quiet)toast(G.solo?'Solo practice — bots ready!':'Party hosted! Share the code.',PAL.acid);
   /* If TURN REST creds landed after this peer was built, rebuild with them so
@@ -366,7 +366,7 @@ function seat(conn,p,md,viaRelay){
   if(old&&old!==conn){old._pid=null;try{if(old._relay)old.detach();else old.close();}catch(e){}}
   p.last=now();p.cid=md.cid||'';p.wk=(viaRelay?2:0)+(md.ph?1:0);
   if(G.mode==='royale'&&inRound())takeKit(p,md.kit);
-  netSend(conn,{t:'welcome',v:NETV,re:1,id:p.id,roster:rosterRows(),phase:G.phase,settings:settingsObj(),idx:G.ridx,last:NET.last,vote:ballotState(),
+  netSend(conn,{t:'welcome',v:NETV,re:1,id:p.id,roster:rosterRows(),phase:G.phase,settings:settingsObj(),idx:G.ridx,order:G.order,last:NET.last,vote:ballotState(),
     round:inRound()?currentRoundState():undefined});
   isBack(p);broadcastRoster();updateNetChip();
 }

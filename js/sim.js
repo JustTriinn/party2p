@@ -702,7 +702,7 @@ function fall(p,dt){
 }
 export function typing(){
   var a=document.activeElement;
-  return a===$('chatin')||a===$('myName')||a===$('joinCode')||a===$('joinName');
+  return a===$('chatin')||a===$('myName')||a===$('joinCode')||a===$('joinName')||a===$('betVal');
 }
 export function simMe(dt){
   var p=me();

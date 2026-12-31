@@ -225,7 +225,7 @@ export function avatarUpdate(p,dt){
   var roy=G.mode==='royale'&&p.r?royaleAvatar(p):null;
   /* third person: whoever stands right at the camera would fill the picture */
   var close=CAM.third&&p.id!==ME&&players.get(p.id)===p&&inRound()&&G.camTarget===ME&&Math.hypot(p.rx-CAM.at[0],p.rz-CAM.at[2])<1.5&&Math.abs(p.ry+1-CAM.at[1])<2.2;
-  var hidden=fpHide||close||(G.screen==='shop'&&p.id!==SHOP_ID)||(roy&&roy.hide)||p.spec||(!p.alive&&['countdown','play','results'].indexOf(G.phase)>=0);
+  var hidden=fpHide||close||(G.screen==='shop'&&p.id!==SHOP_ID)||(roy&&roy.hide)||p.spec||(!p.alive&&['countdown','play','results','vote'].indexOf(G.phase)>=0);
   if(hidden){p.root.visible=false;p.shadow.visible=false;return;}
   p.root.visible=true;
   /* no name across the view when you see yourself, where royaleAvatar says it gives someone away, or crouched in Hot Potato */

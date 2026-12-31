@@ -53,7 +53,7 @@ addEventListener('keydown',function(e){
     if(G.screen==='hud'&&inRound()){G.paused=true;showScreen('pause');return;}
     return;
   }
-  if(k==='enter'&&['hud','lobby','results','podium'].indexOf(G.screen)>=0){
+  if(k==='enter'&&['hud','lobby','vote','results','podium'].indexOf(G.screen)>=0){
     var ci=$('chatin');ci.classList.add('on');ci.focus();e.preventDefault();return;
   }
   if(k==='e'&&G.mode==='tag'&&G.screen==='hud'){if(!e.repeat)givePress();return;}
