@@ -4,8 +4,9 @@
 import {G,S,CAM,me,mkPlayer,setPos} from './state.js';
 import {$,el} from './utils.js';
 import {canvas,camera,renderer} from './renderer.js';
-import {buildAvatar,destroyAvatar,avatarUpdate,lobbyAvatars,SHOP_ID} from './avatars.js';
-import {ITEMS,SLOTS,goodWear,pieces,clothMat} from './wear.js';
+import {buildAvatar,destroyAvatar,avatarUpdate,lobbyAvatars,redress,SHOP_ID} from './avatars.js';
+import {ITEMS,goodWear,pieces,clothMat} from './wear.js';
+import {PRIZES,CROWD,LONG,progress} from './prizes.js';
 import {coins,buy,owned,worn,wearNow,showCoins} from './coins.js';
 import {NET,netSend,broadcastRoster} from './net.js';
 import {UI,showScreen,fitScreen} from './ui.js';
@@ -13,7 +14,7 @@ import {burst} from './confetti.js';
 import {A} from './audio.js';
 
 var SLOT_NAMES={hat:'HATS',shirt:'SHIRTS',pants:'PANTS',shoes:'SHOES'},FRONT=38; /* the bean faces the sun, more or less */
-var bean=null,trying=null,yaw=FRONT+10,drag=null,tiles={};
+var bean=null,trying=null,yaw=FRONT+10,drag=null,tiles={},pics={};
 
 /* only what this browser owns can be worn */
 export function myWear(){var o=owned();return goodWear(worn().split(' ').filter(function(k){return o.indexOf(k)>=0;}).join(' '));}
@@ -31,17 +32,32 @@ export function closeShop(){showScreen(UI.shopBack);}
 export function shopLeft(){if(bean){destroyAvatar(bean);bean=null;}drag=null;}
 
 function buildTiles(){
-  var pics=portraits();
-  SLOTS.forEach(function(s){$('shopGrid').appendChild(el('h3',null,SLOT_NAMES[s]));});
+  var slots=Object.keys(SLOT_NAMES),sold=Object.keys(ITEMS).filter(function(k){return !ITEMS[k].prize;});
+  slots.forEach(function(s){$('shopGrid').appendChild(el('h3',null,SLOT_NAMES[s]));});
   /* by row, so each kind has its own column */
-  [0,1].forEach(function(n){SLOTS.forEach(function(s){
-    var id=Object.keys(ITEMS).filter(function(k){return ITEMS[k].slot===s;})[n],b=el('button','shopitem'),im=el('img');
-    im.src=pics[id];im.alt='';b.appendChild(im);
+  [0,1].forEach(function(n){slots.forEach(function(s){
+    var id=sold.filter(function(k){return ITEMS[k].slot===s;})[n],b=el('button','shopitem'),im=el('img');
+    im.src=picture(id);im.alt='';b.appendChild(im);
     b.appendChild(el('span','nm',ITEMS[id].name));b.appendChild(el('span','st'));
     b.onclick=function(){A.init();A.resume();pick(id);};
     tiles[id]=b;$('shopGrid').appendChild(b);
   });});
+  PRIZES.forEach(function(z){
+    var b=el('button','shopitem prize'),im=el('img'),t=el('span','txt');
+    im.src=picture(z.id);im.alt='';
+    t.append(el('span','nm',ITEMS[z.id].name),el('span','how',z.how),el('span','st'));b.append(im,t);
+    b.onclick=function(){A.init();A.resume();pick(z.id);};
+    tiles[z.id]=b;$('prizeGrid').appendChild(b);
+  });
+  $('prizeNote').textContent='Wins count on Classic and Chaos with '+CROWD+' or more playing, bots too. A match needs '+LONG+' rounds or more. Flawless: 1st place in every round.';
+  Array.from($('shopTabs').children).forEach(function(b){b.onclick=function(){A.init();A.resume();A.sfx('click');trying=null;page(b.dataset.page);dressBean();refresh();};});
+  page('shopGrid');
   $('btnShopBuy').onclick=function(){A.init();A.resume();if(trying)purchase(trying);};
+}
+/* the shop itself, or the prizes */
+function page(id){
+  Array.from($('shopTabs').children).forEach(function(b){var on=b.dataset.page===id;b.classList.toggle('on',on);$(b.dataset.page).hidden=!on;});
+  $('prizeNote').hidden=id!=='prizeGrid';
 }
 /* swap one item into an outfit, or take it off */
 function swap(wear,id,on){
@@ -55,17 +71,19 @@ function pick(id){
   dressBean();refresh();
 }
 function purchase(id){
-  if(!buy(id,ITEMS[id].price)){refresh();return;}
+  if(ITEMS[id].prize||!buy(id,ITEMS[id].price)){refresh();return;}
   trying=null;setWear(swap(S.wear,id,true));A.sfx('win');showCoins();dressBean();refresh();
   if(bean)burst(0,2.2,0,40,null,4,6);
 }
 function setWear(w){
   S.wear=w;wearNow(w);
-  var p=me();if(!p||G.phase!=='lobby')return;
-  p.wear=w;
-  if(NET.role==='host'){broadcastRoster();lobbyAvatars();}
+  var p=me();if(!p||(G.phase!=='lobby'&&G.phase!=='podium'))return;
+  p.wear=w;redress(p);
+  if(NET.role==='host'){broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
   else if(NET.role==='guest')netSend(NET.hostConn,{t:'ev',k:'setwear',w:w});
 }
+/* put on something you own, from outside the shop */
+export function wearItem(id){A.sfx('switch');setWear(swap(S.wear,id,true));}
 function dressBean(){
   if(!bean){bean=mkPlayer(SHOP_ID,'',S.col,true);setPos(bean,0,0,0);bean.yaw=bean.ryaw=yaw;}
   bean.wear=trying?swap(S.wear,trying,true):S.wear;
@@ -74,14 +92,19 @@ function dressBean(){
 function refresh(){
   var have=owned(),on=S.wear.split(' '),n=coins();
   Object.keys(tiles).forEach(function(id){
-    var b=tiles[id],st=b.lastChild,mine=have.indexOf(id)>=0,w=on.indexOf(id)>=0;
+    var b=tiles[id],st=b.querySelector('.st'),mine=have.indexOf(id)>=0,w=on.indexOf(id)>=0;
     b.classList.toggle('on',mine&&w);b.classList.toggle('try',trying===id);
     b.setAttribute('aria-pressed',mine?w:trying===id);
+    if(ITEMS[id].prize&&!mine){
+      var z=PRIZES.find(function(q){return q.id===id;});
+      st.className='st far';st.textContent=z.need>1?progress(z)+' / '+z.need:'';return;
+    }
     st.className='st'+(mine?w?' worn':' mine':n<ITEMS[id].price?' far':'');
     st.textContent=mine?(w?'WEARING':'OWNED'):ITEMS[id].price.toLocaleString('en-US');
     if(!mine)st.prepend(el('i','coin'));
   });
   var b=$('btnShopBuy'),it=trying&&ITEMS[trying],short=it?it.price-n:0;
+  if(it&&it.prize){b.disabled=true;b.textContent='A PRIZE, NOT FOR SALE';fitScreen();return;}
   b.disabled=!it||short>0;
   b.textContent=!it?'TAP TO TRY ON':short>0?short.toLocaleString('en-US')+' MORE COIN'+(short===1?'':'S')+' NEEDED':'BUY FOR '+it.price.toLocaleString('en-US');
   if(it&&short<=0)b.prepend(el('i','coin'));
@@ -112,7 +135,8 @@ addEventListener('pointermove',function(e){if(drag&&e.pointerId===drag.id){yaw+=
 ['pointerup','pointercancel'].forEach(function(k){addEventListener(k,function(e){if(drag&&e.pointerId===drag.id)drag=null;});});
 
 /* ---- pictures for the list, taken once from the real shapes ---- */
-function portraits(){
+export function picture(id){return pics[id]||(pics[id]=portraits([id])[id]);}
+function portraits(ids){
   var N=192,sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(24,1,.1,20),out={};
   sc.add(new THREE.HemisphereLight(0xdfe6ff,0x8a7a90,.75));
   var sun=new THREE.DirectionalLight(0xfff0dc,1.15);sun.position.set(-2,3,4);sc.add(sun);
@@ -120,7 +144,7 @@ function portraits(){
   cv.width=cv.height=N;
   var old=renderer.getClearColor(new THREE.Color()),oldA=renderer.getClearAlpha(),shadows=renderer.shadowMap.autoUpdate;
   renderer.shadowMap.autoUpdate=false;
-  Object.keys(ITEMS).forEach(function(id){
+  ids.forEach(function(id){
     var grp=new THREE.Group();
     var add=function(geo,x,y,z,rz,ry){var m=new THREE.Mesh(geo,clothMat());m.position.set(x,y,z);m.rotation.set(0,ry||0,rz||0);grp.add(m);};
     pieces(id).forEach(function(pc){
@@ -129,9 +153,11 @@ function portraits(){
       else if(pc.at==='foot'){add(pc.geo,-.17,.12,-.03,0,-.25);add(pc.geo,.17,.12,.06,0,-.25);}
       else add(pc.geo,0,0,0,0,pc.at==='spin'?.5:0);
     });
-    grp.rotation.y=ITEMS[id].slot==='shoes'?-.75:-.42;sc.add(grp);grp.updateMatrixWorld(true);
+    var face=ITEMS[id].slot==='face';
+    grp.rotation.y=face?-.14:ITEMS[id].slot==='shoes'?-.75:-.42;sc.add(grp);grp.updateMatrixWorld(true);
     var box=new THREE.Box3().setFromObject(grp),c=box.getCenter(new THREE.Vector3()),r=box.getSize(new THREE.Vector3());
     var d=Math.max(r.x,r.y*1.05)*.5/Math.tan(12*Math.PI/180)+r.z*.12;
+    if(face){d*=.72;c.x-=.05;}   /* the glasses, not the arms */
     cam.position.set(c.x,c.y+d*.26,c.z+d*.97);cam.lookAt(c);
     renderer.setClearColor(0x000000,0);renderer.setRenderTarget(rt);renderer.clear();renderer.render(sc,cam);
     renderer.readRenderTargetPixels(rt,0,0,N,N,px);

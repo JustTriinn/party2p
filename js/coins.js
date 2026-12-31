@@ -51,7 +51,7 @@ function load(){
 function save(w){mem=w;try{localStorage.setItem(KEY,JSON.stringify(w));}catch(e){}}
 
 export function coins(){var n=Math.floor(load().coins);return n>0?n:0;}
-function earn(n){
+export function earn(n){
   var w=load();w.coins=coins()+n;save(w);   /* read again each time: another tab may have earned too */
   showCoins();
   var c=$('coinChip');c.classList.remove('got');void c.offsetWidth;c.classList.add('got');
@@ -100,6 +100,8 @@ export function buy(id,price){
   if(n<price)return false;
   w.coins=n-price;w.owned=have.concat(id);save(w);return true;
 }
+/* a prize: yours without paying */
+export function gain(id){var w=load();w.owned=owned().filter(function(k){return k!==id;}).concat(id);save(w);}
 export function owned(){var o=load().owned;return Array.isArray(o)?o:[];}
 export function worn(){return String(load().wear||'');}
 export function wearNow(s){var w=load();w.wear=s;save(w);}

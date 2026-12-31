@@ -12,6 +12,7 @@ import {watchParties,refreshListing,listOnline} from './lobby.js';
 import {renderer,camera,Post,applyPixelRatio} from './renderer.js';
 import {setPreset,setOption} from './graphics.js';
 import {setVolume,keepVolume,setMusicVol,setSfxVol,setMuted,setFov,setSens,setInvert,setView,setRaw} from './settings.js';
+import {openStats} from './stats.js';
 import {openShop,closeShop} from './shop.js';
 import {quickPlay,quickBots,quickCancel} from './quick.js';
 import {invite,copyText} from './invite.js';
@@ -87,8 +88,15 @@ export function bindUI(){
     S.listed=!S.listed;refreshListing();broadcastSettings();
     toast(S.listed?'Party is PUBLIC — it shows in the SERVER SELECTOR':'Party is CODE ONLY — share the code to invite',PAL.cyan);
   });
+  document.querySelectorAll('.mchip').forEach(function(c){
+    c.onclick=function(){A.init();A.resume();A.sfx('click');openStats(c.dataset.mode);showScreen('stats');};
+  });
+  click('btnStatsBack',function(){showScreen('menu');});
   click('btnNews',function(){showScreen('news');});
   click('btnNewsBack',function(){showScreen('menu');});
+  function openGoals(){UI.goalBack=G.phase==='lobby'?'lobby':'menu';showScreen('goals');}
+  click('btnGoals',openGoals);click('goalChip',openGoals);
+  click('btnGoalsBack',function(){showScreen(UI.goalBack);});
   click('btnHow',function(){UI.howBack='menu';showScreen('howto');});
   click('btnHowBack',function(){showScreen(UI.howBack);});
   click('btnJoinBack',function(){netShutdown();goMenu();});
@@ -128,6 +136,7 @@ export function bindUI(){
     $('modePicks').appendChild(b);
   });
   click('btnShuffle',function(){S.order=shuffled(MKEYS);broadcastSettings();});
+  choices('twistSeg','t',function(v){S.twists=v==='1';broadcastSettings();});
   choices('diffSeg','d',function(v){S.diff=v;broadcastSettings();});
   click('btnReady',function(){var p=me();if(!p)return;p.ready=!p.ready;netSend(NET.hostConn,{t:'ev',k:'ready',v:p.ready});refreshLobby();});
   $('myName').addEventListener('change',applyName);

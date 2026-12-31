@@ -9,6 +9,28 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {date:'31 December 2026',title:'Twist rounds, goals and prizes',lines:[
+    ['Goals','New goals every hour, day, week and month, 88 different ones. Do them for extra coins, with friends or against bots. Look under GOALS on the main menu or at the top of the screen.'],
+    ['Goals','Your goals are on the right of the screen while you play, and the results show how far you got.'],
+    ['Goals','Rounds count for goals on Classic and Chaos with 6 or more playing, bots included.'],
+    ['royale','Help take someone down and you get an ASSIST. It counts if you hurt them in the last 15 seconds before they went out.'],
+    ['Scores','In last man standing, TAB shows knockouts, deaths and assists for everyone. The round results show knockouts and assists.'],
+    ['Menu','Click a gamemode on the main menu to see your lifetime stats in it: rounds, wins and more. In last man standing also knockouts, deaths, assists, K/D and damage.'],
+    ['Shop','Clothes you can only win: a laurel wreath, a champion jacket, a title belt and winged shoes. Wins count on Classic and Chaos, with 8 or more playing. See how under PRIZES in the shop.'],
+    ['Shop','Win every round of a match and you get sunglasses. There are four to collect, and the last ones are hard.'],
+    ['Shop','Finish your first match and you get a party hat for free.'],
+    ['Menu','Join a party in the middle of a match. The SERVER SELECTOR and QUICK PLAY find those too: you watch the round that is on and play from the next one.'],
+    ['Rounds','Twist rounds: about every third round has one rule changed, such as low gravity, thick fog, bumper beans, big heads or double points. The host can turn them off in the lobby.'],
+    ['Rounds','In some twist rounds everyone starts with an item: a gun in last man standing, a rock in Hot Potato.'],
+    ['royale','In Chaos lobbies the island is almost a third wider, with more houses, trees and hills. The zone closes faster to make up for it, so a round takes about as long.'],
+    ['royale','Shoot from a bush and a red REVEALED sign shows that everyone can see you. When its bar runs out, you are hidden again.'],
+    ['royale','The rifle, the sniper, the pistol and the shotgun have a whole new look. The rifle is now a proper AK, and the shotgun is a pump-action with spare shells on its side.'],
+    ['royale','New gun: the battle rifle. Fully automatic but slow, and every bullet hurts: four headshots and someone is out, or two with HEAVY SHOT on it. With KNOCKBACK each bullet throws people as far as a shotgun. Look for it in the houses.'],
+    ['royale','New gun: the Vortex, a submachine gun. It fires faster than anything else, holds 45 bullets and is accurate without aiming, but each bullet does little damage. Best up close. With RAPID FIRE on it, it shoots twice as fast.'],
+    ['royale','You punch much faster now, so having no gun yet is less of a problem. Bots do too.'],
+    ['royale','Silenced guns are easier to hear, both your own and the ones around you. They now go ts, ts, ts instead of a dull thud.'],
+    ['royale','Each attachment sits on one gun at a time. Put it on your other gun in the inventory and it moves over.']
+  ]},
   {date:'31 December 2026',title:'Silencers, powerups and quick play',lines:[
     ['Menu','QUICK PLAY puts you in an open party, or in a short match with bots if there is none.'],
     ['Menu','The SERVER SELECTOR shows every open lobby, so you can pick the one you like.'],

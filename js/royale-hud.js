@@ -1,7 +1,7 @@
 /* party2p — LAST MAN STANDING on-screen display: health, gun, medkits, minimap */
 import {PAL} from './constants.js';
 import {$,clamp,now,isTouch,setText,setStyle} from './utils.js';
-import {G,CAM,players,me,aliveList,isOut} from './state.js';
+import {G,CAM,players,me,aliveList,isOut,inRound} from './state.js';
 import {map,zoneAt,HALF,CELL,VN} from './royale-map.js';
 import {GUNS,heldGun,scopeView,swapFor,aimZoom,spreadOf,eyeY} from './royale.js';
 import {aimFrom} from './view.js';
@@ -9,7 +9,7 @@ import {ATTACH,onGun,powerOf} from './attach.js';
 import {setBag,drawBag} from './royale-bag.js';
 import {camera} from './renderer.js';
 
-var hitT=0,hurtT=0,hurtFrom=null,mapFor=null,back=null,mapT=0,shown=false;
+var hitT=0,hurtT=0,hurtFrom=null,mapFor=null,back=null,mapT=0,shown=false,seenMax=0;
 export function flashHit(head){hitT=.18;$('hitMark').classList.toggle('head',!!head);}
 /* someone hit me: redden the edges and point at them */
 export function flashHurt(by,dmg){hurtT=clamp(.35+dmg/80,.4,1);hurtFrom=by?[by.x,by.z]:null;}
@@ -44,10 +44,12 @@ function sizeCross(size,ring){
 }
 /* the hotbar: side views of the guns, 64 x 24, muzzle to the right */
 export var ICON={
-  pistol:'M19 4h27v6H33l-1 4h-5l-2 8h-8l3-12h-1z',
-  shotgun:'M2 10l13-4h47v3H47v4H30v-1h-6l-3 3h-5L4 20H2z',
-  rifle:'M2 8h10l3-2h6V3h12v3h13v2h16v2H46v3H35l3 8h-6l-3-8h-4l-3 7h-5l2-7h-5L2 16z',
-  sniper:'M2 9l14-2h6V5h-3V1h17v4h-3v2h11v1h18v2H44v2H28l-4 3h-3l-2 5h-5l2-6-12 5H2z'
+  pistol:'M15.4,2 39.9,2 39.9,6.8 15.4,6.8zM38.1,6.8 38.1,9.7 16.1,10.4 11.9,6.8zM15.7,9.6 21.6,9.6 18.1,22.4 11.2,21zM36.8,1 38.5,1 38.5,2.7 36.8,2.7zM16.1,0.8 18.1,0.8 18.1,2.7 16.1,2.7zM19.5,13.9 29.9,13.9 29.9,15.1 19.5,15.1zM28.1,10.3 29.9,10.3 29.9,14.4 28.1,14.4zM14,6.1 12.6,3 13.6,2 16.1,3.7 16.1,6.1z',
+  shotgun:'M16.6,12.8 16.6,8.8 17.9,7 34.2,7 34.2,12.3 31.1,13zM34.2,7.5 61,7.5 61,9.7 34.2,9.7zM34.2,10.1 56.2,10.1 56.2,12 34.2,12zM35.5,13 35.5,9.7 46.5,9.7 46.5,13zM52.2,7.3 54,7.3 54,12.3 52.2,12.3zM59.3,6.6 60.4,6.6 60.4,7.9 59.3,7.9zM18.8,12.8 17.5,15.4 15,15.8 13.5,14.7 5.1,16.7 2.5,16.7 2.9,10.1 16.6,9.5 17,12.8zM20.1,14.6 26,14.6 26,15.4 20.1,15.4zM25.3,12.3 26,12.3 26,15 25.3,15z',
+  rifle:'M15,5.1 34.8,5.1 34.8,11.4 15,11.4zM34.8,6.5 60.4,6.5 60.4,8.4 34.8,8.4zM36.1,10.7 36.1,4.2 48.4,4.2 48.4,10 42.2,11zM48.4,4.4 51.6,4.4 51.6,5.8 48.4,5.8zM54.9,7.5 55.4,2.3 57,2.3 57.5,7.5zM31.4,10.9 31.7,13.6 32.4,16.2 33.5,18.6 35,20.9 31,23.9 29.2,21 27.8,17.8 26.9,14.5 26.5,11zM18.3,11.2 21.6,11.2 19.7,18.3 16.4,17.8zM12.6,11.5 4.6,15.2 2.8,15.2 2.8,8.4 15.4,7.2 15.4,11.2z',
+  sniper:'M2.6,14.9 2.6,8.7 6.3,8.7 7,7.2 12.5,7.2 13.2,8.7 39.5,9.2 40.2,11.2 32.9,12.3 26,12.3 26,14.9 21.6,14.5 21.6,12.4 17.2,12.7 16.1,17.1 13.6,16.7 13.6,14.6zM14.7,7.4 58.5,7.4 58.5,9.2 14.7,9.2zM57.7,7 62.1,7 62.1,9.6 57.7,9.6zM40.2,10.1 51.5,10.1 51.5,11 40.2,11zM14.3,3.9 31.8,3.9 31.8,5.8 14.3,5.8zM27.4,3.4 31.8,3.4 31.8,6.2 27.4,6.2zM14.3,3.6 17.6,3.6 17.6,6.1 14.3,6.1zM19.8,5.4 21.2,5.4 21.2,7.6 19.8,7.6zM24.9,5.4 26.3,5.4 26.3,7.6 24.9,7.6zM22,3 24.1,3 24.1,4.3 22,4.3z',
+  battle:'M2 7h8v2h6V6h3V4h3v2h22V4h2v2h2v3h8V8h6v4h-6v-1h-8v2H33v2l2 8h-7l-2-8h-3l-3 7h-5l2-7h-3l-2-2h-3l-4 5H2z',
+  smg:'M47.3,5.6 47.3,2.8 46.5,1.5 22.7,1.5 22,2.7 22,6.1zM36.3,9.6 37.7,13.5 42.6,14.1 43.4,10.7 47.2,10.3 48.2,9.6 48.2,6 46.7,5.1 36.2,5.6zM22.4,8.1 37.9,8.6 37.9,5.6 22.4,5.6zM22.3,14.9 26,15.5 28.3,7.7 23.9,7.7zM39.7,24.1 43.6,23.5 41.9,13.5 38.2,13zM47.7,8.7 55.8,8.7 55.8,6.7 47.7,6.7zM26.6,11.8 37.9,13.1 37.9,12 26.6,10.8zM22.2,2.7 8.5,2.7 8.5,12.5 9.9,12.5 12.9,8.6 22.2,6.2zM23.7,1.7 25.6,1.7 25.6,0.2 23.7,0.2zM44.5,1.7 45.7,1.7 45.7,0.2 44.5,0.2zM20.7,5 12.5,7.3 10.4,9.1 10.4,4.1 20.7,3.9z'
 };
 function hotbar(k){
   var box=$('royKit').children;
@@ -63,6 +65,14 @@ function hotbar(k){
   }
   setText(box[2].lastChild,String(k.kits));
   box[2].classList.toggle('none',!k.kits);
+}
+/* my own shot gave me away in a bush: a red sign for as long as it lasts, its bar runs
+   out when I am hidden again. t = seconds left, 0 = not revealed */
+function showSeen(t){
+  var e=$('royShown');
+  if(t>seenMax||t<=0)seenMax=t;
+  e.classList.toggle('on',t>0);
+  if(t>0)setStyle(e.lastElementChild,'transform','scaleX('+(t/seenMax).toFixed(3)+')');
 }
 /* called every frame by updateHUD; returns what the shared parts of the HUD show */
 export function royaleHud(dt){
@@ -80,7 +90,8 @@ export function royaleHud(dt){
   var sub='The zone is closing in',far=w?Math.hypot(w.x-z.x,w.z-z.z)-z.r:0,bad=far>0&&G.phase==='play';
   if(G.zt<6)sub='The zone starts closing soon';
   if(bad)sub='OUTSIDE THE ZONE — follow the arrow back in';
-  else if(!out&&p&&p.hid)sub=p.r&&p.r.reveal>0?'You shot from the bush — everyone can see you':'Hidden in the bush — shooting gives you away';
+  else if(!out&&p&&p.hid)sub=p.r&&p.r.reveal>0?'You shot from the bush — wait to be hidden again':'Hidden in the bush — shooting gives you away';
+  showSeen(!out&&p&&p.hid&&p.r&&inRound()?p.r.reveal:0);
   if(r){
     setStyle($('royHp').firstChild,'transform','scaleX('+clamp(r.hp/100,0,1).toFixed(3)+')');
     setStyle($('royHp').firstChild,'background',r.hp>55?PAL.acid:r.hp>25?PAL.amber:PAL.red);
@@ -145,7 +156,7 @@ function paintBack(){
 function drawMap(w,z,out){
   var cv=$('royMap'),n=cv.width,g=cv.getContext('2d');if(!map)return;
   if(mapFor!==map)paintBack();
-  var S=n/176;function X(x){return n/2-x*S;}function Z(q){return n/2-q*S;}
+  var S=n/(HALF*2-16);function X(x){return n/2-x*S;}function Z(q){return n/2-q*S;}
   g.clearRect(0,0,n,n);
   g.fillStyle='#17456a';g.fillRect(0,0,n,n);
   g.drawImage(back,n/2-HALF*S,n/2-HALF*S,HALF*2*S,HALF*2*S);

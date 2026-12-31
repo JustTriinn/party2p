@@ -44,7 +44,9 @@ addEventListener('keydown',function(e){
   if(k==='p'||k==='escape'){
     setBag(false,false);
     if(G.screen==='howto'){showScreen(UI.howBack);return;}
+    if(G.screen==='stats'){showScreen('menu');return;}
     if(G.screen==='news'){showScreen('menu');return;}
+    if(G.screen==='goals'){showScreen(UI.goalBack);return;}
     if(G.screen==='settings'){showScreen(UI.setBack);return;}
     if(G.screen==='shop'){showScreen(UI.shopBack);return;}
     if(G.screen==='pause'){resume();return;}

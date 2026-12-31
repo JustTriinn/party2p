@@ -51,7 +51,7 @@ function ensure(){
     var old=entries.get(code),sent=+d.t||0;
     entries.set(code,{code:String(d.code).toUpperCase().slice(0,5),n:d.n|0,
       name:String(d.name||'Host').slice(0,14),mode:String(d.mode||''),chaos:!!d.chaos,
-      diff:String(d.diff||''),rounds:d.rounds|0,bots:d.bots|0,sent:sent,
+      diff:String(d.diff||''),rounds:d.rounds|0,bots:d.bots|0,round:Math.max(0,d.round|0),sent:sent,
       t:!old?Math.min(sent,Date.now()):old.sent===sent?old.t:Date.now()});
     emit();
   });
@@ -77,12 +77,12 @@ function publish(){
   /* only mark as listed if the publish actually went out, so a socket that is
      mid-reconnect gets retried on the next beat instead of silently skipping */
   listed=sess.pub(DIR+'/'+hostCode,{code:hostCode,n:info.n,name:info.name,mode:info.mode,chaos:info.chaos?1:0,
-    diff:info.diff,rounds:info.rounds,bots:info.bots,t:Date.now()},true)!==false;
+    diff:info.diff,rounds:info.rounds,bots:info.bots,round:info.round,t:Date.now()},true)!==false;
 }
-/* Host side. get() returns {n,name,mode,chaos,diff,rounds,bots} while the party should be listed, or
-   null while it should not (code-only, mid-match, full, solo). The beat keeps
-   calling it, so flipping the toggle or starting a round delists automatically
-   and returning to the lobby relists without any extra bookkeeping. */
+/* Host side. get() returns {n,name,mode,chaos,diff,rounds,bots,round} while the party should be
+   listed, or null while it should not (code-only, full, solo). round is the round being played,
+   0 in the lobby; mode is the gamemode of that round, or the first one. The beat keeps calling
+   it, so flipping the toggle or filling up delists without any extra bookkeeping. */
 export function listParty(code,get){
   var next=String(code||'').toUpperCase();
   /* the host peer can be rebuilt under a new code (id collision) — delist the
@@ -101,11 +101,12 @@ export function delistParty(){
   if(beat){clearInterval(beat);beat=0;}
   maybeClose();
 }
-/* Guest side. Fullest first; the code settles ties, so rows never swap by themselves. */
+/* Guest side. Lobbies before parties in a match, then fullest first; the code settles ties,
+   so rows never swap by themselves. */
 export function openParties(){
   var cut=Date.now()-TTL,out=[];
   entries.forEach(function(e){if(e.t>cut&&e.n<MAXP)out.push(e);});
-  return out.sort(function(a,b){return (b.n-a.n)||(a.code<b.code?-1:1);});
+  return out.sort(function(a,b){return (!!a.round-!!b.round)||(b.n-a.n)||(a.code<b.code?-1:1);});
 }
 export function watchParties(cb){
   watchers.push(cb);

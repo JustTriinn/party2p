@@ -8,11 +8,11 @@ import {noiseTex,stone,crackMaterial,cliffGeo,columnGeo,rockMat} from './surface
 import {uTime} from './sky.js';
 import {lavaPlatforms} from './lava-map.js';
 import {redCourse,sectionAt,START_Z,TRACK_Z0,TRACK_Z1} from './course.js';
-import {sea} from './decor.js';
+import {sea,isles} from './decor.js';
 import {burst} from './confetti.js';
 import {A} from './audio.js';
 import {G} from './state.js';
-import {surfaceAt,SEA} from './royale-map.js';
+import {surfaceAt,SEA,map as royMap} from './royale-map.js';
 import {loadTag,tagGround,TOP} from './potato-map.js';
 import {CRUST,SIDES} from './potato-dig.js';
 import {raceGround,loadRace} from './race.js';
@@ -704,6 +704,7 @@ export function buildArena(mode,seed){
   /* the lava field replaces the sea in the two volcano modes */
   sea.visible=mode!=='lava'&&mode!=='tile';
   sea.position.y=mode==='royale'?SEA:-12;
+  isles.scale.x=isles.scale.z=mode==='royale'?royMap.size:1;
   setLighting(mode);
 }
 var HOT=lin(PAL.red);

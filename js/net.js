@@ -1,4 +1,6 @@
 /* party2p — net module (split from the original single-file build) */
+import {goodKda} from './stats.js';
+import {setTwist} from './twist.js';
 import {PAL,PCOLS,MAXP,MODES,MKEYS,DIFFS,LAVA_START,setGrid} from './constants.js';
 import {takeBump} from './bump.js';
 import {raceSnap} from './race.js';
@@ -11,7 +13,7 @@ import {$,now,clamp} from './utils.js';
 import {S,G,players,me,ME,setME,mkPlayer,aliveList,partList,setPos,CID,inRound,realPlayers,isChaos} from './state.js';
 import {A} from './audio.js';
 import {buildArena,setTileVisual,statuePhase,updatePadColors} from './world.js';
-import {buildAvatar,destroyAvatar,destroyAllAvatars,lobbyAvatars,refreshName} from './avatars.js';
+import {redress,buildAvatar,destroyAvatar,destroyAllAvatars,lobbyAvatars,refreshName} from './avatars.js';
 import {resetRound,checkEnd,eliminate,syncBots} from './match.js';
 import {goodWear} from './wear.js';
 import {toast,refreshLobby,showScreen,announce,leaveToMenu} from './ui.js';
@@ -225,12 +227,12 @@ export function updateNetChip(){
   else c.textContent='offline';
 }
 export function rosterRows(){return Array.from(players.values()).map(function(p){
-  return {id:p.id,n:p.name,c:p.col,w:p.wear,bot:p.bot,host:p.host,ready:p.ready,score:p.score,cn:matchCoins(p.id),spec:p.spec,pi:p.pi,wk:p.wk};});}
-export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order,li:S.listed?1:0};}
+  return {id:p.id,n:p.name,c:p.col,w:p.wear,bot:p.bot,host:p.host,ready:p.ready,score:p.score,kd:p.kda,cn:matchCoins(p.id),spec:p.spec,pi:p.pi,wk:p.wk};});}
+export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order,li:S.listed?1:0,tw:S.twists?1:0};}
 /* the host's settings, taken only if they make sense: they end up on screen */
 export function takeSettings(s){
   if(!s)return;
-  NET.listed=s.li!==0;
+  NET.listed=s.li!==0;S.twists=s.tw!==0;
   if(Object.prototype.hasOwnProperty.call(DIFFS,s.diff))S.diff=s.diff;
   if(s.rounds>=1&&s.rounds<=MKEYS.length)S.rounds=s.rounds|0;
   if(s.bots>=0&&s.bots<=MAXP)S.bots=s.bots|0;
@@ -241,7 +243,7 @@ function goodColour(c,other){return /^#[0-9a-f]{6}$/i.test(c)?c:other;}
 export function currentRoundState(){
   /* tw = tiles about to fall (index: seconds left), so a guest joining
      mid-round sees them go too */
-  return {mode:G.mode,idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),tw:Object.assign({},G.tileW),ph:G.ph,holder:G.holder,
+  return {mode:G.mode,twist:G.twist,idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),tw:Object.assign({},G.tileW),ph:G.ph,holder:G.holder,
     passCd:G.passCd,fuse:G.fuse,lavaH:G.lavaH,seed:G.lavaSeed,raceT:G.raceT,cz:G.cz,
     timer:G.timer,tt:G.tt,cd:G.cd,alive:aliveList().map(function(p){return p.id;}),
     fin:partList().filter(function(p){return p.finished;}).map(function(p){return p.id;}),
@@ -258,7 +260,8 @@ export function mergeRoster(rows){
     var w=goodWear(r.w);
     if(!p){p=mkPlayer(r.id,r.n,r.c,r.bot,r.host);p.wear=w;players.set(p.id,p);if(G.phase!=='lobby')buildAvatar(p);}
     if(p.name!==r.n){p.name=r.n;refreshName(p);}
-    p.col=r.c;p.wear=w;p.ready=r.ready;p.spec=r.spec;p.score=r.score;setMatchCoins(r.id,r.cn);p.host=r.host;p.bot=r.bot;p.pi=r.pi||'';p.wk=r.wk|0;
+    if(p.wear!==w){p.wear=w;redress(p);}
+    p.col=r.c;p.ready=r.ready;p.spec=r.spec;p.score=r.score;p.kda=goodKda(r.kd,p.kda);setMatchCoins(r.id,r.cn);p.host=r.host;p.bot=r.bot;p.pi=r.pi||'';p.wk=r.wk|0;
   });
   Array.from(players.keys()).forEach(function(id){
     if(!seen.has(id)){destroyAvatar(players.get(id));players.delete(id);}
@@ -331,10 +334,12 @@ function greetGuest(conn,md,viaRelay){
   if(Array.from(players.values()).some(function(p){return p.name===name;}))name+=((Math.random()*9)|0);
   var p=mkPlayer(id,name,goodColour(md&&(md.col||md.c),PCOLS[players.size%PCOLS.length]));
   p.cid=cid||'';p.wear=goodWear(md&&md.w);p.pi=pi;p.wk=(viaRelay?2:0)+(md&&md.ph?1:0);
-  p.spec=inRound();p.last=now();players.set(id,p);
+  /* a match is on: watch until the next round, and count as ready for the next match */
+  p.spec=p.ready=G.phase!=='lobby';p.last=now();players.set(id,p);
   if(G.phase==='lobby')syncBots();
   var wel={t:'welcome',id:id,roster:rosterRows(),phase:G.phase,settings:settingsObj()};
-  if(p.spec)wel.round=currentRoundState();
+  if(inRound()||G.phase==='results')wel.round=currentRoundState();
+  if(p.spec){wel.idx=G.ridx;wel.order=G.order;wel.last=NET.last;}
   netSend(conn,wel);
   A.sfx('join');toast(name+' joined the party'+(viaRelay?' over the relay':'')+'!',viaRelay?PAL.cyan:PAL.acid);
   broadcastRoster();
@@ -420,17 +425,17 @@ function startGuestRelay(code){
   },30000);
   return true;
 }
-/* Public listing is opt-out. The getter is re-evaluated on every beat, so
-   flipping to CODE ONLY, starting a round, filling up or leaving all delist the
-   party without any extra bookkeeping — and returning to the lobby relists it. */
+/* Public listing is opt-out, and goes on during a match (Josh, 2026-12-31): whoever joins
+   then plays from the next round. The getter is re-evaluated on every beat, so flipping to
+   CODE ONLY, filling up or leaving delists the party without any extra bookkeeping. */
 function startDirectory(){
   listParty(NET.code,function(){
     if(!S.listed||G.solo||NET.role!=='host'||!NET.code)return null;
-    if(G.phase!=='lobby')return null;
+    var live=G.phase!=='lobby';
     var n=realPlayers();   /* bots give way */
     if(n>=MAXP)return null;
-    return {n:n,name:S.name,mode:S.order[0]||'',chaos:isChaos(),
-      diff:S.diff,rounds:S.rounds,bots:players.size-n};
+    return {n:n,name:S.name,mode:(live?G.order[G.ridx]:S.order[0])||'',chaos:isChaos(),
+      diff:S.diff,rounds:live?G.order.length:S.rounds,bots:players.size-n,round:live?G.ridx+1:0};
   });
 }
 /* a guest comes in, by the code or (after the host changed) by the peer I had as a guest */
@@ -695,7 +700,7 @@ function hostData(conn,d){
     else if(d.k==='ready'){p.ready=!!d.v;broadcastRoster();}
     else if(d.k==='setname'){p.name=String(d.n||p.name).slice(0,14)||p.name;refreshName(p);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
     else if(d.k==='setcolor'){p.col=goodColour(d.c,p.col);refreshName(p);if(G.phase==='lobby')syncBots();broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
-    else if(d.k==='setwear'){p.wear=goodWear(d.w);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
+    else if(d.k==='setwear'){p.wear=goodWear(d.w);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();else redress(p);}
     else if(d.k==='shot'||d.k==='act')royaleFromGuest(p,d);
     else if(d.k==='throw')rockFromGuest(p,d);
     else if(d.k==='shove')shoveFromGuest(p,d);
@@ -712,8 +717,9 @@ export function guestData(d){
        welcome can arrive. Re-applying it would re-seat our player id mid-game. */
     if(NET.welcomed)return;
     NET.welcomed=true;NET.last=null;setME(d.id);mergeRoster(d.roster);takeSettings(d.settings);
-    if(['countdown','play'].indexOf(d.phase)>=0&&d.round){
-      var r=d.round;setGrid(Math.round(Math.sqrt(r.tiles.length)));resetRound(r.mode);G.ridx=r.idx;G.order=r.order;
+    if(d.order){G.order=d.order;G.ridx=d.idx;}
+    if(['countdown','play','results'].indexOf(d.phase)>=0&&d.round){
+      var r=d.round;setGrid(Math.round(Math.sqrt(r.tiles.length)));setTwist(r.twist);resetRound(r.mode);G.ridx=r.idx;G.order=r.order;
       if(r.seed!==undefined)G.lavaSeed=r.seed; /* join mid-round: rebuild the host's exact course */
       G.tiles=r.tiles.map(function(v){return !!v;});G.ph=r.ph;G.sudden=!!r.sudden;G.holder=r.holder;
       /* tiles already about to fall keep falling here too */
@@ -736,7 +742,9 @@ export function guestData(d){
       if(r.mode==='royale')restoreRoyale(r.roy);
       G.phase='play';G.spectateId=null;showScreen('hud');if(!m||m.spec)announce('SPECTATING · you play next round',PAL.cyan);
       if(d.phase==='countdown'){G.phase='countdown';G.cd=r.cd;}
-    }else{
+      else if(d.phase==='results'&&d.last)handleEvent(d.last);   /* between two rounds */
+    }else if(d.phase==='podium'&&d.last)handleEvent(d.last);
+    else{
       G.phase='lobby';G.mode='tag';buildArena('tag');lobbyAvatars();showScreen('lobby');
       toast('Connected!',PAL.acid);A.sfx('join');
     }

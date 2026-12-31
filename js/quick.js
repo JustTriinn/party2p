@@ -22,9 +22,10 @@ function stop(){
   clearInterval(timer);timer=0;
   if(unwatch){unwatch();unwatch=null;}
 }
-/* the fullest party that has room: more people is more fun */
+/* the list has lobbies first, then parties in a match, and the fullest of each on top: more
+   people is more fun. Not one in its last round, where there is nothing left to play. */
 function best(){
-  return list.filter(function(p){return tried.indexOf(p.code)<0;}).sort(function(a,b){return b.n-a.n;})[0];
+  return list.find(function(p){return tried.indexOf(p.code)<0&&(!p.round||p.round<p.rounds);});
 }
 export function quickPlay(){
   stop();

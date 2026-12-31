@@ -18,6 +18,7 @@ import {rocksReset} from './rocks.js';
 import {prepareBots} from './royale-bots.js';
 import {crazeGrid,crazeSide,crazeFirst,crazeStart} from './craze.js';
 import {bumpReset} from './bump.js';
+import {pickTwist,setTwist,giftRock,twistPoints} from './twist.js';
 import {showScreen,roundTitle,toast} from './ui.js';
 
 export function resetRound(mode){
@@ -68,7 +69,7 @@ export function spawnsFor(mode,pl){
 }
 export function applyRound(d){
   if(d.grid)setGrid(d.grid);
-  G.ridx=d.idx;G.order=d.order;resetRound(d.mode);
+  G.ridx=d.idx;G.order=d.order;setTwist(d.twist);resetRound(d.mode);
   if(d.seed!==undefined)G.lavaSeed=d.seed; /* host's seed keeps every client on the same course */
   if(d.cz)crazeStart(d.cz);
   buildArena(d.mode,G.lavaSeed);
@@ -80,6 +81,7 @@ export function applyRound(d){
        not behind the start line */
     p.yaw=p.ryaw=d.mode==='freeze'||d.mode==='race'?0:Math.atan2(-p.x,-p.z)*180/Math.PI;
     p.aiT=0;p.aiFail=0;p.ak=-1;p.ak2=-1;p.cpZ=SPAWN_Z;p.rsec=-2;p.ride=null;p.rb=null;p.pb=null;p.tum=0;p.falls=0;p.time=0;bumpReset(p);standUp(p);buildAvatar(p);
+    p.rock=giftRock()&&!p.spec;
   });
   G.starters=partList().length;touch.crouch=false;
   CAM.yaw=0;CAM.pitch=0;CAM.syaw=CAM.yaw;CAM.spitch=0;
@@ -118,7 +120,7 @@ export function beginRound(){
      which lavaPlatforms() treats as "no seed" and answers with its own
      Math.random(). Result: each player climbed a different tower. Never 0. */
   if(mode==='lava'||mode==='freeze'||mode==='race')G.lavaSeed=((Math.random()*4294967295)>>>0)||1;
-  netEvent('round',{mode:mode,idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries()),seed:G.lavaSeed,grid:GRID,cz:mode==='craze'?crazeFirst():undefined});
+  netEvent('round',{mode:mode,twist:pickTwist(mode),idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries()),seed:G.lavaSeed,grid:GRID,cz:mode==='craze'?crazeFirst():undefined});
 }
 export function startMatch(force){
   if(NET.role!=='host')return;
@@ -135,12 +137,13 @@ export function startMatch(force){
   G.order=[];for(var i=0;i<S.rounds;i++)G.order.push(base[i%base.length]);
   G.ridx=0;netEvent('start',{order:G.order});beginRound();
 }
-export function eliminate(p,cause,by){
+/* as: ids of those who helped, in last man standing */
+export function eliminate(p,cause,by,as){
   if(!p.alive||p.spec)return;
   p.place=aliveList().length;p.alive=false;
   if(G.mode==='tag'&&G.holder===p.id){G.holder=null;G.reholder=.9;}
   if(G.spectateId===p.id)G.spectateId=null;
-  netEvent('elim',{id:p.id,cause:cause,place:p.place,by:by||null});checkEnd();
+  netEvent('elim',{id:p.id,cause:cause,place:p.place,by:by||null,as:as&&as.length?as:undefined});checkEnd();
 }
 export function checkEnd(){
   if(G.ending>0||G.phase!=='play')return;
@@ -165,7 +168,7 @@ export function endRound(){
   var rows=ranked.map(function(p,i){
     if(!p.place)p.place=i+1;
     /* MAD DASH and Floor is Lava: no finish, no points */
-    var dnf=mustFinish()&&!p.finished,pts=dnf?0:PTS[p.place]||1;p.score+=pts;
+    var dnf=mustFinish()&&!p.finished,pts=dnf?0:(PTS[p.place]||1)*twistPoints();p.score+=pts;
     return [p.id,p.place,pts,p.score,mustFinish()?(dnf?-1:+p.time.toFixed(1)):G.mode==='hill'?+(p.held||0).toFixed(1):null];
   }).sort(function(a,b){return a[1]-b[1];});
   netEvent('roundend',{rows:rows,nxt:G.ridx+1<G.order.length});

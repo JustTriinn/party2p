@@ -33,13 +33,15 @@ export function hear(x,y,z,range,floor){
   var back=Math.max(0,v.z);
   return {vol:Math.max(vol*(1-.2*back),floor||0),cut:Math.max(450,cut*(1-.45*back)),x:v.x,y:v.y,z:v.z};
 }
-/* play = function that calls A.sfx, A.tone, A.noise or A.gun; guns = it is a gunshot */
+/* play = function that calls A.sfx, A.tone, A.noise or A.gun; guns = 'gun' for a gunshot,
+   'hiss' for a silenced one, which stays sharp far away: dulled, nothing of it would be left */
 export function soundAt(x,y,z,range,play,floor,guns){
   if(!A.ctx||A.muted)return;
   var h=hear(x,y,z,range,floor);
   /* in a big firefight the faintest go first */
   if(!h||live>24&&h.vol<.06||live>60)return;
   live++;setTimeout(function(){live--;},700);
+  if(guns==='hiss')h.cut=Math.max(h.cut,7000);
   h.hrtf=!isTouch();                       /* too much work for some phones: those get plain left and right */
   A.at(h,play,guns);
 }

@@ -10,20 +10,23 @@
      sight = metres it notices people at
      push  = how eagerly it goes after fights and noise, 0 to 1
    State is p.rb, made anew each round. */
+import {twistSight} from './twist.js';
 import {DIFFS} from './constants.js';
 import {clamp,rnd,pick,turnTo} from './utils.js';
 import {heapPush,heapPop} from './heap.js';
 import {S,G,players,aliveList,LOW} from './state.js';
 import {stepPlayer,crouchStep} from './sim.js';
-import {map,heightAt,solidAt,clearLine,zoneAt} from './royale-map.js';
+import {map,heightAt,solidAt,clearLine,zoneAt,HALF} from './royale-map.js';
 import {GUNS,items,heldGun,eyeY,shoot,startHeal,startReload,wants,hiddenFrom} from './royale.js';
 import {ATTACH} from './attach.js';
 
 /* ---- path grid ---- */
-var N=176,H=N/2,grid=null,gridFor=null;
-var cost=new Float32Array(N*N),from=new Int32Array(N*N),stamp=new Uint32Array(N*N),run=0,heap=[],planned=false;
+var N=0,H=0,grid=null,gridFor=null;         /* N cells across, H = half of that; follows the size of the island */
+var cost,from,stamp,run=0,heap=[],planned=false;
 function nav(){
   if(gridFor===map)return grid;
+  var n=HALF*2-16;
+  if(n!==N){N=n;H=N/2;cost=new Float32Array(N*N);from=new Int32Array(N*N);stamp=new Uint32Array(N*N);}
   grid=new Uint8Array(N*N);                /* 1 = blocked */
   for(var j=0;j<N;j++)for(var i=0;i<N;i++){
     var x=i-H+.5,z=j-H+.5;
@@ -37,7 +40,7 @@ function cell(x,z){
   var i=Math.floor(x+H),j=Math.floor(z+H);
   return i<0||j<0||i>=N||j>=N?-1:j*N+i;
 }
-function open(x,z){var k=cell(x,z);return k>=0&&!nav()[k];}
+function open(x,z){nav();var k=cell(x,z);return k>=0&&!grid[k];}
 /* the free cell nearest to a point */
 function near(x,z){
   var k=cell(x,z);if(k>=0&&!grid[k])return k;
@@ -60,7 +63,7 @@ function findPath(ax,az,bx,bz){
   var ti=b%N,tj=(b/N)|0;
   function far(k){var x=Math.abs(k%N-ti),y=Math.abs(((k/N)|0)-tj);return Math.max(x,y)+.414*Math.min(x,y);}
   run++;heap.length=0;stamp[a]=run;cost[a]=0;from[a]=-1;heapPush(heap,far(a),a);
-  for(var seen=0;heap.length&&seen<14000;seen++){
+  for(var seen=0;heap.length&&seen<N*N*.45;seen++){
     k=heapPop(heap)[1];if(k===b)break;
     var i=k%N,j=(k/N)|0;
     for(var n=0;n<8;n++){
@@ -102,7 +105,7 @@ function walk(p,b,x,z,dt){
 /* ---- senses ---- */
 function sees(p,q,d,b){
   /* busy finding a gun at first, so nobody is hunted down in the opening seconds */
-  var l=Math.hypot(q.x-p.x,q.z-p.z),far=d.sight*clamp(.3+G.zt/45,0,1)*(q.cr===1&&b.tgt!==q?.7:1),ey=eyeY(p);   /* crouched is harder to notice */
+  var l=Math.hypot(q.x-p.x,q.z-p.z),far=d.sight*clamp(.3+G.zt/45,0,1)*twistSight()*(q.cr===1&&b.tgt!==q?.7:1),ey=eyeY(p);   /* crouched is harder to notice */
   if(l>(q.r.reveal>0?far*1.3:far)||hiddenFrom(q,p))return false;
   if(l>7&&b.tgt!==q){                      /* not behind its back */
     var a=Math.atan2(q.x-p.x,q.z-p.z)*180/Math.PI,o=Math.abs(turnTo(b.yaw,a));
@@ -179,7 +182,7 @@ export function royaleBot(p,dt){
   b.lookT-=dt;b.lostT+=dt;b.goalT-=dt;b.restT-=dt;b.turnT-=dt;b.sideT-=dt;b.punch=Math.max(0,b.punch-dt);
   if(b.lookT<=0){b.lookT=rnd(.14,.26);look(p,b,d);}
   if(b.sees)b.seen+=dt;
-  var t=b.tgt,s=heldGun(p),z=zoneAt(G.zt+3.5),out=Math.hypot(p.x-z.x,p.z-z.z)>Math.max(.5,z.r-1.5),dir=[0,0],pace=1,want=null,pitch=0;
+  var t=b.tgt,s=heldGun(p),z=zoneAt(G.zt+3.5*map.size),out=Math.hypot(p.x-z.x,p.z-z.z)>Math.max(.5,z.r-1.5),dir=[0,0],pace=1,want=null,pitch=0;
   /* the better gun for the distance */
   if(r.slots[0]&&r.slots[1]&&r.relT<=0&&r.shotT<=0){
     var dist=t?Math.hypot(t.x-p.x,t.z-p.z):18,o=r.slots[1-r.cur];
@@ -200,7 +203,7 @@ export function royaleBot(p,dt){
     }else{
       /* sidestep, and keep the distance the gun likes */
       if(b.sideT<=0){b.sideT=rnd(.5,1.5);b.side=Math.random()<.5?-1:1;b.stand=Math.random()<.35*(1.2-d.push);b.duck=b.stand&&Math.random()<.6;}
-      var ux=(t.x-p.x)/Math.max(.1,tl),uz=(t.z-p.z)/Math.max(.1,tl),like=s.g==='shotgun'?6:s.g==='sniper'?32:s.g==='rifle'?18:12;
+      var ux=(t.x-p.x)/Math.max(.1,tl),uz=(t.z-p.z)/Math.max(.1,tl),like=s.g==='shotgun'?6:s.g==='sniper'?32:s.g==='rifle'?18:s.g==='battle'?24:s.g==='smg'?8:12;
       if(!b.sees&&b.last)dir=walk(p,b,b.last[0],b.last[1],dt);
       else{
         var go=clamp((tl-like)/6,-1,1)*(r.relT>0?-.6:1),dx=ux*go-uz*b.side*.8,dz=uz*go+ux*b.side*.8,l=Math.hypot(dx,dz)||1;
@@ -215,10 +218,10 @@ export function royaleBot(p,dt){
       if(loaded&&off<14&&b.restT<=0){
         var err=d.aim*(1+t.speed/9)*(1+1.4*Math.exp(-(b.seen-d.react)*1.4))*(tl<6?1.5:1)+9*b.punch;
         if(shoot(p,want,pitch,tl>10,err)){
-          if(--b.burst<=0){b.burst=s.g==='rifle'?(rnd(4,8)|0):s.g==='pistol'?(rnd(2,5)|0):1;b.restT=s.g==='rifle'?rnd(.35,.8):s.g==='pistol'?rnd(.25,.6):rnd(.1,.4);}
+          if(--b.burst<=0){b.burst=s.g==='rifle'?(rnd(4,8)|0):s.g==='battle'?(rnd(2,4)|0):s.g==='smg'?(rnd(9,18)|0):s.g==='pistol'?(rnd(2,5)|0):1;b.restT=s.g==='rifle'||s.g==='battle'||s.g==='smg'?rnd(.35,.8):s.g==='pistol'?rnd(.25,.6):rnd(.1,.4);}
           else b.restT=s.g==='pistol'?rnd(.05,.18):0;
         }
-      }else if(!loaded&&tl<2.1&&off<40&&b.restT<=0&&shoot(p,want,pitch,false,0))b.restT=rnd(.25,.7);
+      }else if(!loaded&&tl<2.1&&off<40&&b.restT<=0&&shoot(p,want,pitch,false,0))b.restT=rnd(.15,.42);
     }
   }else{
     if(s&&s.m<GUNS[s.g].mag*.6)startReload(p);
@@ -264,5 +267,5 @@ export function royaleBot(p,dt){
 /* how well a gun suits a distance */
 function fit(s,l){
   if(!s||s.m+s.s<=0)return 0;
-  return s.g==='shotgun'?(l<9?1.2:.2):s.g==='sniper'?(l>24?1.2:.45):s.g==='rifle'?1:.6;
+  return s.g==='shotgun'?(l<9?1.2:.2):s.g==='sniper'?(l>24?1.2:.45):s.g==='rifle'?1:s.g==='battle'?(l>9?1.1:.75):s.g==='smg'?(l<14?1.15:.5):.6;
 }

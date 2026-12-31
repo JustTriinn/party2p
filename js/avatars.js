@@ -9,6 +9,7 @@ import {royaleAvatar} from './royale-look.js';
 import {outline} from './outline.js';
 import {giveTo} from './give.js';
 import {dress,poseWear} from './wear.js';
+import {bigHeads} from './twist.js';
 
 export const AGEO={
   capsule:new THREE.CapsuleGeometry(.5,.5,10,22),
@@ -137,6 +138,8 @@ export function buildAvatar(p){
     phase:Math.random()*6.28,seed:Math.random()*6.28,slide:0,v:0,dir:1,vy:0,air:0,fall:0,sq:0,sqV:0,ax:0,az:0,avx:0,avz:0};p.shadow=sh;p.tagSprite=spr;
   dress(p.parts,r,p.wear);
 }
+/* new clothes on the podium, where nobody is built again by itself */
+export function redress(p){if(p&&p.root&&G.phase==='podium')buildAvatar(p);}
 export function destroyAvatar(p){
   if(p.root){scene.remove(p.root);p.root.traverse(function(o){if(o.isSprite){o.material.map.dispose();o.material.dispose();}});p.root=null;}
   if(p.shadow){scene.remove(p.shadow);p.shadow.material.dispose();p.shadow=null;}
@@ -192,6 +195,8 @@ function pose(p,dt,vx,vy,vz,turn,airborne,carry){
   /* head stays level while the body works, with a small nod per step */
   a.neck.rotation.set(-a.up.rotation.x*.6+Math.cos(ph*2)*.05*gait+breath*.02,-c*.16*gait+Math.sin(now()*.7+a.seed)*.16*rest,s*.10*gait+bank*.5);
 
+  a.neck.scale.setScalar(bigHeads()?1.75:1);
+
   /* antenna: a light spring dragged about by all of the above */
   var kick=w*(1-air);
   a.avx+=(-150*(a.ax+.22*w)-7*a.avx+Math.sin(ph*2)*34*kick-a.vy*4*air)*dt;a.ax=clamp(a.ax+a.avx*dt,-.9,.9);
@@ -224,6 +229,7 @@ export function avatarUpdate(p,dt){
   p.root.visible=true;
   /* no name across the view when you see yourself, where royaleAvatar says it gives someone away, or crouched in Hot Potato */
   p.tagSprite.visible=!(p.id===ME&&p.id===G.camTarget&&inRound())&&!(roy&&roy.noName)&&!nameHidden(p);
+  p.tagSprite.position.y=bigHeads()?3.05:2.45;
   p.root.position.set(p.rx,p.ry,p.rz);p.root.rotation.y=p.ryaw*Math.PI/180;
   /* knocked over by a bar: a full somersault */
   p.spin=p.tum>0?(p.spin||0)+dt*11:0;

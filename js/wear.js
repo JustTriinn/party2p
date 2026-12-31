@@ -5,8 +5,9 @@
    the player's colour, by which players tell each other apart. */
 import {lin,lerp,clamp} from './utils.js';
 import {noBloom} from './avatars.js';
+import {partyhat,laurel,champjacket,titlebelt,wingshoes,roundshades,blackshades,flameshades,starshades} from './prize-wear.js';
 
-export const SLOTS=['hat','shirt','pants','shoes'];
+export const SLOTS=['hat','face','shirt','pants','shoes'];
 export const ITEMS={
   captain:{slot:'hat',name:'Captain hat',price:2500,make:captain},
   propeller:{slot:'hat',name:'Propeller cap',price:3000,make:propeller},
@@ -15,7 +16,17 @@ export const ITEMS={
   jeans:{slot:'pants',name:'Rolled jeans',price:1500,make:jeans},
   shorts:{slot:'pants',name:'Board shorts',price:1500,make:shorts},
   hightops:{slot:'shoes',name:'High-tops',price:1200,make:hightops},
-  boots:{slot:'shoes',name:'Rain boots',price:1000,make:boots}
+  boots:{slot:'shoes',name:'Rain boots',price:1000,make:boots},
+  /* never for sale: earned, see prizes.js */
+  partyhat:{slot:'hat',name:'Party hat',prize:true,make:partyhat},
+  laurel:{slot:'hat',name:'Laurel wreath',prize:true,make:laurel},
+  champjacket:{slot:'shirt',name:'Champion jacket',prize:true,make:champjacket},
+  titlebelt:{slot:'pants',name:'Title belt',prize:true,make:titlebelt},
+  wingshoes:{slot:'shoes',name:'Winged shoes',prize:true,make:wingshoes},
+  roundshades:{slot:'face',name:'Round shades',prize:true,make:roundshades},
+  blackshades:{slot:'face',name:'Black shades',prize:true,make:blackshades},
+  flameshades:{slot:'face',name:'Flame shades',prize:true,make:flameshades},
+  starshades:{slot:'face',name:'Star shades',prize:true,make:starshades}
 };
 /* An outfit travels as item names in one string, "captain jeans". This keeps only real
    items, one per slot, so whatever another player sends is safe to use. */
@@ -28,6 +39,9 @@ export function goodWear(s){
 /* ---------------- modelling ---------------- */
 var NAVY='#24386e',WHITE='#f3ead9',RED='#d8404a',GOLD='#ffb93b',CORAL='#f0603f',LEAF='#3f9a5f',DENIM='#44679f',FADED='#a6bfe0',YELLOW='#ffc62e',LAGOON='#1f9d9b',INK='#1c1830';
 var BALL=new THREE.SphereGeometry(1,14,10),BEAD=new THREE.SphereGeometry(1,8,5),BOX=new THREE.BoxGeometry(1,1,1),ROD=new THREE.CylinderGeometry(1,1,1,12),RING=new THREE.TorusGeometry(1,.2,8,20),CONE=new THREE.ConeGeometry(1,1,10);
+/* for the clothes in prize-wear.js too */
+export {solid,cloth,join,torso,hood,tube,sewn,sew,sleeve,seat,sole};
+export const SHAPES={BALL:BALL,BEAD:BEAD,ROD:ROD,RING:RING,CONE:CONE};
 /* a ready-made solid: colour, place, size, turn */
 function solid(geo,hex,x,y,z,sx,sy,sz,rx,ry,rz){
   var g=geo.toNonIndexed(),c=lin(hex),n=g.attributes.position.count,col=new Float32Array(n*3);

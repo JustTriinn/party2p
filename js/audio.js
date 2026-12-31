@@ -77,7 +77,7 @@ export const A={ctx:null,master:null,music:null,sfxBus:null,gunBus:null,to:null,
   /* make them all before the first one is fired, one at a time so no frame is late */
   loadGuns:function(){
     var self=this;
-    ['pistol','shotgun','rifle','sniper','pistol-q','shotgun-q','rifle-q','sniper-q'].forEach(function(k,i){
+    ['pistol','shotgun','rifle','sniper','battle','smg','pistol-q','shotgun-q','rifle-q','sniper-q','battle-q','smg-q'].forEach(function(k,i){
       setTimeout(function(){if(self.ctx)self.shot(k.replace('-q',''),k.endsWith('-q'));},300+i*150);
     });
   },

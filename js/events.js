@@ -13,20 +13,24 @@ import {A} from './audio.js';
 import {soundAt,soundBy} from './ears.js';
 import {timeText} from './race.js';
 import {newMatch,payRound,payMatch} from './coins.js';
+import {prizeRound,prizeMatch} from './prizes.js';
 import {bestStart,bestKill,bestFinish,settle} from './bests.js';
+import {goalsRound} from './goals.js';
+import {tallyElim,statsRound} from './stats.js';
 import {takeBump} from './bump.js';
 import {royaleEvent} from './royale.js';
 import {crazeEvent} from './craze.js';
 import {hillEvent} from './hill.js';
 import {rockEvent} from './rocks.js';
 import {hostGone} from './handover.js';
+import {setTwist} from './twist.js';
 
 export function handleEvent(d){
   var p;
   if(d.k==='roundend'||d.k==='podium')NET.last=d;
   switch(d.k){
     case 'round':applyRound(d);bestStart();break;
-    case 'start':newMatch();G.order=d.order;players.forEach(function(q){q.score=0;});break;
+    case 'start':newMatch();G.order=d.order;players.forEach(function(q){q.score=0;q.kda=[0,0,0];});break;
     case 'count':announce(String(d.n),PAL.amber,'count');break;
     case 'go':G.phase='play';announce('GO!',PAL.acid,'go');break;
     case 'tile':crumble(d.i);break;
@@ -58,6 +62,7 @@ export function handleEvent(d){
       burst(p.rx,p.ry+1,p.rz,26,d.cause==='lava'?PAL.orange:p.col,5,7);
       if(G.spectateId===d.id)G.spectateId=null;
       if(d.by===ME&&d.id!==ME)bestKill();
+      var helped=tallyElim(d);
       if(d.id===ME){
         settle();
         var by=d.by&&players.get(d.by);
@@ -67,7 +72,8 @@ export function handleEvent(d){
         exitLock();
       }else{
         var k=d.by&&players.get(d.by);
-        if(k)toast((d.by===ME?'You':k.name)+(d.cause==='punch'?' knocked out ':' shot ')+p.name,d.by===ME?PAL.acid:PAL.dim);
+        if(helped)toast('ASSIST! You helped '+(k?k.name+' ':'')+'take down '+p.name,PAL.acid,'big');
+        else if(k)toast((d.by===ME?'You':k.name)+(d.cause==='punch'?' knocked out ':' shot ')+p.name,d.by===ME?PAL.acid:PAL.dim);
         else toast(p.name+' '+(CAUSE_TEXT[d.cause]||'is out').toLowerCase(),PAL.dim);
         soundBy(p,60,function(){A.sfx(d.cause==='lava'?'splash':'pop');},.25);
       }
@@ -99,7 +105,7 @@ export function handleEvent(d){
     case 'roundend':
       G.phase='results';G.reT=6.5;
       d.rows.forEach(function(r){var q=players.get(r[0]);if(q){q.score=r[3];q.place=r[1];}});
-      payRound(d.rows,ME);settle();
+      payRound(d.rows,ME);prizeRound(d.rows);settle();goalsRound(d.rows);statsRound(d.rows);
       UI.resRows=d.rows;UI.resNext=d.nxt;showScreen('results');
       if(d.rows.length){p=players.get(d.rows[0][0]);
         var row=d.rows.find(function(r){return r[0]===ME;});
@@ -107,16 +113,16 @@ export function handleEvent(d){
         else if(p)announce(p.name+' takes the round!',PAL.amber,'win');}
       break;
     case 'podium':
-      G.phase='podium';
+      G.phase='podium';setTwist('');
       d.rows.forEach(function(r){var q=players.get(r[0]);if(q)q.score=r[1];});
       payMatch(d.rows,ME);
-      podiumScene(d.rows);UI.podRows=d.rows;showScreen('podium');A.sfx('win');
+      podiumScene(d.rows);UI.podRows=d.rows;showScreen('podium');prizeMatch(d.rows);A.sfx('win');
       var won=winners(d.rows);p=players.get(won[0]);
       if(won.length>1)announce('SHARED WIN · '+won.length+' CHAMPIONS',PAL.amber);
       else if(p)announce('CHAMPION · '+p.name,PAL.amber);
       break;
     case 'lobby':
-      G.phase='lobby';G.mode='tag';G.holder=null;G.spectateId=null;
+      setTwist('');G.phase='lobby';G.mode='tag';G.holder=null;G.spectateId=null;
       buildArena('tag');lobbyAvatars();showScreen('lobby');refreshLobby();break;
     case 'roster':mergeRoster(d.roster);NET.bl=Array.isArray(d.bl)?d.bl:[];refreshLobby();if(G.phase==='lobby')lobbyAvatars();break;
     case 'set':takeSettings(d.settings);refreshLobby();break;

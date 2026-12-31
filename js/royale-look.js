@@ -84,14 +84,199 @@ function zoneMat(){
       ' o+=.35*(1.0-smoothstep(0.0,.03,vH));',
       ' gl_FragColor=vec4(uCol*1.25,clamp(o,0.0,.8));',' #include <tonemapping_fragment>',' #include <encodings_fragment>','}'].join('\n')});
 }
+/* a flat part cut out along its side: pts = its outline as [forward, up], w wide, edges
+   chamfered by b, and maybe a hole through it. For fuse(), in the middle of the gun */
+function sideCut(pts,w,b,hole){
+  function path(P,l){l.forEach(function(q,i){if(i)P.lineTo(q[0],q[1]);else P.moveTo(q[0],q[1]);});P.closePath();return P;}
+  var s=path(new THREE.Shape(),pts);
+  if(hole)s.holes.push(path(new THREE.Path(),hole));
+  return new THREE.ExtrudeGeometry(s,{depth:w-2*b,bevelEnabled:b>0,bevelThickness:b,bevelSize:b,bevelOffset:-b,bevelSegments:1,curveSegments:1}).translate(0,0,b-w/2).rotateY(-Math.PI/2);
+}
+/* The pistol, the shotgun, the AK and the sniper. Along +z, grip near the origin, in metres; the
+   shooter's right hand side is -x. The barrel's height goes with MOUNT.muzzle. */
+var STEEL='#343740',BLUED='#24262d',BLACK='#121318',SHINE='#6d7382',WALNUT='#8c4722',WALNUT2='#6b3217',OLIVE='#5c6a3a',OLIVE2='#47522d';
+function cut(col,pts,w,b,x,hole){return [sideCut(pts,w,b,hole),col,x||0,0,0,1,1,1];}
+function pistolShape(){
+  var B=GEO.box,C=new THREE.CylinderGeometry(.5,.5,1,12),X=Math.PI/2,Z=Math.PI/2,i,p=[
+    /* slide, barrel, frame */
+    cut(SHINE,[[-.062,.022],[-.056,.092],[.288,.092],[.296,.084],[.296,.022]],.054,.009),
+    [C,BLUED,0,.056,.297,.034,.012,.034,X],[C,'#07080a',0,.056,.3015,.02,.006,.02,X],
+    cut(BLUED,[[-.1,.022],[-.098,.008],[-.05,-.022],[.13,-.022],[.15,-.008],[.268,-.004],[.274,.024],[-.06,.024]],.046,.006),
+    cut(BLUED,[[.015,-.015],[.152,-.015],[.146,-.064],[.118,-.086],[.03,-.086],[.0,-.06]],.022,.004,0,[[.034,-.022],[.134,-.022],[.13,-.056],[.11,-.073],[.04,-.073],[.022,-.056]]),
+    cut(SHINE,[[.062,-.018],[.082,-.018],[.074,-.04],[.08,-.062],[.066,-.062],[.058,-.04]],.012,.002),
+    /* grip: steel with walnut on both sides */
+    cut(BLUED,[[-.058,-.012],[.028,-.012],[-.02,-.182],[-.112,-.17]],.042,.006),
+    cut(WALNUT,[[-.053,-.03],[.012,-.03],[-.029,-.168],[-.1,-.158]],.058,.007),
+    cut(BLACK,[[-.114,-.166],[-.016,-.179],[-.02,-.194],[-.118,-.18]],.05,.004),
+    /* hammer, sights */
+    cut(STEEL,[[-.062,.03],[-.058,.07],[-.082,.094],[-.094,.086],[-.08,.064],[-.084,.03]],.014,.003),
+    [B,BLACK,.0145,.102,-.036,.013,.02,.022],[B,BLACK,-.0145,.102,-.036,.013,.02,.022],[B,BLACK,0,.095,-.036,.042,.01,.024],
+    [B,BLACK,0,.096,.268,.012,.012,.03],[B,MAP.gold,0,.105,.262,.01,.012,.014],
+    /* the opening the empty cases fly out of, and the slide stop */
+    [B,BLACK,-.0225,.077,.115,.013,.026,.085],[B,MAP.gold,-.0215,.076,.115,.013,.014,.075],
+    [B,STEEL,.025,.012,.045,.008,.012,.06],[C,STEEL,0,.004,.1,.014,.056,.014,0,0,Z]
+  ];
+  for(i=0;i<6;i++)p.push([B,STEEL,0,.057,-.043+i*.0135,.0565,.05,.005,-.12]);
+  for(i=0;i<4;i++)p.push([B,STEEL,0,.057,.215+i*.0135,.0565,.05,.005,-.12]);
+  [[-.022,-.048],[-.062,-.148]].forEach(function(s){p.push([C,MAP.gold,0,s[1],s[0],.013,.061,.013,0,0,Z]);});
+  return fuse(p);
+}
+function shotgunShape(){
+  var B=GEO.box,C=new THREE.CylinderGeometry(.5,.5,1,12),X=Math.PI/2,Z=Math.PI/2,i,p=[
+    /* receiver, opening for the empty shells on the right */
+    cut(STEEL,[[-.13,-.036],[-.14,.03],[-.12,.074],[-.09,.086],[.262,.086],[.27,.076],[.27,-.026],[.2,-.044],[-.1,-.044]],.06,.009),
+    [B,BLACK,-.0255,.046,.13,.012,.034,.12],[C,SHINE,-.023,.044,.13,.022,.1,.022,X],
+    [B,BLUED,0,.088,.07,.026,.01,.34],
+    /* barrel over the shell tube, clamp, end cap, muzzle, bead */
+    [C,STEEL,0,.05,.57,.042,.62,.042,X],[C,BLUED,0,.05,.85,.05,.05,.05,X],[C,'#07080a',0,.05,.8765,.034,.004,.034,X],
+    [C,BLUED,0,.0,.5,.038,.5,.038,X],[C,SHINE,0,.0,.755,.044,.03,.044,X],
+    cut(BLUED,[[.685,-.024],[.685,.076],[.715,.076],[.715,-.024]],.054,.008),
+    [B,BLACK,0,.08,.85,.012,.014,.03],[B,MAP.gold,0,.09,.85,.012,.012,.012],
+    /* vented heat guard on the barrel */
+    cut(BLUED,[[.275,.05],[.275,.084],[.66,.084],[.672,.074],[.672,.05]],.054,.01),
+    /* the pump */
+    cut(WALNUT,[[.3,-.03],[.3,.026],[.32,.034],[.53,.034],[.55,.022],[.55,-.026],[.53,-.036],[.32,-.04]],.076,.014),
+    /* trigger guard and trigger */
+    cut(BLUED,[[-.05,-.04],[.085,-.04],[.085,-.08],[.068,-.096],[-.03,-.096],[-.05,-.078]],.022,.003,0,[[-.038,-.044],[.074,-.044],[.074,-.075],[.062,-.086],[-.026,-.086],[-.038,-.073]]),
+    cut(SHINE,[[.016,-.04],[.031,-.04],[.024,-.058],[.03,-.076],[.019,-.076],[.011,-.058]],.01,.002),
+    /* stock with a half pistol grip, rubber end with a red line */
+    cut(WALNUT,[[-.12,-.036],[-.128,.034],[-.19,.03],[-.24,.036],[-.41,.02],[-.42,-.122],[-.39,-.126],[-.2,-.082],[-.165,-.108],[-.115,-.1],[-.09,-.04]],.054,.013),
+    cut(PAL.red,[[-.408,.021],[-.416,.02],[-.426,-.124],[-.418,-.125]],.054,.005),
+    cut(BLACK,[[-.414,.021],[-.438,.017],[-.448,-.128],[-.424,-.126]],.056,.007),
+    /* carrier with spare shells, on the left */
+    [B,BLACK,.032,.018,-.025,.008,.04,.15]
+  ];
+  for(i=0;i<5;i++)p.push([C,PAL.red,.044,.03,-.081+i*.028,.022,.07,.022],[C,MAP.gold,.044,-.014,-.081+i*.028,.0235,.02,.0235]);
+  for(i=0;i<6;i++)p.push([B,WALNUT2,0,-.003,.335+i*.036,.078,.05,.012]);
+  for(i=0;i<7;i++)p.push([B,'#07080a',0,.066,.31+i*.053,.0555,.012,.032],[B,'#07080a',0,.083,.31+i*.053,.02,.004,.032]);
+  [[-.1,.0],[.23,-.014]].forEach(function(s){p.push([C,SHINE,0,s[1],s[0],.012,.0625,.012,0,0,Z]);});
+  return fuse(p);
+}
+function akShape(){
+  var B=GEO.box,C=new THREE.CylinderGeometry(.5,.5,1,12),X=Math.PI/2,Z=Math.PI/2,i,mag=[],back=[],a,p;
+  /* the bent magazine: an arc round a point in front of the gun */
+  function arc(r,k){a=.03+k*.62;return [.56-Math.cos(a)*r,-.012-Math.sin(a)*r];}
+  for(i=0;i<=6;i++){mag.push(arc(.375,i/6));back.unshift(arc(.468,i/6));}
+  p=[
+    /* receiver, its ribbed cover, magazine well */
+    cut(STEEL,[[-.16,-.03],[-.16,.062],[.262,.062],[.262,-.02],[.2,-.034],[-.1,-.034]],.058,.005),
+    [C,BLUED,0,.064,.04,.054,.38,.084,X],[B,BLUED,0,.066,-.152,.05,.07,.016],
+    /* gas tube over the barrel, block that joins them, front sight */
+    [C,STEEL,0,.05,.55,.03,.5,.03,X],[C,BLUED,0,.1,.46,.03,.3,.03,X],
+    cut(BLUED,[[.6,.026],[.6,.116],[.622,.116],[.66,.062],[.66,.026]],.036,.005),
+    cut(BLUED,[[.695,.026],[.695,.076],[.708,.128],[.728,.128],[.742,.076],[.742,.026]],.032,.005),
+    [B,BLUED,.0125,.142,.718,.006,.034,.018],[B,BLUED,-.0125,.142,.718,.006,.034,.018],[B,MAP.gold,0,.138,.718,.006,.026,.007],
+    /* slanted muzzle, cleaning rod */
+    cut(BLACK,[[.75,.03],[.75,.07],[.782,.07],[.806,.03]],.04,.008),[C,SHINE,0,.018,.63,.009,.2,.009,X],
+    /* rear sight */
+    cut(BLUED,[[.255,-.018],[.255,.112],[.285,.122],[.345,.106],[.345,-.01]],.05,.006),[B,BLACK,0,.119,.31,.022,.008,.07,.14],[B,BLACK,.008,.129,.277,.008,.012,.01],[B,BLACK,-.008,.129,.277,.008,.012,.01],
+    /* wooden handguard, lower and upper, held by steel bands */
+    cut(WALNUT,[[.335,-.012],[.335,.068],[.55,.068],[.55,-.004],[.5,-.018],[.4,-.024]],.07,.014),
+    cut(WALNUT,[[.345,.056],[.345,.114],[.36,.122],[.53,.12],[.545,.11],[.545,.056]],.052,.013),
+    [B,BLUED,0,.03,.336,.074,.082,.016],[B,BLUED,0,.032,.555,.07,.08,.018],
+    /* magazine with its ribs */
+    cut('#3d414c',mag.concat(back),.044,.007),
+    /* trigger guard, trigger, magazine catch */
+    cut(BLUED,[[-.03,-.03],[.1,-.03],[.1,-.075],[.085,-.09],[-.015,-.09],[-.03,-.07]],.02,.003,0,[[-.02,-.034],[.09,-.034],[.09,-.07],[.08,-.081],[-.01,-.081],[-.02,-.066]]),
+    cut(SHINE,[[.03,-.03],[.045,-.03],[.038,-.05],[.045,-.07],[.034,-.07],[.026,-.05]],.01,.002),
+    /* grip and stock */
+    cut(WALNUT2,[[-.088,-.03],[-.026,-.03],[-.05,-.1],[-.07,-.178],[-.126,-.17],[-.106,-.1]],.046,.01),
+    cut(WALNUT,[[-.15,-.028],[-.15,.05],[-.2,.056],[-.4,.03],[-.408,-.112],[-.38,-.114],[-.21,-.036]],.05,.012),
+    cut(BLUED,[[-.398,.032],[-.412,.03],[-.421,-.115],[-.406,-.117]],.05,.004),[B,BLUED,0,.012,-.158,.056,.076,.018],
+    /* right side: opening, bolt with its handle, safety lever */
+    [B,BLACK,-.024,.062,.135,.014,.03,.11],[C,SHINE,-.022,.064,.12,.02,.09,.02,X],[C,SHINE,-.045,.064,.165,.013,.05,.013,0,0,Z],[C,SHINE,-.07,.064,.165,.018,.016,.018,0,0,Z],
+    [B,BLACK,-.031,.03,.03,.006,.016,.17,.09],[C,SHINE,-.031,.022,-.055,.022,.008,.022,0,0,Z],
+    /* sling loop */
+    [B,SHINE,.03,-.006,-.33,.012,.012,.034]
+  ];
+  for(i=0;i<5;i++)p.push([C,STEEL,0,.0645,-.09+i*.055,.0565,.008,.087,X]);
+  for(i=0;i<4;i++){a=.03+(.32+i*.18)*.62;p.push([B,BLUED,0,-.012-Math.sin(a)*.4215,.56-Math.cos(a)*.4215,.048,.007,.084,-a]);}
+  [[.23,-.004],[.21,.045],[-.12,.0]].forEach(function(s){p.push([C,SHINE,0,s[1],s[0],.011,.0605,.011,0,0,Z]);});
+  return fuse(p);
+}
+/* own = with the scope it comes with, which goes when a found one is on it */
+function sniperShape(own){
+  var B=GEO.box,C=new THREE.CylinderGeometry(.5,.5,1,14),X=Math.PI/2,Z=Math.PI/2,i,p=[
+    /* stock with a thumbhole, cheek rest, rubber end */
+    cut(OLIVE,[[-.4,-.12],[-.4,.05],[-.13,.05],[-.09,.034],[.57,.034],[.6,.012],[.585,-.026],[.4,-.05],[.0,-.052],[-.03,-.066],[-.062,-.176],[-.122,-.17],[-.122,-.112],[-.2,-.094]],.068,.014,0,[[-.1,.012],[-.2,.012],[-.215,-.05],[-.14,-.075],[-.108,-.055]]),
+    cut(OLIVE2,[[-.33,.044],[-.33,.078],[-.31,.086],[-.17,.086],[-.15,.074],[-.15,.044]],.054,.012),
+    cut(BLACK,[[-.398,.048],[-.424,.044],[-.43,-.122],[-.398,-.118]],.064,.008),
+    /* action, barrel with flutes, big brake at the end */
+    [C,STEEL,0,.058,.12,.062,.42,.066,X],[C,BLUED,0,.06,.37,.056,.12,.056,X],[C,STEEL,0,.06,.76,.036,.72,.036,X],
+    [B,BLACK,0,.06,1.14,.062,.05,.1],[C,BLUED,0,.06,1.082,.05,.02,.05,X],[B,BLUED,0,.06,1.193,.05,.042,.012],[C,'#07080a',0,.06,1.2,.024,.004,.024,X],
+    [B,'#07080a',0,.06,1.125,.064,.026,.018],[B,'#07080a',0,.06,1.16,.064,.026,.018],
+    /* rail, magazine, trigger */
+    [B,BLACK,0,.095,.13,.03,.014,.36],
+    cut(BLACK,[[.09,-.045],[.215,-.045],[.21,-.112],[.09,-.104]],.046,.006),
+    cut(BLACK,[[-.025,-.046],[.085,-.046],[.085,-.085],[.07,-.097],[-.02,-.097],[-.034,-.08]],.02,.003,0,[[-.014,-.05],[.076,-.05],[.076,-.08],[.066,-.088],[-.012,-.088],[-.022,-.076]]),
+    cut(SHINE,[[.028,-.046],[.042,-.046],[.034,-.064],[.04,-.08],[.03,-.08],[.022,-.064]],.01,.002),
+    /* bolt with its handle turned down, on the right */
+    [B,BLACK,-.026,.066,.15,.016,.03,.12],[C,SHINE,0,.058,-.1,.044,.03,.044,X],[C,SHINE,-.05,.04,-.02,.013,.066,.013,0,0,-1.05],[C,BLACK,-.081,.022,-.02,.026,.026,.026,0,0,-1.05],
+    /* two-legged stand, folded forward under the barrel */
+    [B,BLACK,0,-.012,.6,.05,.034,.034],[C,STEEL,.026,.0,.755,.015,.29,.015,X],[C,STEEL,-.026,.0,.755,.015,.29,.015,X],[C,BLACK,.026,.0,.905,.022,.03,.022,X],[C,BLACK,-.026,.0,.905,.022,.03,.022,X]
+  ];
+  for(i=0;i<6;i++)p.push([B,BLACK,0,.06,.62,.038*Math.abs(Math.cos(i*Math.PI/6))+.0005,.004,.32,0,0,i*Math.PI/6]);
+  for(i=0;i<8;i++)p.push([B,STEEL,0,.104,-.03+i*.045,.03,.007,.022]);
+  for(i=0;i<4;i++)p.push([B,OLIVE2,0,-.004,.42+i*.04,.0705,.026,.014]);
+  if(own)[[BLUED,.13,.036,.4],[BLUED,.315,.064,.1],[BLUED,.245,.05,.05],[BLUED,-.06,.052,.1],[STEEL,.36,.068,.014],[STEEL,-.106,.056,.012],[STEEL,.06,.045,.026],[STEEL,.2,.045,.026],[PAL.cyan,.3685,.054,.004],[PAL.cyan,-.1135,.044,.004]].forEach(function(t){
+    p.push([C,t[0],0,.158,t[1],t[2],t[3],t[2],X]);
+  });
+  if(own)p.push([C,STEEL,0,.186,.13,.03,.032,.03],[C,STEEL,-.026,.158,.13,.03,.032,.03,0,0,Z],[B,BLACK,0,.12,.06,.034,.05,.026],[B,BLACK,0,.12,.2,.034,.05,.026]);
+  return fuse(p);
+}
+/* The Vortex: short and tall, with the barrel low in the front, right above the magazine */
+function vortexShape(){
+  var B=GEO.box,C=new THREE.CylinderGeometry(.5,.5,1,12),X=Math.PI/2,Z=Math.PI/2,GREY='#3b404c',i,p=[
+    /* upper half, rail, and the block in front that drops down to the magazine */
+    cut(GREY,[[-.125,.02],[-.125,.09],[-.11,.102],[.375,.102],[.392,.088],[.392,.03],[.2,.012],[-.05,.012]],.064,.008),
+    cut(STEEL,[[.165,.03],[.38,.04],[.41,.022],[.41,-.05],[.39,-.066],[.312,-.074],[.296,-.142],[.196,-.13],[.168,-.05]],.07,.009),
+    [B,BLACK,0,.106,.135,.034,.014,.48],
+    /* lower half, trigger guard all the way to the magazine, trigger */
+    cut(STEEL,[[-.115,.026],[.2,.026],[.2,-.02],[-.07,-.026],[-.115,-.004]],.058,.007),
+    cut(BLACK,[[-.005,-.015],[.2,-.015],[.2,-.112],[.18,-.122],[.0,-.096],[-.03,-.07]],.024,.004,0,[[.012,-.022],[.172,-.022],[.172,-.106],[.01,-.084],[-.008,-.066]]),
+    cut(SHINE,[[.052,-.018],[.068,-.018],[.06,-.04],[.068,-.064],[.055,-.064],[.046,-.04]],.012,.002),
+    /* grip, long magazine and its floor */
+    cut(BLACK,[[-.085,-.012],[.004,-.012],[-.014,-.075],[-.042,-.172],[-.118,-.16],[-.096,-.08]],.048,.01),
+    cut('#4a505e',[[.206,-.12],[.282,-.13],[.312,-.32],[.238,-.332]],.04,.007),cut(BLACK,[[.234,-.322],[.316,-.31],[.32,-.334],[.238,-.346]],.05,.005),
+    /* barrel */
+    [C,BLACK,0,-.012,.412,.056,.02,.056,X],[C,STEEL,0,-.012,.47,.034,.12,.034,X],[C,BLUED,0,-.012,.54,.046,.044,.046,X],[C,'#07080a',0,-.012,.563,.022,.004,.022,X],
+    /* folding stock with a gap in the middle, rubber end */
+    [B,BLACK,0,.05,-.132,.05,.09,.026],
+    cut(BLUED,[[-.13,.088],[-.375,.084],[-.385,-.1],[-.35,-.104],[-.31,-.03],[-.13,.018]],.03,.006,0,[[-.16,.066],[-.35,.062],[-.352,-.04],[-.318,-.008],[-.16,.038]]),
+    cut(BLACK,[[-.372,.092],[-.392,.088],[-.402,-.108],[-.376,-.112]],.046,.005),
+    /* right side: opening, bolt behind it. Left side: charging handle, folded forward */
+    [B,BLACK,-.0285,.062,.17,.012,.032,.1],[B,SHINE,-.0275,.064,.15,.012,.02,.05],
+    [B,BLACK,.0305,.072,.24,.008,.014,.2],[B,SHINE,.037,.072,.315,.012,.018,.05],
+    /* panels, safety lever, a dot of colour */
+    [B,BLUED,0,-.018,.335,.0735,.03,.09],[B,BLACK,0,.028,.04,.0665,.006,.3],[C,SHINE,0,-.002,-.03,.02,.066,.02,0,0,Z],[B,SHINE,.034,-.002,-.012,.004,.01,.036],
+    [C,PAL.amber,0,.058,-.075,.016,.067,.016,0,0,Z],
+    /* sights */
+    [B,BLACK,.013,.128,-.07,.009,.032,.02],[B,BLACK,-.013,.128,-.07,.009,.032,.02],[B,BLACK,0,.118,-.07,.034,.014,.028],
+    [B,BLACK,0,.118,.35,.03,.014,.028],[B,MAP.gold,0,.131,.35,.007,.024,.009]
+  ];
+  for(i=0;i<13;i++)p.push([B,BLUED,0,.115,-.085+i*.036,.034,.008,.018]);
+  for(i=0;i<4;i++)p.push([B,BLUED,0,-.17-i*.036,.252+i*.0057,.043,.006,.07,-.15]);
+  for(i=0;i<4;i++)p.push([B,BLUED,0,-.06-i*.026,-.05-i*.0075,.0505,.007,.07,.1]);
+  [[.37,.02],[.2,-.09],[.28,-.1],[-.1,.05]].forEach(function(s){p.push([C,SHINE,0,s[1],s[0],.011,s[0]>.15?.0725:.0665,.011,0,0,Z]);});
+  return fuse(p);
+}
 function gunShapes(){
-  var B=GEO.box,C=new THREE.CylinderGeometry(.5,.5,1,10),X=Math.PI/2,dark='#2b2d38',mid='#4d5263',wood='#9a5f35',gold=MAP.gold;
+  var B=GEO.box,C=new THREE.CylinderGeometry(.5,.5,1,10),X=Math.PI/2,dark='#2b2d38',mid='#4d5263',wood='#9a5f35',gold=MAP.gold,black='#1b1d24',slots=[],i;
+  /* the battle rifle's rail along the top and the slots in its handguard */
+  for(i=0;i<17;i++)slots.push([B,black,0,.112,-.04+i*.045,.034,.012,.024]);
+  for(i=0;i<4;i++)slots.push([B,'#0b0c10',0,.05,.34+i*.1,.068,.022,.066],[B,'#0b0c10',0,.05,.34+i*.1,.03,.082,.066]);
   /* along +z, grip near the origin, in metres */
   return {
-    pistol:fuse([[B,mid,0,.05,.12,.055,.075,.32],[B,dark,0,.0,.1,.05,.05,.26],[B,wood,0,-.08,.0,.05,.16,.08,.22],[B,gold,0,.095,.26,.014,.02,.02]]),
-    shotgun:fuse([[C,dark,0,.05,.5,.05,.72,.05,X],[C,mid,0,.0,.46,.045,.6,.045,X],[B,wood,0,.0,.42,.075,.07,.24],[B,mid,0,.02,.06,.07,.12,.3],[B,wood,0,-.05,-.22,.06,.13,.32,.16],[B,gold,0,.085,.84,.016,.02,.02]]),
-    rifle:fuse([[B,mid,0,.03,.1,.07,.13,.46],[C,dark,0,.05,.56,.04,.46,.04,X],[B,'#3f7f8c',0,.04,.42,.065,.09,.26],[B,dark,0,-.13,.16,.05,.2,.09,-.25],[B,wood,0,-.1,-.05,.05,.15,.07,.3],[B,'#3f7f8c',0,.01,-.24,.055,.13,.24],[B,dark,0,.13,.1,.03,.04,.16]]),
-    sniper:fuse([[B,wood,0,.0,.1,.065,.11,.6],[C,dark,0,.055,.72,.042,.78,.042,X],[C,mid,0,.06,1.13,.065,.1,.065,X],[B,wood,0,-.04,-.28,.06,.14,.32,.12],[C,dark,0,.15,.12,.07,.32,.07,X],[C,PAL.cyan,0,.15,.285,.06,.01,.06,X],[B,dark,0,-.1,.12,.045,.1,.1]])
+    pistol:pistolShape(),
+    shotgun:shotgunShape(),
+    rifle:akShape(),
+    sniper:sniperShape(true),
+    battle:fuse([[B,black,0,-.005,.08,.056,.09,.3],[B,dark,0,.062,.1,.06,.066,.36],[B,dark,0,.05,.49,.064,.078,.44],[B,black,0,.1,.32,.03,.014,.78],[B,mid,.031,.062,.12,.004,.026,.08],
+      [C,black,0,.05,.78,.03,.2,.03,X],[C,mid,0,.05,.92,.046,.1,.046,X],[C,black,0,.05,.965,.034,.02,.034,X],
+      [B,mid,0,-.1,.17,.042,.15,.1,-.08],[B,mid,0,-.205,.188,.042,.09,.1,-.22],[B,black,0,-.25,.198,.048,.014,.108,-.22],
+      [B,black,0,-.1,-.05,.045,.15,.065,.35],[C,mid,0,.05,-.15,.038,.2,.038,X],[B,dark,0,.03,-.27,.05,.1,.17],[B,dark,0,-.03,-.31,.046,.08,.09,.35],[B,black,0,-.005,-.362,.052,.17,.022],
+      [B,mid,0,.13,-.02,.03,.035,.02],[B,mid,0,.13,.68,.012,.035,.02]].concat(slots)),
+    smg:vortexShape()
   };
 }
 /* attachments (attach.js) by key. Scopes: round their own middle, along +z; the foot goes
@@ -118,13 +303,14 @@ function attachShapes(){
 }
 /* where each kind sits on each gun: height, how far forward and (if any) how far to the side. A scope's height is the
    line of sight when aiming, see viewGun() */
-var MOUNT={power:{pistol:[.055,.07,.04],shotgun:[.03,.08,.05],rifle:[.04,.12,.05],sniper:[0,.08,.05]},
-  scope:{pistol:[.19,.02],shotgun:[.19,.06],rifle:[.19,.1],sniper:[.17,.12]},
-  grip:{shotgun:[-.035,.42],rifle:[0,.46],sniper:[-.05,.3]},
-  laser:{pistol:[-.045,.2],shotgun:[.03,.62,.05],rifle:[.045,.5,.058],sniper:[.01,.36,.055]},
-  muzzle:{pistol:[.05,.4],shotgun:[.05,.96],rifle:[.05,.88],sniper:[.06,1.24]}};
+var MOUNT={power:{pistol:[.055,.07,.04],shotgun:[.024,.175,.043],rifle:[.012,.12,.042],sniper:[-.006,.13,.046],battle:[.0,.08,.045],smg:[.03,.12,.046]},
+  scope:{pistol:[.19,.02],shotgun:[.19,.06],rifle:[.19,.1],sniper:[.17,.12],battle:[.2,.1],smg:[.195,.1]},
+  grip:{shotgun:[-.035,.42],rifle:[-.012,.46],sniper:[-.046,.4],battle:[.012,.5],smg:[-.06,.375]},
+  laser:{pistol:[-.045,.2],shotgun:[.03,.62,.046],rifle:[.045,.5,.058],sniper:[.01,.36,.055],battle:[.05,.6,.054],smg:[.03,.33,.055]},
+  muzzle:{pistol:[.05,.4],shotgun:[.05,.96],rifle:[.05,.88],sniper:[.06,1.24],battle:[.05,1.05],smg:[-.01,.63]}};
 /* puts attachments (s.at, see attach.js) on a gun mesh and takes the others off */
 function mountParts(gun,g,s){
+  if(g==='sniper'&&onGun(s,'scope'))gun.geometry=kit().bare;   /* a found scope takes the place of its own */
   for(var kind in KINDS){
     var x=g?onGun(s,kind):'',m=gun.userData[kind];
     if(!m){if(!x)continue;m=gun.userData[kind]=new THREE.Mesh(kit().attach[x],kit().std);gun.add(m);}
@@ -158,7 +344,7 @@ function kit(){
   K.std=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.08});
   K.wood=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0,flatShading:true});
   K.leaf=leafMat();K.ground=groundMat();
-  K.guns=gunShapes();K.attach=attachShapes();
+  K.guns=gunShapes();K.bare=sniperShape(false);K.attach=attachShapes();
   K.items=Object.assign({
     med:fuse([[GEO.rbox,'#f4efe6',0,.16,0,.46,.32,.3],[B,PAL.red,0,.16,.151,.2,.065,.01],[B,PAL.red,0,.16,.151,.065,.2,.01],[B,PAL.red,0,.16,-.151,.2,.065,.01],[B,PAL.red,0,.16,-.151,.065,.2,.01],[B,'#c9c2b6',0,.35,0,.18,.05,.06]]),
     ammo:fuse([[GEO.rbox,'#4f6b3f',0,.14,0,.42,.28,.28],[B,MAP.gold,0,.2,0,.43,.05,.29],[cyl,MAP.gold,-.1,.33,0,.06,.16,.06],[cyl,MAP.gold,0,.33,0,.06,.16,.06],[cyl,MAP.gold,.1,.33,0,.06,.16,.06]])
@@ -276,8 +462,8 @@ export function buildRoyale(seed,group,b){
   instances(k.bush,k.leaf,balls,3,function(o){return o;});
   /* grass */
   var tufts=[];
-  for(i=0;i<5200&&tufts.length<3400;i++){
-    var a=rng()*6.283,r=Math.sqrt(rng())*74,gx=Math.sin(a)*r,gz=Math.cos(a)*r,gy=heightAt(gx,gz);
+  for(i=0;i<5200*M.size&&tufts.length<3400*M.size;i++){
+    var a=rng()*6.283,r=Math.sqrt(rng())*74*M.size,gx=Math.sin(a)*r,gz=Math.cos(a)*r,gy=heightAt(gx,gz);
     if(gy<.7||houseAt(gx,gz)||solidAt(gx,gz,.1))continue;
     var gs=.8+rng()*.9;
     tufts.push([gx,gy-.03,gz,gs*1.5,gs,gs*1.5,a*7,new THREE.Color().copy(grassA).lerp(grassB,rng()).multiplyScalar(.95)]);
@@ -313,18 +499,18 @@ var TR=48,trail=[],trN=0;
 export function tracer(p,shot){
   kit();
   var a=_a.set(shot.o[0],shot.o[1],shot.o[2]);
-  if(p&&p.id===G.camTarget&&p.id===ME&&K.view.visible)K.vgun.localToWorld(a.set(0,.05,MUZZLE[shot.g]+(shot.q?.2:0)));
+  if(p&&p.id===G.camTarget&&p.id===ME&&K.view.visible)K.vgun.localToWorld(a.set(0,shot.g==='smg'?-.01:.05,MUZZLE[shot.g]+(shot.q?.2:0)));
   else if(p){var y=p.yaw*Math.PI/180;a.set(shot.o[0]+Math.sin(y)*.8-Math.cos(y)*.25,shot.o[1]-.45,shot.o[2]+Math.cos(y)*.8+Math.sin(y)*.25);}
   var pow=p&&p.r&&powerOf({at:maskAt(p.r.x)}),col=pow?lin(pow.col).multiplyScalar(1.6):null;
   shot.e.forEach(function(e){
-    trail[trN]={c:col,a:a.clone(),b:new THREE.Vector3(e[0],e[1],e[2]),t:shot.g==='sniper'?.28:.11,m:shot.g==='sniper'?.28:.11,w:(shot.g==='sniper'?.045:shot.g==='shotgun'?.014:.022)*(shot.q?.45:1)};
+    trail[trN]={c:col,a:a.clone(),b:new THREE.Vector3(e[0],e[1],e[2]),t:shot.g==='sniper'?.28:.11,m:shot.g==='sniper'?.28:.11,w:(shot.g==='sniper'?.045:shot.g==='shotgun'?.014:shot.g==='battle'?.032:shot.g==='smg'?.015:.022)*(shot.q?.45:1)};
     trN=(trN+1)%TR;
   });
   if(p&&p.id===ME){kickT=1;flashT=shot.q?0:.05;}
 }
 /* how hard each gun jumps in the hands */
-var JUMP={pistol:1.4,shotgun:2.4,rifle:1,sniper:2.6};
-var MUZZLE={pistol:.3,shotgun:.88,rifle:.8,sniper:1.2},kickT=0,flashT=0,punchT=0,punchSide=0,drawn=null,drawT=0,aimT=0;
+var JUMP={pistol:1.4,shotgun:2.4,rifle:1,sniper:2.6,battle:1.8,smg:.55};
+var MUZZLE={pistol:.3,shotgun:.88,rifle:.8,sniper:1.2,battle:.98,smg:.56},kickT=0,flashT=0,punchT=0,punchSide=0,drawn=null,drawT=0,aimT=0;
 export function punchSwing(p){if(p&&p.id===ME){punchT=1;punchSide=1-punchSide;}}
 
 /* ---- people ----
@@ -385,7 +571,7 @@ function viewGun(dt){
   if(!v.visible)return;
   var s=heldGun(p),g=s?s.g:null,zoom=aimZoom();
   if(g!==drawn){drawn=g;drawT=1;}
-  drawT=Math.max(0,drawT-dt*4);kickT=Math.max(0,kickT-dt*(g==='rifle'?11:5));flashT-=dt;punchT=Math.max(0,punchT-dt*3.6);
+  drawT=Math.max(0,drawT-dt*4);kickT=Math.max(0,kickT-dt*(g==='smg'?18:g==='rifle'?11:5));flashT-=dt;punchT=Math.max(0,punchT-dt*4.5);
   aimT=lerp(aimT,zoom?1:0,clamp(dt*16,0,1));
   var w=clamp(p.speed/SPD,0,1.2)*(p.grounded?1:0)*(1-aimT*.8),bx=Math.sin(t2()*5)*.012*w,by=Math.abs(Math.cos(t2()*5))*.014*w,busy=p.r.relT>0||p.r.healT>0?1:0;
   low=lerp(low,busy,clamp(dt*10,0,1));
@@ -398,7 +584,7 @@ function viewGun(dt){
     K.vgun.position.set(lerp(.2,0,aimT)+bx,lerp(-.21,-.115,aimT)+by-drawT*.3-low*.16,lerp(-.3,-.28,aimT)+kickT*.05*JUMP[g]);
     K.vgun.rotation.set(-(kickT*.09*JUMP[g])+drawT*.7+low*.55,Math.PI,low*.4);K.vgun.scale.setScalar(.6);
     myBeam();
-    var len=g==='pistol'?.05:.3;
+    var len=g==='pistol'?.05:g==='smg'?.2:.3;
     K.vhands[0].position.set(K.vgun.position.x+.01,K.vgun.position.y-.075,K.vgun.position.z+.03);
     K.vhands[1].position.set(K.vgun.position.x-.02,K.vgun.position.y-.045,K.vgun.position.z-len);
     K.vhands.forEach(function(h){h.scale.set(.085,.08,.1);});
@@ -412,7 +598,7 @@ function viewGun(dt){
     });
   }
   K.flash.visible=flashT>0&&!!g;
-  if(K.flash.visible){K.flash.position.set(K.vgun.position.x,K.vgun.position.y+.04,K.vgun.position.z-MUZZLE[g]*.6-.04);K.flash.scale.setScalar(.07+Math.random()*.06);}
+  if(K.flash.visible){K.flash.position.set(K.vgun.position.x,K.vgun.position.y+(g==='smg'?-.006:.04),K.vgun.position.z-MUZZLE[g]*.6-.04);K.flash.scale.setScalar(.07+Math.random()*.06);}
 }
 var low=0;
 function t2(){return now()*1.7;}

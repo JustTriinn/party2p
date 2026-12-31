@@ -9,6 +9,7 @@ import {BUMP} from './constants.js';
 import {now} from './utils.js';
 import {G,CAM,ME,players} from './state.js';
 import {NET,netSend} from './net.js';
+import {twistBump} from './twist.js';
 
 const WIDE=.8,          /* how close two players can stand, centre to centre */
       HIGH=1.3,         /* a jump this much above someone's feet goes over them */
@@ -63,7 +64,7 @@ function knock(p,q,nx,nz,speed){
   else sendBump(q.id,{t:'ev',k:'bump',id:q.id,by:p.id,x:+(-nx).toFixed(2),z:+(-nz).toFixed(2),v:+speed.toFixed(1)});
 }
 function take(p,q,nx,nz,speed){
-  var b=BUMP[G.mode],v=b.hit+b.run*speed;
+  var b=BUMP[G.mode],v=(b.hit+b.run*speed)*twistBump();
   p.bumpAt[q.id]=now();
   p.kx=nx*v;p.kz=nz*v;
   if(b.up&&p.grounded){p.vy=b.up;p.grounded=false;p.ride=null;p.off=1;}

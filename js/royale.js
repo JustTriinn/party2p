@@ -20,7 +20,9 @@ import {tracer,showItems,punchSwing} from './royale-look.js';
 import {flashHurt,flashHit,showDamage} from './royale-hud.js';
 import {botHurt,botPunch,botsHear,prepareBots} from './royale-bots.js';
 import {aimFrom} from './view.js';
-import {ATTACH,AKEYS,silenced,known,fits,onGun,times,fitFound,putOn,cleanAt,maskOf,maskAt,powerOf} from './attach.js';
+import {giftGun} from './twist.js';
+import {addDamage} from './stats.js';
+import {ATTACH,AKEYS,silenced,known,fits,onGun,times,fitFound,putOn,oneEach,cleanAt,maskOf,maskAt,powerOf} from './attach.js';
 
 /* dmg per bullet (pel bullets a shot), rate = seconds between shots.
    Damage by distance, see power(): `close` times dmg within pb metres, back to plain
@@ -34,15 +36,18 @@ export const GUNS={
   pistol: {name:'PISTOL', dmg:19,head:1.6,rate:.24,mag:12,res:24,rel:1.2,spr:1.0,aim:.35,mv:1.5,mva:.9,heat:.35,pel:1,close:1.15,pb:4,pe:9,near:14,far:42,fall:.4,zoom:58,kick:1.5,auto:false},
   shotgun:{name:'SHOTGUN',dmg:8, head:1.3,rate:.85,mag:5, res:10,rel:2.0,spr:4.2,aim:3.0,mv:1.4,mva:1.0,heat:0,  pel:8,close:1.1, pb:3,pe:7,near:7, far:20,fall:.15,zoom:60,kick:4.6,push:4.4,auto:false},
   rifle:  {name:'RIFLE',  dmg:14,head:1.5,rate:.12,mag:30,res:60,rel:1.8,spr:1.7,aim:.5, mv:2.4,mva:1.4,heat:.22,pel:1,close:1.15,pb:5,pe:11,near:22,far:65,fall:.5,zoom:50,kick:.8,auto:true},
-  sniper: {name:'SNIPER', dmg:40,head:1.875,rate:1.25,mag:4,res:8, rel:2.4,spr:3.0,aim:.03,mv:4.0,mva:2.6,heat:0, pel:1,close:2.55,pb:4,pe:8,near:45,far:110,fall:.75,zoom:20,kick:6,auto:false}
+  sniper: {name:'SNIPER', dmg:40,head:1.875,rate:1.25,mag:4,res:8, rel:2.4,spr:3.0,aim:.03,mv:4.0,mva:2.6,heat:0, pel:1,close:2.55,pb:4,pe:8,near:45,far:110,fall:.75,zoom:20,kick:6,auto:false},
+  battle: {name:'BATTLE RIFLE',dmg:24,head:1.23,rate:.3,mag:15,res:30,rel:2.2,spr:2.3,aim:.3,mv:2.8,mva:1.8,heat:.45,pel:1,close:1.1,pb:5,pe:11,near:32,far:85,fall:.6,zoom:42,kick:2.5,auto:true},
+  smg:    {name:'VORTEX', dmg:5, head:1.4,rate:.055,mag:45,res:135,rel:1.7,spr:1.1,aim:.7,mv:.9,mva:.7,heat:.05,pel:1,close:1.1,pb:4,pe:9,near:12,far:40,fall:.35,zoom:56,kick:.32,auto:true}
 };
-export const GKEYS=Object.keys(GUNS),FIST={dmg:22,rate:.5,reach:2.3};
+export const GKEYS=Object.keys(GUNS),FIST={dmg:22,rate:.3,reach:2.3};
 export const KITS_MAX=3,HEAL=50,HEAL_T=2,REVEAL_T=3,RANGE=150;
+const ASSIST_T=15;                          /* whoever hit them this many seconds before they went out gets an assist */
 /* how far each gun can be heard by players, in metres; it fades fast, see falloff() in ears.js */
-const EAR={pistol:75,shotgun:85,rifle:90,sniper:130},FIST_EAR=18;
+const EAR={pistol:75,shotgun:85,rifle:90,sniper:130,battle:125,smg:75},FIST_EAR=18;
 /* how far a shot carries, in metres: to players (0 = as in EAR) and to bots, who may come and look; and
    how long firing from a bush gives you away, in seconds. QUIET is with a silencer */
-const NOISE={ear:0,bots:45,reveal:REVEAL_T},QUIET={ear:32,bots:12,reveal:.8};
+const NOISE={ear:0,bots:45,reveal:REVEAL_T},QUIET={ear:60,bots:12,reveal:.8};
 var REACH=1.35,SWAP_REACH=2.1,
     GRAB=1.1,GRAB_T=.4,LAG=2.5;             /* E counts this much further than the tip shows, and this long before you get there; LAG = metres more for a guest, whose place the host hears late */
 export var items=[];                       /* loot on the ground: {i,t,x,y,z,m,s} */
@@ -50,7 +55,7 @@ var nextItem=1,nextNet=0;
 var hitAt={};                               /* where my last shot met each player, for the damage numbers */
 
 export function newKit(){
-  return {hp:100,slots:[null,null],cur:0,kits:0,shotT:0,relT:0,healT:0,reveal:0,kills:0,dealt:0,g:null,x:0,sc:{},shots:0,hurtT:9,zoneT:0,mv:0,heat:0};
+  return {hp:100,slots:[null,null],cur:0,kits:0,shotT:0,relT:0,healT:0,reveal:0,kills:0,helps:0,hitBy:{},dealt:0,g:null,x:0,sc:{},shots:0,hurtT:9,zoneT:0,mv:0,heat:0};
 }
 export function heldGun(p){return p&&p.r?p.r.slots[p.r.cur]:null;}
 /* ---- attachments, see attach.js ---- */
@@ -64,7 +69,8 @@ function showHeld(p){var s=heldGun(p);p.r.g=s?s.g:null;p.r.x=maskOf(s);}
 export function startRoyale(seed){
   loadMap(seed);A.loadGuns();G.zt=0;items=[];hitAt={};nextItem=1;nextNet=0;aiming=false;
   map.loot.forEach(function(l){items.push(makeItem(l.t,l.x,l.y,l.z));});
-  players.forEach(function(p){p.r=p.spec?null:newKit();p.rb=null;p.hid=false;standUp(p);});touch.crouch=false;
+  var gift=giftGun();                       /* a twist round: everyone has this one from the start */
+  players.forEach(function(p){p.r=p.spec?null:newKit();if(gift&&p.r)p.r.slots[0]={g:gift,m:GUNS[gift].mag,s:GUNS[gift].res};p.rb=null;p.hid=false;standUp(p);});touch.crouch=false;
   showItems(items);
 }
 function makeItem(t,x,y,z,m,s){
@@ -73,13 +79,13 @@ function makeItem(t,x,y,z,m,s){
 }
 /* everything a guest who joins mid-round has to know */
 export function royaleState(){
-  return {zt:G.zt,items:items,kits:Array.from(players.values()).filter(function(p){return p.r;}).map(function(p){return [p.id,Math.ceil(p.r.hp),p.r.g,p.r.x];})};
+  return {zt:G.zt,items:items,kits:Array.from(players.values()).filter(function(p){return p.r;}).map(function(p){return [p.id,Math.ceil(p.r.hp),p.r.g,p.r.x,p.r.kills,p.r.helps];})};
 }
 export function restoreRoyale(s){
   startRoyale(G.lavaSeed);
   if(!s)return;
   G.zt=+s.zt||0;items=(s.items||[]).filter(goodItem);showItems(items);
-  (s.kits||[]).forEach(function(k){var p=players.get(k[0]);if(p){p.r=newKit();p.r.hp=k[1];p.r.g=k[2];p.r.x=k[3]|0;}});
+  (s.kits||[]).forEach(function(k){var p=players.get(k[0]);if(p){p.r=newKit();p.r.hp=k[1];p.r.g=k[2];p.r.x=k[3]|0;p.r.kills=k[4]|0;p.r.helps=k[5]|0;}});
 }
 /* ---- the host changed: nobody but the old one knew what everyone carries. Players say it
    themselves when they come back (kit in 'hello'), a bot gets a fresh gun of the kind it held ---- */
@@ -94,7 +100,7 @@ export function takeKit(p,k){
     var s=k.s[i];if(!s||!Object.prototype.hasOwnProperty.call(GUNS,s.g))return null;
     return {g:s.g,m:count(s.m,GUNS[s.g].mag),s:count(s.s,GUNS[s.g].res*2),at:cleanAt(s.at,s.g)};
   });
-  r.cur=k.c?1:0;r.kits=count(k.n,KITS_MAX);r.shots=count(k.sh,1e6);
+  r.cur=k.c?1:0;r.kits=count(k.n,KITS_MAX);r.shots=count(k.sh,1e6);oneEach(r);
   r.sc={};AKEYS.forEach(function(s){if(k.x&&k.x[s])r.sc[s]=1;});
 }
 export function royaleTakeOver(){
@@ -192,7 +198,8 @@ export function shoot(p,yaw,pitch,aimed,miss){
   var r=p.r;if(!r||!p.alive||r.shotT>0||r.relT>0)return false;
   var s=heldGun(p),g=s?GUNS[s.g]:null;
   if(g&&s.m<=0){startReload(p);return false;}
-  r.shotT=g?rateOf(s):FIST.rate;r.healT=0;
+  /* the submachine gun fires faster than most screens draw: what a frame was late counts for the next shot */
+  r.shotT=g?rateOf(s)+(g.rate<.1?Math.max(r.shotT,-.04):0):FIST.rate;r.healT=0;
   var ox=p.x,oy=eyeY(p),oz=p.z,hits={},ends=[],i;
   var spr=spreadOf(p,aimed);
   for(i=0;i<(g?g.pel:1);i++){
@@ -238,7 +245,7 @@ function landShot(p,shot,hits){
     /* bots go easier on each other, so that there is someone left to meet */
     if(p.bot)dmg*=DIFFS[S.diff].roy.dmg*(q.bot?.25:1);
     var was=q.r.hp;
-    hurt(q,dmg,p,head>0,shot.g?'shot':'punch',push*(body+head));
+    hurt(q,dmg,p,head>0,shot.g?'shot':'punch',push*(body+head),g&&g.auto&&push>10);
     if(pow&&pow.leech&&p.alive)p.r.hp=Math.min(100,p.r.hp+pow.leech*(was-Math.max(0,q.r.hp)));
   });
 }
@@ -248,7 +255,7 @@ function shotFx(shot){
   if(p&&p.r){p.r.fired=1;if(bushAt(p.rx,p.rz))p.r.reveal=Math.max(p.r.reveal,noise.reveal);}
   function bang(){A.gun(shot.g,shot.q);}
   if(shot.id===(players.get(G.camTarget)||me()||{}).id)bang();
-  else soundAt(shot.o[0],shot.o[1],shot.o[2],g?noise.ear||EAR[shot.g]:FIST_EAR,bang,0,!!g);
+  else soundAt(shot.o[0],shot.o[1],shot.o[2],g?noise.ear||EAR[shot.g]:FIST_EAR,bang,0,g&&(shot.q?'hiss':'gun'));
   if(g)tracer(p,shot);else punchSwing(p);
   shot.e.forEach(function(e,i){
     if(e[3])burst(e[0],e[1]-.2,e[2],5,PAL.red,1.6,2.4);
@@ -260,22 +267,27 @@ function slideFx(p){
   burst(p.x,p.y+.1,p.z,7,'#cdbfa6',1.8,1.6);
   soundBy(p,22,function(){A.sfx('slide');});
 }
-/* host only. push = m/s to knock q back with, away from by */
-export function hurt(q,dmg,by,head,cause,push){
+/* host only. push = m/s to knock q back with, away from by; quick = from a gun that keeps firing: a hard throw is the
+   same, but with a lower hop and less of a jolt, or a few in a row would leave q helpless */
+export function hurt(q,dmg,by,head,cause,push,quick){
   if(G.ending>0||!q.alive||!q.r||G.phase!=='play')return;
   q.r.hp-=dmg;q.r.hurtT=0;
   if(cause!=='zone'){
     var d={id:q.id,by:by?by.id:null,a:Math.round(dmg),hp:Math.max(0,Math.ceil(q.r.hp)),hd:head?1:0};
     if(push&&by){
       var dx=q.x-by.x,dz=q.z-by.z,l=Math.hypot(dx,dz);
-      if(l>.01)d.push=[+(dx/l*push).toFixed(2),+(dz/l*push).toFixed(2)];
+      if(l>.01){d.push=[+(dx/l*push).toFixed(2),+(dz/l*push).toFixed(2)];if(quick)d.quick=1;}
     }
     netEvent('hurt',d);
   }
   if(by&&q.bot)botHurt(q,by);
   if(q.r.hp>0)return;
-  if(by&&by.r)by.r.kills++;
-  dropAll(q);eliminate(q,cause,by&&by.id);
+  dropAll(q);eliminate(q,cause,by&&by.id,helpers(q,by));
+}
+/* who else hurt q lately; also when the zone finished it */
+function helpers(q,by){
+  return Object.keys(q.r.hitBy).filter(function(id){
+    return players.has(id)&&id!==q.id&&!(by&&by.id===id)&&G.zt-q.r.hitBy[id]<=ASSIST_T;});
 }
 /* ---- loot ---- */
 function dropAll(p){
@@ -393,7 +405,7 @@ export function royaleFromGuest(p,d){
     if(s.m<=0||r.shotT>Math.max(rateOf(s)*.5,.2))return;
     s.m--;r.shotT=Math.max(0,r.shotT)+rateOf(s);
     if(s.m<=0)startReload(p);
-  }else{if(r.shotT>FIST.rate*.5)return;r.shotT=FIST.rate;}
+  }else{if(r.shotT>.2)return;r.shotT=Math.max(0,r.shotT)+FIST.rate;}
   r.healT=0;
   landShot(p,sh,d.h&&typeof d.h==='object'?d.h:{});
 }
@@ -437,7 +449,7 @@ var rec={up:0,side:0,owe:0,wait:0,last:null};
 function recoil(p,g,aim){
   var k=g.kick*(aim?.7:1)*(p.cr===1?.75:1)*(1+.5*p.r.heat)*(isTouch()?.6:1),s=heldGun(p);
   rec.up+=k*times(s,'kick');rec.wait=Math.min(g.rate,.16)+.05;
-  /* the rifle wanders from side to side, the others jump either way */
+  /* the rifles wander from side to side, the others jump either way */
   rec.side+=k*times(s,'sway')*(g.auto?.35*Math.sin(p.r.shots*.55)+rnd(-.2,.2):rnd(-.35,.35));
   if(g.kick>4)CAM.shake=Math.max(CAM.shake,.3*times(s,'kick'));
 }
@@ -470,13 +482,15 @@ export function royaleMe(dt){
   if(NET.role!=='host')kitTime(p,dt);
   showHeld(p);
   var down=(IN.fire||touch.fire)&&!typing()&&!G.paused&&G.phase==='play',s=heldGun(p);
-  /* only the rifle keeps firing while held; on touch, and with fists, everything does */
+  /* the two rifles and the submachine gun keep firing while held; on touch, and with fists, everything does */
   if(down&&(!trigger||isTouch()||!s||GUNS[s.g].auto)){
     var aim=aimZoom()>0,at=aimFrom(p,p.x,eyeY(p),p.z,CAM.yaw,CAM.pitch),yaw=at.yaw,pitch=at.pitch;
     if(isTouch()){var h=thumbHelp(p,yaw,pitch);yaw=h[0];pitch=h[1];}
     if(shoot(p,yaw,pitch,aim)){
       trigger=true;
       if(s)recoil(p,GUNS[s.g],aim);
+      /* at a low frame rate a very fast gun owes a second bullet in the same frame */
+      if(s&&GUNS[s.g].rate<.1&&s.m>0&&shoot(p,yaw,pitch,aim))recoil(p,GUNS[s.g],aim);
     }else if(s&&s.m<=0&&s.s<=0&&!trigger){A.sfx('empty');trigger=true;}
   }
   if(!down)trigger=false;
@@ -537,7 +551,7 @@ function partNews(t){
     var spare=armed&&r.slots.every(function(s){return !s||(s.at&&s.at.power!=null&&s.at.power!==t);});
     return c.name+': '+c.info.toLowerCase()+(spare?isTouch()?' (BAG to use it)':' (T to use it)':'');
   }
-  return 'Picked up: '+c.name.toLowerCase()+(use?isTouch()?', tap BAG to change':', T for inventory':armed?', does not fit your gun':', fits: '+c.on.join(', '));
+  return 'Picked up: '+c.name.toLowerCase()+(use?isTouch()?', tap BAG to change':', T for inventory':armed?', does not fit your gun':', fits: '+c.on.map(function(g){return GUNS[g].name.toLowerCase();}).join(', '));
 }
 export function royaleEvent(d){
   var p=players.get(d.id),i;
@@ -546,18 +560,21 @@ export function royaleEvent(d){
     case 'hurt':
       if(!p||!p.r)return;
       p.r.hp=d.hp;
+      if(d.by)p.r.hitBy[d.by]=G.zt;   /* kept by everyone: whoever is host next needs it */
       /* knocked back, on the machine that moves this player */
       if(d.push&&(p.id===ME||(p.bot&&NET.role==='host'))){
         p.kx=clamp(p.kx+(+d.push[0]||0),-40,40);p.kz=clamp(p.kz+(+d.push[1]||0),-40,40);
         var hard=Math.min(40,Math.hypot(+d.push[0]||0,+d.push[1]||0));
-        if(hard>10&&p.grounded){p.vy=hard*.14;p.grounded=false;}   /* off their feet for a moment */
+        if(hard>10&&p.grounded){p.vy=hard*(d.quick?.07:.14);p.grounded=false;}   /* off their feet for a moment */
         var share=hard/(GUNS.shotgun.push*GUNS.shotgun.pel);       /* 1 for a full blast */
+        if(d.quick)share*=.35;
         if(p.id===ME)aimPunch(32*share);else botPunch(p,share);
       }
       if(d.id===ME){flashHurt(players.get(d.by),d.a);CAM.shake=Math.max(CAM.shake,Math.min(.35,d.a/120));A.sfx('hurt');}
       else if(d.by===ME){
         A.sfx(d.hd?'headshot':'gunhit');
         var my=me();if(my&&my.r)my.r.dealt+=d.a;
+        addDamage(d.a);
         /* at the spot I hit, not where they are now: that could be behind a wall */
         if(hitAt[d.id])showDamage(d.id,d.a,d.hd,hitAt[d.id]);
       }
@@ -580,7 +597,7 @@ export function royaleEvent(d){
         return {g:s.g,m:s.m,s:s.s,at:Object.assign(cleanAt(s.at,s.g),w&&w.g===s.g?w.at:null)};
       });
       p.r.sc={};AKEYS.forEach(function(k){if(d.x&&d.x[k])p.r.sc[k]=1;});
-      p.r.cur=d.c?1:0;p.r.kits=d.n;p.r.hp=d.hp;
+      p.r.cur=d.c?1:0;p.r.kits=d.n;p.r.hp=d.hp;oneEach(p.r,mine);
       var s=heldGun(p);
       if(s&&had&&had.g===s.g)s.m=Math.max(0,s.m-late);else p.r.relT=0;
       if(s&&p.r.relT<=0&&s.m<=0)startReload(p);

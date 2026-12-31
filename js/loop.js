@@ -27,6 +27,7 @@ import {rocksTick,rocksDraw,rockMask} from './rocks.js';
 import {raceFx} from './race-look.js';
 import {crazeTick} from './craze.js';
 import {bestTick} from './bests.js';
+import {twistPace} from './twist.js';
 import {crazeFx} from './craze-look.js';
 import {royaleFx} from './royale-look.js';
 import {musicUpdate} from './music.js';
@@ -42,7 +43,7 @@ export function frame(){
   Post.render();
 }
 function tick(dt){
-  var soloPause=moving()||(G.paused&&NET.role==='host'&&NET.conns.size===0),gdt=dt*DIFFS[S.diff].tempo;
+  var soloPause=moving()||(G.paused&&NET.role==='host'&&NET.conns.size===0),gdt=dt*DIFFS[S.diff].tempo*twistPace();
   if(NET.role==='guest'){
     /* netShutdown() flips role to 'off', so this branch only runs while a peer id is
        reserved and an attempt is really in flight — never after a handled failure. */

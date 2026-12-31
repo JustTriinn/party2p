@@ -12,6 +12,7 @@ import {resolveSpectate,spectateList} from './spectate.js';
 import {raceOrder,raceLeft,timeText,tookSwim} from './race.js';
 import {roundCoins,matchCoins,newMatch,rateText,winBonus,COIN_TIE} from './coins.js';
 import {shopLeft} from './shop.js';
+import {prizeReset} from './prizes.js';
 import {quickDone} from './quick.js';
 import {hasRock} from './rocks.js';
 import {helpHud} from './help.js';
@@ -21,11 +22,14 @@ import {tagUnder,blastHits} from './potato-map.js';
 import {crazeHud} from './craze.js';
 import {showBests,showRoundBest} from './bests.js';
 import {buildNews} from './changelog.js';
+import {showGoals,showRoundGoal,goalsHud,goalNote} from './goals.js';
+import {showStats,hasKda} from './stats.js';
 import {royaleHud} from './royale-hud.js';
 import {promote,handOff} from './handover.js';
+import {setTwist,twistName,twistText} from './twist.js';
 
-export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',setBack:'menu',setPane:'paneGame',shopBack:'menu'};
-var SCREENS=['menu','news','quick','howto','join','servers','lobby','results','podium','pause','settings','shop'];
+export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',setBack:'menu',setPane:'paneGame',shopBack:'menu',goalBack:'menu'};
+var SCREENS=['menu','news','stats','goals','quick','howto','join','servers','lobby','results','podium','pause','settings','shop'];
 /* A PAL colour as its CSS variable, so the menus show their muted version of it */
 export function tone(col){for(var k in PAL)if(PAL[k]===col)return 'var(--'+k+')';return col;}
 export function showScreen(name){
@@ -35,11 +39,14 @@ export function showScreen(name){
   $('hud').classList.toggle('on',hudOn);
   if(name!=='shop')shopLeft();
   $('coinChip').disabled=['menu','lobby'].indexOf(name)<0;
+  $('goalChip').hidden=$('coinChip').disabled;
   $('chatwrap').classList.toggle('on',hudOn||['lobby','results','podium'].indexOf(name)>=0);
   $('scoreboard').classList.remove('on');
   if(!hudOn)$('deadBanner').classList.remove('on');
   if(name==='menu')showBests();
   if(name==='news')buildNews();
+  if(name==='stats')showStats();
+  if(['menu','lobby','goals'].indexOf(name)>=0)showGoals();
   if(name==='results')buildResults();
   if(name==='podium')buildPodium();
   if(name==='lobby')refreshLobby();
@@ -83,9 +90,10 @@ export function roundTitle(){
   $('modeTitle').dataset.mode=G.mode;
   $('mtRound').textContent='ROUND '+(G.ridx+1)+'/'+G.order.length;$('mtName').textContent=MODES[G.mode].name;
   $('mtBy').textContent=MODES[G.mode].by?'Suggested by '+MODES[G.mode].by:'';
+  $('mtTwist').textContent=twistName();$('mtSay').textContent=twistText();
 }
-export function toast(msg,col){
-  var t=el('div','toast',msg);t.style.color=tone(col||PAL.ink);
+export function toast(msg,col,cls){
+  var t=el('div','toast'+(cls?' '+cls:''),msg);t.style.color=tone(col||PAL.ink);
   $('toasts').appendChild(t);
   setTimeout(function(){t.classList.add('out');setTimeout(function(){t.remove();},320);},4200);
   var l=$('toasts');while(l.children.length>5)l.firstChild.remove();
@@ -119,6 +127,7 @@ export function refreshLobby(){
     :'';
   $('pcount').textContent='· '+players.size+'/'+MAXP;
   $('chaosTag').hidden=!isChaos();
+  goalNote(players.size);
   $('fpsNote').hidden=players.size<8;   /* every Chaos lobby, and a big one of real players */
   light($('lobbySeg'),'l',isChaos()?'chaos':'normal');
   var r=$('roster');r.innerHTML='';
@@ -144,7 +153,7 @@ export function refreshLobby(){
   });
   var bots=Array.from(players.values()).filter(function(q){return q.bot;}).length;
   $('botsVal').textContent=bots;$('roundsVal').textContent=S.rounds;
-  light($('diffSeg'),'d',S.diff);
+  light($('diffSeg'),'d',S.diff);light($('twistSeg'),'t',S.twists?1:0);
   var all=allModes();
   Array.from($('modePicks').children).forEach(function(b){
     b.classList.toggle('on',!all&&S.order.indexOf(b.dataset.mode)>=0);});
@@ -165,12 +174,12 @@ export function refreshLobby(){
     $('btnReady').className='btn wide '+(p.ready?'a':'v');}
   Array.from($('swatches').children).forEach(function(b,i){b.classList.toggle('on',PCOLS[i]===S.col);});
   $('guestSummary').innerHTML='Difficulty <b style="color:var(--magenta)">'+S.diff+'</b> · Rounds <b style="color:var(--cyan)">'+S.rounds+
-    '</b> · Bots <b style="color:var(--violet)">'+bots+'</b> · Lobby <b style="color:var(--red)">'+(isChaos()?'chaos':'normal')+'</b> · <b style="color:var(--amber)">'+rate+'</b><br>Rotation: '+names.join(' → ');
+    '</b> · Bots <b style="color:var(--violet)">'+bots+'</b> · Lobby <b style="color:var(--red)">'+(isChaos()?'chaos':'normal')+'</b> · Twists <b style="color:var(--cyan)">'+(S.twists?'on':'off')+'</b> · <b style="color:var(--amber)">'+rate+'</b><br>Rotation: '+names.join(' → ');
   updateNetChip();
   if(G.screen==='lobby')fitScreen();
 }
-/* SERVER SELECTOR list, from the live directory: a party that fills up, goes code-only or
-   starts a round disappears on the next update. Rows are kept and updated in place, never
+/* SERVER SELECTOR list, from the live directory: a party that fills up or goes code-only
+   disappears on the next update. Rows are kept and updated in place, never
    rebuilt, so an update between press and release cannot swallow a click on JOIN.
    Names come from strangers: only ever as text. state: '', 'looking' or 'offline'. */
 var srvRows=new Map();
@@ -178,6 +187,7 @@ function serverRow(code,onJoin){
   var r=el('div','row srv'),who=r.appendChild(el('div','who')),b=el('button','btn sm c','JOIN');
   r.nm=who.appendChild(el('div','nm'));
   var line=who.appendChild(el('div','info'));
+  r.live=line.appendChild(el('span','tag live','IN A MATCH'));
   r.diff=line.appendChild(el('span','tag host'));r.diff.title='Difficulty';
   r.info=line.appendChild(el('span'));
   r.n=r.appendChild(el('span','num'));
@@ -194,7 +204,10 @@ export function renderServers(list,onJoin,state){
     if(!r)srvRows.set(p.code,r=serverRow(p.code,onJoin));
     seen.add(p.code);
     r.nm.textContent=p.name+"'s party";
-    r.info.textContent=[has(MODES,p.mode)?'Starts with '+MODES[p.mode].name:'',p.rounds?count(p.rounds,'round'):'',
+    var on=p.round>0,mode=has(MODES,p.mode)?MODES[p.mode].name:'';
+    r.live.hidden=!on;r.live.title=p.round<p.rounds?'You play from the next round':'You play in the next match';
+    r.info.textContent=[!mode?'':on?mode:'Starts with '+mode,
+      on?(p.round<p.rounds?'Round '+p.round+' of '+p.rounds:'Last round'):p.rounds?count(p.rounds,'round'):'',
       p.rounds?count(p.bots,'bot'):'',p.chaos?'Chaos lobby':''].filter(Boolean).join(' · ');   /* older hosts send no rounds or bots */
     r.diff.hidden=!has(DIFFS,p.diff);r.diff.textContent=p.diff.toUpperCase();
     r.n.textContent=p.n+'/'+MAXP;r.n.title=count(p.n,'player')+', room for '+(MAXP-p.n)+' more';
@@ -204,7 +217,7 @@ export function renderServers(list,onJoin,state){
   $('srvStatus').textContent=list.length?count(list.length,'server')+' open. The list updates by itself.':
     state==='looking'?'Looking for servers…':
     state==='offline'?"Can't reach the server list right now. Trying again…":
-    'No open servers right now. A lobby shows here while it is PUBLIC, has room and is not in a match. Host one yourself and others can find you.';
+    'No open servers right now. A party shows here while it is PUBLIC and has room. Host one yourself and others can find you.';
   if(was!==srvRows.size&&G.screen==='servers')fitScreen();
 }
 function coinTag(n){var c=el('span','coins','+'+n);c.prepend(el('i','coin'));c.title=n+' coins earned';return c;}
@@ -214,9 +227,15 @@ function digits(hex){
   var n=parseInt(hex.slice(1),16);
   return (n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>105?'#0b0620':'#ffffff';
 }
+/* K 3  D 1  A 2; null leaves one out */
+function kda(v){
+  var c=el('div','kda');
+  v.forEach(function(n,i){if(n===null)return;var s=el('span',null,'KDA'[i]+' ');s.title=['Knockouts','Deaths','Assists'][i];s.appendChild(el('b',null,n));c.appendChild(s);});
+  return c;
+}
 export function buildResults(){
   $('resTitle').textContent='Round '+(G.ridx+1)+' results · '+MODES[G.mode].name;
-  $('resSub').textContent=MODES[G.mode].tag;showRoundBest(UI.resRows);
+  $('resSub').textContent=G.twist?'Twist round: '+twistName().toLowerCase()+'. '+twistText()+'.':MODES[G.mode].tag;showRoundBest(UI.resRows);showRoundGoal();
   var box=$('resRows');box.innerHTML='';
   box.classList.toggle('many',UI.resRows.length>10);
   UI.resRows.forEach(function(r,i){
@@ -227,6 +246,7 @@ export function buildResults(){
     row.appendChild(md);
     row.appendChild(el('div','nm',(p?p.name:r[0])+(r[0]===ME?' (you)':'')));
     if(r[4]>=0&&r[4]!=null)row.appendChild(el('div','tot time',timeText(r[4])));
+    if(G.mode==='royale'&&p&&p.r)row.appendChild(kda([p.r.kills,null,p.r.helps]));
     if(roundCoins(r[0]))row.appendChild(coinTag(roundCoins(r[0])));
     row.appendChild(el('div','pts','+'+r[2]));
     row.appendChild(el('div','tot',r[3]+' pts'));
@@ -337,11 +357,11 @@ function ordinal(n){return n+(n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10==
 var calm=matchMedia('(prefers-reduced-motion:reduce)');
 export function updateHUD(){
   var m=MODES[G.mode],roy=royaleHud(IN.dtGlobal);
-  helpHud();
+  helpHud();goalsHud(IN.dtGlobal);
   var rock=hasRock();
   $('ui').classList.toggle('rocky',rock);setText($('fireBtn'),rock?'THROW':G.mode==='hill'?'SHOVE':roy&&roy.fists?'PUNCH':'FIRE');
   $('ui').classList.toggle('koth',G.mode==='hill');$('fireBtn').classList.toggle('wait',G.mode==='hill'&&!!me()&&me().shT>0);
-  setText($('hMode'),'ROUND '+(G.ridx+1)+'/'+Math.max(1,G.order.length)+' · '+m.name);
+  setText($('hMode'),'ROUND '+(G.ridx+1)+'/'+Math.max(1,G.order.length)+' · '+m.name+(G.twist?' · '+twistName():''));
   setStyle($('hMode'),'color',m.col);
   $('ui').classList.toggle('titled',G.phase==='countdown');
   var t=Math.max(0,G.timer),tEl=$('hTimer');
@@ -426,9 +446,11 @@ export function updateHUD(){
   if($('scoreboard').classList.contains('on')){
     /* rows are kept between frames: a new row fades in, so new ones every frame stay invisible */
     var fs=$('fsRows');fs.classList.toggle('many',ranked.length>10);
-    if(fs.childElementCount!==ranked.length){
+    var kd=hasKda();
+    if($('scoreboard').classList.toggle('kd',kd)!==fs.kd||fs.childElementCount!==ranked.length){
+      fs.kd=kd;
       fs.innerHTML='';
-      ranked.forEach(function(){var r=el('div','resrow');r.append(el('div','medal'),el('div','nm'),el('div','tot'));fs.appendChild(r);});
+      ranked.forEach(function(){var r=el('div','resrow');r.append(el('div','medal'),el('div','nm'),el('div','tot'));if(kd)r.insertBefore(kda([0,0,0]),r.lastChild);fs.appendChild(r);});
     }
     ranked.forEach(function(q,i){
       var r=fs.children[i];
@@ -436,7 +458,8 @@ export function updateHUD(){
       setStyle(r.children[0],'background',q.col);setStyle(r.children[0],'color',digits(q.col));
       setText(r.children[0],'#'+(i+1));
       setText(r.children[1],q.name+(q.id===ME?' (you)':''));
-      setText(r.children[2],q.score+' pts');
+      setText(r.lastChild,q.score+' pts');
+      if(kd)q.kda.forEach(function(n,j){setText(r.children[2].children[j].lastChild,String(n));});
     });
   }
   updateDeadBanner(p);
@@ -457,8 +480,9 @@ export function leaveToMenu(){
   netShutdown();goMenu();
 }
 export function goMenu(){
+  setTwist('');
   quickDone();
-  newMatch();   /* the next match may be one we join halfway, without a start event */
+  prizeReset();newMatch();   /* the next match may be one we join halfway, without a start event */
   G.phase='menu';G.mode='tag';G.paused=false;G.holder=null;G.camTarget=null;G.deadCause='';G.spectateId=null;
   destroyAllAvatars();players.clear();
   buildArena('tag');makeBeans();showScreen('menu');

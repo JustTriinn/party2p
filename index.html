@@ -24,6 +24,7 @@
     <div class="brandmark pe"><span class="branddot"></span>PARTY2P</div>
     <div class="spacer"></div>
     <div class="chip" id="fpsChip" hidden></div>
+    <button class="chip pe" id="goalChip">GOALS <b id="goalVal"></b></button>
     <button class="chip pe" id="coinChip"><i class="coin"></i><b id="coinVal">0</b><span>SHOP</span></button>
     <div class="chip pe" id="netChip">offline</div>
     <button class="btn sm ghost pe" id="fsBtn" aria-label="Full screen" hidden><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
@@ -35,14 +36,14 @@
       <h1 class="title" aria-label="Party2p"><svg viewBox="0 0 428.3 126" aria-hidden="true"><path fill="currentColor" d="M2.4 113V13H28.9Q37.1 13 42 16.7Q46.9 20.4 49 27.2Q51.1 34 51.1 43.5Q51.1 52.5 49.3 59.3Q47.5 66 43 69.7Q38.5 73.4 30.2 73.4H22.1V113ZM22.1 55.4H23.2Q28.8 55.4 30 52.3Q31.3 49.2 31.3 43.1Q31.3 37.4 30.1 34.3Q28.9 31.2 24.3 31.2H22.1ZM58.6 113 68.3 13H102.2L111.7 113H92.8L91.4 96.9H79.3L78.1 113ZM80.8 80.9H89.8L85.5 30H84.6ZM121.9 113V13H152.5Q160.2 13 164.1 16.5Q168 20 169.4 26.3Q170.7 32.5 170.7 41Q170.7 49.2 168.6 54.1Q166.6 59 160.8 60.8Q165.5 61.8 167.4 65.5Q169.4 69.2 169.4 75.2V113H149.6V73.9Q149.6 69.5 147.8 68.4Q146.1 67.4 142.1 67.4V113ZM142.2 50H147Q151.2 50 151.2 41Q151.2 35.2 150.3 33.3Q149.4 31.5 146.9 31.5H142.2ZM189.9 113V32.2H178V13H221.8V32.2H209.9V113ZM243.4 113V80.1L227.5 13H247.3L252.9 46.9L258.4 13H278.2L262.3 80.1V113Z"/><path class="lgbox" d="M287.8 0H428.3V126H287.8z"/><path class="lgcut" d="M304.4 113V108.2Q304.4 100.8 306.7 94.8Q309 88.9 312.6 83.8Q316.2 78.7 320.3 73.9Q324.2 69.1 327.7 64.1Q331.3 59 333.5 53.1Q335.8 47.3 335.8 39.9Q335.8 36.4 334.7 33.9Q333.7 31.4 330.4 31.4Q325.4 31.4 325.4 40.3V52.5H304.4Q304.3 51.2 304.2 49.5Q304.1 47.9 304.1 46.4Q304.1 35.6 306.4 28Q308.7 20.5 314.4 16.6Q320.2 12.6 330.7 12.6Q343.1 12.6 350 19.6Q356.9 26.6 356.9 39.5Q356.9 48.3 354.6 55Q352.4 61.6 348.6 67Q344.9 72.4 340.4 77.8Q337.2 81.6 334.2 85.6Q331.2 89.6 329 94.1H356.2V113ZM366.8 113V13H393.2Q401.5 13 406.3 16.7Q411.2 20.4 413.3 27.2Q415.4 34 415.4 43.5Q415.4 52.5 413.6 59.3Q411.9 66 407.4 69.7Q402.8 73.4 394.5 73.4H386.4V113ZM386.4 55.4H387.6Q393.1 55.4 394.4 52.3Q395.6 49.2 395.6 43.1Q395.6 37.4 394.4 34.3Q393.2 31.2 388.6 31.2H386.4Z"/></svg></h1>
       <p class="sub">A first-person party arena you can host in one click — peer-to-peer, no servers, no accounts.</p>
       <div class="modechips">
-        <span class="mchip" data-mode="tile"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="8" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="19" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="30" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="5" y="16" width="38" height="13" rx="1.5"/><path d="M10 18.5h8v2.5h-2.7v5.5h-2.6V21H10zM19.5 18.5h2.5l4 4.5v-4.5h2.5v8H26l-4-4.5v4.5h-2.5zM30 18.5h8v2.5h-2.7v5.5h-2.6V21H30z" fill="var(--well)"/><path d="M24 10c0-5 3-6 8-6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="34" cy="4" r="3"/></svg>TNT RUN</span>
-        <span class="mchip" data-mode="freeze"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="15" y="1" width="18" height="34" rx="5" opacity=".45"/><circle cx="24" cy="8" r="4.5"/><circle cx="24" cy="18" r="4" fill="var(--well)"/><circle cx="24" cy="28" r="4" fill="var(--well)"/></svg>RED LIGHT</span>
-        <span class="mchip" data-mode="tag"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><path d="M5 24c-1-7 4-12 11-13 5-1 8 1 13-1 8-2 15 3 15 11 0 7-6 12-13 12-5 0-7 2-13 2-7 0-12-4-13-11z"/><g fill="var(--well)"><ellipse cx="15" cy="19" rx="2.6" ry="1.7" transform="rotate(-20 15 19)"/><ellipse cx="27" cy="23" rx="2.6" ry="1.7"/><ellipse cx="36" cy="17" rx="2.6" ry="1.7" transform="rotate(25 36 17)"/><circle cx="18" cy="28" r="1.5"/></g><path d="M17 8c-2-2 2-4 0-6M25 7c-2-2 2-4 0-6M33 7c-2-2 2-4 0-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity=".5"/></svg>HOT POTATO</span>
-        <span class="mchip" data-mode="lava"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="5" y="20" width="13" height="4" rx="1.5"/><rect x="18" y="12" width="13" height="4" rx="1.5"/><rect x="31" y="4" width="13" height="4" rx="1.5"/><path d="M2 30c4-4 7-4 11 0s7 4 11 0 7-4 11 0 7 4 11 0v6H2z" opacity=".6"/></svg>FLOOR IS LAVA</span>
-        <span class="mchip" data-mode="race"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="9" y="1" width="3" height="35" rx="1.5"/><path d="M12 3h27v19H12z" opacity=".5"/><path d="M12 3h6.75v6.33H12zM25.5 3h6.75v6.33H25.5zM18.75 9.33h6.75v6.34h-6.75zM32.25 9.33H39v6.34h-6.75zM12 15.67h6.75V22H12zM25.5 15.67h6.75V22H25.5z"/><path d="M19 32h20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".5"/></svg>MAD DASH</span>
-        <span class="mchip" data-mode="craze"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="6" y="1" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="15" y="1" width="7.5" height="7.5" rx="1.5"/><rect x="24" y="1" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="33" y="1" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="6" y="10" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="15" y="10" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="24" y="10" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="33" y="10" width="7.5" height="7.5" rx="1.5"/><rect x="6" y="19" width="7.5" height="7.5" rx="1.5"/><rect x="15" y="19" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="24" y="19" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="33" y="19" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="6" y="28" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="15" y="28" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="24" y="28" width="7.5" height="7.5" rx="1.5"/><rect x="33" y="28" width="7.5" height="7.5" rx="1.5" opacity=".4"/></svg>COLOR CRAZE</span>
-        <span class="mchip" data-mode="hill"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><path d="M1 36C10 35 13 22 24 22s14 13 23 14z" opacity=".5"/><path d="M13 19 10.5 5l7.5 5L24 1l6 9 7.5-5L35 19z"/><rect x="13" y="20.5" width="22" height="3" rx="1"/></svg>KING OF THE HILL</span>
-        <span class="mchip" data-mode="royale"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><circle cx="24" cy="18" r="13.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M22.5 0h3v9h-3zM22.5 27h3v9h-3zM5 16.5h10v3H5zM33 16.5h10v3H33z"/><rect x="19" y="10.5" width="10" height="15" rx="5" opacity=".5"/><circle cx="22" cy="15" r="1.3" fill="var(--well)"/><circle cx="26" cy="15" r="1.3" fill="var(--well)"/></svg>LAST MAN STANDING</span>
+        <button class="mchip" data-mode="tile"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="8" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="19" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="30" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="5" y="16" width="38" height="13" rx="1.5"/><path d="M10 18.5h8v2.5h-2.7v5.5h-2.6V21H10zM19.5 18.5h2.5l4 4.5v-4.5h2.5v8H26l-4-4.5v4.5h-2.5zM30 18.5h8v2.5h-2.7v5.5h-2.6V21H30z" fill="var(--well)"/><path d="M24 10c0-5 3-6 8-6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="34" cy="4" r="3"/></svg>TNT RUN</button>
+        <button class="mchip" data-mode="freeze"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="15" y="1" width="18" height="34" rx="5" opacity=".45"/><circle cx="24" cy="8" r="4.5"/><circle cx="24" cy="18" r="4" fill="var(--well)"/><circle cx="24" cy="28" r="4" fill="var(--well)"/></svg>RED LIGHT</button>
+        <button class="mchip" data-mode="tag"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><path d="M5 24c-1-7 4-12 11-13 5-1 8 1 13-1 8-2 15 3 15 11 0 7-6 12-13 12-5 0-7 2-13 2-7 0-12-4-13-11z"/><g fill="var(--well)"><ellipse cx="15" cy="19" rx="2.6" ry="1.7" transform="rotate(-20 15 19)"/><ellipse cx="27" cy="23" rx="2.6" ry="1.7"/><ellipse cx="36" cy="17" rx="2.6" ry="1.7" transform="rotate(25 36 17)"/><circle cx="18" cy="28" r="1.5"/></g><path d="M17 8c-2-2 2-4 0-6M25 7c-2-2 2-4 0-6M33 7c-2-2 2-4 0-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity=".5"/></svg>HOT POTATO</button>
+        <button class="mchip" data-mode="lava"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="5" y="20" width="13" height="4" rx="1.5"/><rect x="18" y="12" width="13" height="4" rx="1.5"/><rect x="31" y="4" width="13" height="4" rx="1.5"/><path d="M2 30c4-4 7-4 11 0s7 4 11 0 7-4 11 0 7 4 11 0v6H2z" opacity=".6"/></svg>FLOOR IS LAVA</button>
+        <button class="mchip" data-mode="race"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="9" y="1" width="3" height="35" rx="1.5"/><path d="M12 3h27v19H12z" opacity=".5"/><path d="M12 3h6.75v6.33H12zM25.5 3h6.75v6.33H25.5zM18.75 9.33h6.75v6.34h-6.75zM32.25 9.33H39v6.34h-6.75zM12 15.67h6.75V22H12zM25.5 15.67h6.75V22H25.5z"/><path d="M19 32h20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".5"/></svg>MAD DASH</button>
+        <button class="mchip" data-mode="craze"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="6" y="1" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="15" y="1" width="7.5" height="7.5" rx="1.5"/><rect x="24" y="1" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="33" y="1" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="6" y="10" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="15" y="10" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="24" y="10" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="33" y="10" width="7.5" height="7.5" rx="1.5"/><rect x="6" y="19" width="7.5" height="7.5" rx="1.5"/><rect x="15" y="19" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="24" y="19" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="33" y="19" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="6" y="28" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="15" y="28" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="24" y="28" width="7.5" height="7.5" rx="1.5"/><rect x="33" y="28" width="7.5" height="7.5" rx="1.5" opacity=".4"/></svg>COLOR CRAZE</button>
+        <button class="mchip" data-mode="hill"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><path d="M1 36C10 35 13 22 24 22s14 13 23 14z" opacity=".5"/><path d="M13 19 10.5 5l7.5 5L24 1l6 9 7.5-5L35 19z"/><rect x="13" y="20.5" width="22" height="3" rx="1"/></svg>KING OF THE HILL</button>
+        <button class="mchip" data-mode="royale"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><circle cx="24" cy="18" r="13.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M22.5 0h3v9h-3zM22.5 27h3v9h-3zM5 16.5h10v3H5zM33 16.5h10v3H33z"/><rect x="19" y="10.5" width="10" height="15" rx="5" opacity=".5"/><circle cx="22" cy="15" r="1.3" fill="var(--well)"/><circle cx="26" cy="15" r="1.3" fill="var(--well)"/></svg>LAST MAN STANDING</button>
       </div>
       <div class="menu-grid">
         <button class="btn p wide" id="btnQuick">QUICK PLAY</button>
@@ -50,6 +51,7 @@
         <button class="btn c wide" id="btnHost">HOST A PARTY</button>
         <button class="btn a wide" id="btnJoin">JOIN WITH CODE</button>
         <button class="btn v wide" id="btnServers">SERVER SELECTOR</button>
+        <button class="btn ghost wide" id="btnGoals">GOALS</button>
         <button class="btn ghost wide" id="btnShop">SHOP</button>
         <button class="btn ghost wide" id="btnHow">HOW TO PLAY</button>
         <button class="btn ghost wide" id="btnSettings">SETTINGS</button>
@@ -62,7 +64,7 @@
   <section class="screen" id="scr-howto">
     <div class="card pe">
       <h2>How to play</h2>
-      <p class="sub" style="text-align:left;margin:0">Short rounds, one champion. Points each round: <b style="color:var(--amber)">1st +5</b> · <b style="color:var(--cyan)">2nd +3</b> · <b style="color:var(--magenta)">3rd +2</b> · everyone else +1. You also earn coins: <b style="color:var(--amber)">25, 15, 10</b> or <b style="color:var(--amber)">5</b> by place each round, and <b style="color:var(--amber)">50</b> for winning the party, or half if you tie for first. That one needs another real player in the party. Real players, more modes and a harder difficulty, which is also a faster game, all pay more, and the lobby shows the total. Spend them on clothes in the shop.</p>
+      <p class="sub" style="text-align:left;margin:0">Short rounds, one champion. Points each round: <b style="color:var(--amber)">1st +5</b> · <b style="color:var(--cyan)">2nd +3</b> · <b style="color:var(--magenta)">3rd +2</b> · everyone else +1. You also earn coins: <b style="color:var(--amber)">25, 15, 10</b> or <b style="color:var(--amber)">5</b> by place each round, and <b style="color:var(--amber)">50</b> for winning the party, or half if you tie for first. That one needs another real player in the party. Real players, more modes and a harder difficulty, which is also a faster game, all pay more, and the lobby shows the total. Spend them on clothes in the shop. Some clothes there are <b style="color:var(--amber)">prizes</b>: they can only be won. Now and then a round has a <b style="color:var(--amber)">twist</b>, such as low gravity, thick fog or double points. It is named before the round starts.</p>
       <div class="howgrid">
         <div class="howcard" data-mode="tile"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="8" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="19" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="30" y="10" width="10" height="25" rx="2" opacity=".5"/><rect x="5" y="16" width="38" height="13" rx="1.5"/><path d="M10 18.5h8v2.5h-2.7v5.5h-2.6V21H10zM19.5 18.5h2.5l4 4.5v-4.5h2.5v8H26l-4-4.5v4.5h-2.5zM30 18.5h8v2.5h-2.7v5.5h-2.6V21H30z" fill="var(--well)"/><path d="M24 10c0-5 3-6 8-6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="34" cy="4" r="3"/></svg><h4>TNT RUN</h4><p>The <b>first step</b> on a tile cracks it, and a moment later it <b>falls</b>, whether you are still on it or not. Keep moving, cut off rivals, and don't be the last one over the void. With 12 seconds left, <b>sudden death</b> deletes tiles at random.</p></div>
         <div class="howcard" data-mode="freeze"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="15" y="1" width="18" height="34" rx="5" opacity=".45"/><circle cx="24" cy="8" r="4.5"/><circle cx="24" cy="18" r="4" fill="var(--well)"/><circle cx="24" cy="28" r="4" fill="var(--well)"/></svg><h4>RED LIGHT</h4><p>Run while the statue looks away and the lights are <b style="color:var(--acid)">green</b>. When it turns and they go <b style="color:var(--red)">red</b>, freeze: any step on red is an elimination. The course is <b>shuffled every round</b>. Fall in the water and you restart from the last gate, so never jump on amber.</p></div>
@@ -71,7 +73,7 @@
         <div class="howcard" data-mode="race"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="9" y="1" width="3" height="35" rx="1.5"/><path d="M12 3h27v19H12z" opacity=".5"/><path d="M12 3h6.75v6.33H12zM25.5 3h6.75v6.33H25.5zM18.75 9.33h6.75v6.34h-6.75zM32.25 9.33H39v6.34h-6.75zM12 15.67h6.75V22H12zM25.5 15.67h6.75V22H25.5z"/><path d="M19 32h20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".5"/></svg><h4>MAD DASH</h4><p>An obstacle race, <b>shuffled every round</b>. Pink <b>spinning bars</b> fling you off the course, so hop them. Yellow <b>platforms</b> carry you across. Fall in the water and you are back at the <b>start</b>. You have <b>2:30</b>, and once somebody finishes the rest get <b>1 minute</b>. Too late is a <b style="color:var(--red)">DNF</b>: no points.</p></div>
         <div class="howcard" data-mode="craze"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="6" y="1" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="15" y="1" width="7.5" height="7.5" rx="1.5"/><rect x="24" y="1" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="33" y="1" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="6" y="10" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="15" y="10" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="24" y="10" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="33" y="10" width="7.5" height="7.5" rx="1.5"/><rect x="6" y="19" width="7.5" height="7.5" rx="1.5"/><rect x="15" y="19" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="24" y="19" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="33" y="19" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="6" y="28" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="15" y="28" width="7.5" height="7.5" rx="1.5" opacity=".4"/><rect x="24" y="28" width="7.5" height="7.5" rx="1.5"/><rect x="33" y="28" width="7.5" height="7.5" rx="1.5" opacity=".4"/></svg><h4>COLOR CRAZE</h4><p>The floor is <b>16 squares</b>, four of each color. A <b>color pops up</b> on the screen: get to one of its squares in time, because <b>all the others drop</b>. Then they come back with the colors <b>shuffled</b> and <b>less and less time</b> on every floor. The <b>ring</b> around your feet grows every floor: when two rings meet, you <b>knock each other away</b>. The last one standing wins. <b>Suggested by Tiss.</b></p></div>
         <div class="howcard" data-mode="hill"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><path d="M1 36C10 35 13 22 24 22s14 13 23 14z" opacity=".5"/><path d="M13 19 10.5 5l7.5 5L24 1l6 9 7.5-5L35 19z"/><rect x="13" y="20.5" width="22" height="3" rx="1"/></svg><h4>KING OF THE HILL</h4><p>One hill, one <b style="color:var(--amber)">crown</b>. Whoever has stood on the stone top the longest is king, and only the king's seconds count. <b>Shove</b> people off with a <b>click</b> or <b>F</b> (SHOVE on a phone), or run into them. Orange <b>pads</b> throw you up the hill. First to <b>25 seconds</b> as king wins, or the most after <b>2:00</b>. Falling in the sea only costs you time.</p></div>
-        <div class="howcard" data-mode="royale"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><circle cx="24" cy="18" r="13.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M22.5 0h3v9h-3zM22.5 27h3v9h-3zM5 16.5h10v3H5zM33 16.5h10v3H33z"/><rect x="19" y="10.5" width="10" height="15" rx="5" opacity=".5"/><circle cx="22" cy="15" r="1.3" fill="var(--well)"/><circle cx="26" cy="15" r="1.3" fill="var(--well)"/></svg><h4>LAST MAN STANDING</h4><p>One life on a big island. Everyone starts with bare fists: <b>pick up guns</b>, ammo and medkits, with the best loot in the houses. <b>Scopes</b> you find zoom in when you aim: red dot, 3x or 6x. Your <b>inventory</b> (T, or BAG on a phone) puts them on your guns, together with the grips and lasers you find. <b>Powerups</b> change how a gun works: heavy shot, knockback, rapid fire or leech, each at a price, one per gun. <b>Bushes hide you</b> until you shoot, then you glow red. Players drop everything when they die. The <b style="color:var(--magenta)">zone</b> never stops shrinking and hurts anyone outside it, houses included.</p></div>
+        <div class="howcard" data-mode="royale"><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><circle cx="24" cy="18" r="13.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M22.5 0h3v9h-3zM22.5 27h3v9h-3zM5 16.5h10v3H5zM33 16.5h10v3H33z"/><rect x="19" y="10.5" width="10" height="15" rx="5" opacity=".5"/><circle cx="22" cy="15" r="1.3" fill="var(--well)"/><circle cx="26" cy="15" r="1.3" fill="var(--well)"/></svg><h4>LAST MAN STANDING</h4><p>One life on a big island. Everyone starts with bare fists: <b>pick up guns</b>, ammo and medkits, with the best loot in the houses. <b>Scopes</b> you find zoom in when you aim: red dot, 3x or 6x. Your <b>inventory</b> (T, or BAG on a phone) puts them on your guns, together with the grips and lasers you find. Each one sits on one gun at a time. <b>Powerups</b> change how a gun works: heavy shot, knockback, rapid fire or leech, each at a price, one per gun. <b>Bushes hide you</b> until you shoot, then you glow red. Hurt someone shortly before they go out and you get an <b>assist</b>. Players drop everything when they die. The <b style="color:var(--magenta)">zone</b> never stops shrinking and hurts anyone outside it, houses included.</p></div>
       </div>
       <h3>Controls · first person</h3>
       <div class="keys ontouch">
@@ -98,6 +100,26 @@
         <span class="kbd">Q</span> previous player <span class="kbd">E</span> next player <span class="kbd">← →</span> also switch · or use the <b style="color:var(--cyan)">PREV / NEXT</b> buttons on the spectate bar. The cursor frees itself so you can click.
       </div>
       <div class="btnrow"><button class="btn a" id="btnHowBack">GOT IT</button></div>
+    </div>
+  </section>
+
+  <!-- filled by js/goals.js -->
+  <section class="screen" id="scr-goals">
+    <div class="card pe">
+      <h2>Goals</h2>
+      <p class="sub" id="goalRule"></p>
+      <div id="goalList"></div>
+      <div class="btnrow"><button class="btn a" id="btnGoalsBack">BACK</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-stats">
+    <div class="card pe">
+      <h2><span id="statIcon"></span><span id="statName"></span></h2>
+      <p class="sub" id="statNote"></p>
+      <div id="statList"></div>
+      <p id="statBest" hidden></p>
+      <div class="btnrow"><button class="btn a" id="btnStatsBack">BACK</button></div>
     </div>
   </section>
 
@@ -133,7 +155,7 @@
   <section class="screen" id="scr-servers">
     <div class="card pe" style="width:min(680px,100%)">
       <h2>Server selector</h2>
-      <p class="sub" style="text-align:left;margin:0 0 18px">Open lobbies right now. Pick the one you want to play in.</p>
+      <p class="sub" style="text-align:left;margin:0 0 18px">Open parties right now. If one is in a match, you watch until its next round starts.</p>
       <div class="field"><label class="lbl" for="srvName">Your name</label>
         <input type="text" id="srvName" maxlength="14" placeholder="Player" autocomplete="off"></div>
       <div class="roster" id="srvList"></div>
@@ -151,6 +173,7 @@
           <p class="notice" id="lobbyHint" style="margin:0 0 14px"></p>
           <div id="privacyWrap" style="display:none;margin:0 0 14px"><button class="btn sm v wide" id="btnPrivacy">PUBLIC</button></div>
           <h3>Players <span id="pcount" style="color:var(--cyan)"></span> <span class="tag chaos" id="chaosTag" title="7 bots or more. After the seventh, each bot shrinks the coin bonus." hidden>CHAOS LOBBY</span></h3>
+          <p class="notice" id="goalNote" hidden></p>
           <p class="notice" id="fpsNote" hidden>Lots of players and bots: FPS may drop depending on your hardware.</p>
           <div class="roster" id="roster"></div>
           <div class="btnrow"><button class="btn a" id="btnStart">START PARTY</button><button class="btn ghost" id="btnLeave">LEAVE</button></div>
@@ -171,6 +194,7 @@
             <div class="field"><span class="lbl">Bots</span><div class="stepper"><button id="botsMinus">−</button><div class="val" id="botsVal">5</div><button id="botsPlus">+</button></div></div>
             <div class="field"><span class="lbl">Rounds</span><div class="stepper"><button id="roundsMinus">−</button><div class="val" id="roundsVal">4</div><button id="roundsPlus">+</button></div></div>
             <div class="field"><span class="lbl" title="Sets how good the bots are and how fast the whole game runs">Difficulty</span><div class="seg" id="diffSeg"><button data-d="chill">CHILL</button><button data-d="classic">CLASSIC</button><button data-d="chaos">CHAOS</button></div></div>
+            <div class="field"><span class="lbl" title="About every third round has one rule changed for everyone, such as low gravity. The first round never has one.">Twist rounds</span><div class="seg" id="twistSeg"><button data-t="1">ON</button><button data-t="0">OFF</button></div></div>
             <div class="field"><span class="lbl" title="Pick one or more, played in the order you pick them. Pick none to play them all.">Gamemode</span><div class="picks" id="modePicks"></div></div>
             <div class="field"><span class="lbl">Rotation<span class="coins" id="coinRateTag" title="Compared with Classic, all modes and four real players. Real players, more different modes and a harder difficulty pay more. Bots pay less than real players, and after the seventh each bot shrinks the bonus. Matches with only bots have their own, lower base."><i class="coin"></i><span id="coinRate"></span></span></span><div class="rotline" id="rotation"></div><button class="btn sm v" id="btnShuffle" style="margin-top:9px" title="All gamemodes in a random order">SHUFFLE MODES</button></div>
           </div>
@@ -189,6 +213,7 @@
       <h2 id="resTitle">Round results</h2>
       <p class="sub" style="text-align:left;margin:0 0 16px" id="resSub"></p>
       <p id="resBest" hidden></p>
+      <p id="resGoal" hidden></p>
       <div id="resRows"></div>
       <p class="notice center" id="resNext" style="margin-top:14px"></p>
     </div>
@@ -253,10 +278,15 @@
   <section class="screen" id="scr-shop">
     <div class="card pe">
       <h2>Shop</h2>
+      <div class="seg" id="shopTabs"><button data-page="shopGrid">CLOTHES</button><button data-page="prizeGrid">PRIZES</button></div>
       <div class="shopgrid" id="shopGrid"></div>
+      <div class="prizegrid" id="prizeGrid" hidden></div>
+      <p id="prizeNote" hidden></p>
       <div class="btnrow"><button class="btn a" id="btnShopBuy"></button><button class="btn ghost" id="btnShopBack">BACK</button></div>
     </div>
   </section>
+
+  <div id="prize" class="pe"></div>
 
   <div id="hud">
     <div id="rush"></div>
@@ -268,6 +298,7 @@
     <div id="royHits"></div>
     <div class="chip" id="royDmg">DAMAGE <b>0</b></div>
     <div id="royArrow"><i></i></div>
+    <div id="royShown"><b><svg viewBox="0 0 24 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 0C6.5 0 2 3.2 0 8c2 4.8 6.5 8 12 8s10-3.2 12-8C22 3.2 17.5 0 12 0zm0 13a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>REVEALED</b><span>Everyone can see you</span><i></i></div>
     <canvas id="royMap" width="264" height="264"></canvas>
     <div id="roy">
       <div id="royTip"></div>
@@ -287,6 +318,7 @@
     </div>
     <div class="sb"><h5>SCORES</h5><div id="sbRows"></div></div>
     <div class="hudright"><div class="chip" id="hAlive">0 alive</div><div class="chip" id="hRole">HOST</div></div>
+    <div id="goalHud"></div>
     <div id="help"><button class="pe" id="helpTab"><b>H</b>CONTROLS<i id="helpDo"></i></button><div id="helpKeys"></div></div>
     <div id="chatwrap"><div id="chatlog"></div><input type="text" id="chatin" maxlength="90" placeholder="say something… ENTER to send, ESC to cancel" autocomplete="off"></div>
     <div id="giveTip"></div>
@@ -311,8 +343,8 @@
     </div>
   </div>
 
-  <div id="scoreboard"><div class="card"><h2>Scoreboard</h2><div id="fsRows" style="margin-top:14px"></div></div></div>
-  <div id="modeTitle"><span id="mtRound"></span><b id="mtName"></b><i id="mtBy"></i></div>
+  <div id="scoreboard"><div class="card"><h2>Scoreboard</h2><p id="fsKey">K = knockouts · D = deaths · A = assists, in last man standing</p><div id="fsRows" style="margin-top:14px"></div></div></div>
+  <div id="modeTitle"><span id="mtRound"></span><b id="mtName"></b><i id="mtBy"></i><div id="mtMore"><em id="mtTwist"></em><i id="mtSay"></i></div></div>
   <div id="announce"></div>
   <div id="toasts"></div>
 </div>

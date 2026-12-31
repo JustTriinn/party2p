@@ -8,8 +8,10 @@ import {addSky,addSea,addEmbers} from './sky.js';
 /* moving pieces only: loop.js spins and bobs these */
 export const DECOR=[];
 export let sea=null,embers=null;
+/* the distant islands; world.js moves them outwards for a big last man standing island */
+export const isles=new THREE.Group();
 (function(){
-  addSky(scene);sea=addSea(scene);embers=addEmbers(scene);
+  scene.add(isles);addSky(scene);sea=addSea(scene);embers=addEmbers(scene);
   var m4=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),v=new THREE.Vector3(),s=new THREE.Vector3();
   /* Snow-capped islands ringing the arenas: three shapes, one draw call each. */
   var foot=lin('#27514f'),low=lin('#2f6468'),mid=lin('#4b6a8c'),snow=lin('#d9d3e6');
@@ -26,7 +28,7 @@ export let sea=null,embers=null;
       q.setFromAxisAngle(up,rnd(0,Math.PI*2));
       inst.setMatrixAt(i,m4.compose(v.set(Math.sin(a)*d,-13,Math.cos(a)*d),q,s.set(w,h,w)));
     }
-    inst.frustumCulled=false;scene.add(inst);
+    inst.frustumCulled=false;isles.add(inst);
   });
   /* Puffy clouds: every puff in one draw call, the whole layer drifting round. */
   var puffs=[];

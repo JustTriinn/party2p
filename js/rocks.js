@@ -20,7 +20,7 @@ import {aimFrom} from './view.js';
 
 export const ROCK_V=19,STUN=.5;
 const ROCK_BACK=11,SAFE=1.6,                    /* SAFE = seconds after a stun before the next one can hit */
-      DROP=GRAV*.5,FAT=.62,KNOCK=2.6;
+      FAT=.62,KNOCK=2.6;
 /* the hand comes down with a crouch, and so does the head: some rocks fly over */
 function handY(p){return p.y+1.55-LOW*p.low;}
 var flying=[],held=false;                       /* held: the button is still down from the last throw */
@@ -120,7 +120,7 @@ export function rocksTick(dt){
     /* short steps, or a fast one would skip past a bean */
     var n=Math.max(1,Math.ceil(dt*90)),h=dt/n;
     for(var s=0;s<n;s++){
-      f.t+=h;f.vy-=DROP*h;
+      f.t+=h;f.vy-=GRAV*.5*h;
       var v=Math.hypot(f.vx,f.vy,f.vz),l=v*h;
       if(tagRay(f.x,f.y,f.z,f.vx/v,f.vy/v,f.vz/v,l+.12)<l+.12||f.t>4||f.y<-6){
         flying.splice(flying.indexOf(f),1);

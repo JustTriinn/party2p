@@ -28,8 +28,8 @@
 /* one main button per screen, the rest quiet */
 #ui:not([data-screen=hud]) :is(.btn.p,.btn.c,.btn.a,.btn.g,.btn.v){background:var(--panel);border-color:var(--line);color:var(--ink)}
 #ui:not([data-screen=hud]) :is(.btn.p,.btn.c,.btn.a,.btn.g,.btn.v):hover{border-color:var(--amber);filter:none}
-#ui:not([data-screen=hud]) :is(#btnQuick,#btnQuickBots,#btnHowBack,#btnNewsBack,#btnJoinGo,.srv .btn,#btnStart,#btnReady,#btnAgain,#btnResume,#btnSetBack,#btnShopBuy){background:var(--amber);border-color:var(--amber);color:#1a1307}
-#ui:not([data-screen=hud]) :is(#btnQuick,#btnQuickBots,#btnHowBack,#btnNewsBack,#btnJoinGo,.srv .btn,#btnStart,#btnReady,#btnAgain,#btnResume,#btnSetBack,#btnShopBuy):hover{filter:brightness(1.1)}
+#ui:not([data-screen=hud]) :is(#btnQuick,#btnQuickBots,#btnHowBack,#btnNewsBack,#btnStatsBack,#btnGoalsBack,#btnJoinGo,.srv .btn,#btnStart,#btnReady,#btnAgain,#btnResume,#btnSetBack,#btnShopBuy){background:var(--amber);border-color:var(--amber);color:#1a1307}
+#ui:not([data-screen=hud]) :is(#btnQuick,#btnQuickBots,#btnHowBack,#btnNewsBack,#btnStatsBack,#btnGoalsBack,#btnJoinGo,.srv .btn,#btnStart,#btnReady,#btnAgain,#btnResume,#btnSetBack,#btnShopBuy):hover{filter:brightness(1.1)}
 #ui:not([data-screen=hud]) .btn.ghost{background:transparent}
 #ui:not([data-screen=hud]) .howcard p{opacity:1}
 #ui:not([data-screen=hud]) .btn.ghost:hover{background:var(--panel)}
@@ -126,12 +126,57 @@ h1.title svg{height:1em;width:auto;max-width:100%}
 .mlab small{display:block;margin-top:3px;font-size:.92em;font-weight:500;letter-spacing:0;color:var(--amber)}
 @media(pointer:fine) and (max-height:800px){.mchip:has(.mlab){gap:4px;padding:7px 8px 6px}.mlab small{margin-top:1px}}
 #resBest{margin:-6px 0 12px;font-size:13.5px;color:var(--dim)}
-#resBest.new{color:var(--amber);font-weight:700}
+#resBest.new,#resGoal.new{color:var(--amber);font-weight:700}
+#resGoal{margin:-6px 0 12px;font-size:13.5px;color:var(--dim)}
 .howcard svg{width:48px;height:36px;margin-bottom:8px;display:block}
 .menu-grid{display:grid;gap:10px;grid-template-columns:repeat(6,1fr);max-width:780px;margin:0 auto}
 .menu-grid .btn{grid-column:span 3}
 .menu-grid .btn:nth-child(1){grid-column:1/-1;padding:17px 20px;font-size:18px}
 .menu-grid .btn:nth-child(n+6){grid-column:span 3;padding:10px 12px}
+/* five quiet ones: two, then three */
+.menu-grid .btn:nth-child(n+8){grid-column:span 2}
+/* goals, see js/goals.js */
+#goalChip{flex:0 0 auto}#goalChip b{color:var(--amber);margin-left:4px}
+#goalChip:hover{border-color:var(--amber)}
+#scr-goals>.card{width:min(860px,100%)}
+#scr-goals .sub{text-align:left;margin:0 0 14px}
+#goalList{columns:2;column-gap:22px}
+#goalList section{break-inside:avoid;padding-bottom:16px}
+#goalList h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px;letter-spacing:0;text-transform:none;font-size:17px;color:var(--ink)}
+#goalList .left{font-size:13.5px;font-weight:500;color:var(--dim)}
+.goal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:11px 13px;border:1px solid var(--line);border-radius:6px;background:var(--well);font-size:15px}
+.goal+.goal{margin-top:8px}
+.goal .far{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--dim);text-align:right}
+.goal .bar{height:7px;border-radius:4px;background:var(--raised);overflow:hidden}
+.goal .bar i{display:block;height:100%;background:var(--amber)}
+.goal.done{border-color:rgba(210,164,90,.55)}
+.goal.done .far{color:var(--amber)}
+@media(pointer:fine) and (max-height:800px){.goal{padding:7px 12px;gap:4px 14px}.goal+.goal{margin-top:6px}#goalList section{padding-bottom:10px}#scr-goals .btnrow{margin-top:8px}}
+@media(max-width:640px){#goalList{columns:1}#goalList section{padding-bottom:12px}}
+@media(max-width:560px){#goalChip{display:none}}   /* no room; the menu has a button */
+/* lifetime stats and K / D / A, see js/stats.js */
+#scr-stats>.card{width:min(860px,100%)}
+#scr-stats .sub{text-align:left;margin:0 0 16px;font-size:16px}
+#scr-stats h2{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+#statIcon{line-height:0;color:var(--mode)}#statIcon svg{width:48px;height:36px}
+.mchip:is(:hover,:focus-visible){border-color:var(--mode);background:var(--raised)}
+#statBest{margin-top:14px;font-size:17px;font-weight:600;color:var(--amber)}
+#statList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#statList[data-n='5']{grid-template-columns:repeat(5,minmax(0,1fr))}
+.stat{padding:20px 8px 16px;text-align:center;border:1px solid var(--line);border-radius:6px;background:var(--well)}
+.stat b{display:block;font-family:var(--mono);font-size:30px;letter-spacing:-.03em;white-space:nowrap;line-height:1.2;color:var(--amber)}
+.stat span{font-size:17px;font-weight:600;color:var(--ink)}
+@media(max-width:640px){#statList[data-n]{grid-template-columns:1fr 1fr}.stat:last-child:nth-child(odd){grid-column:1/-1}}
+.kda{display:flex;gap:12px;font-family:var(--mono);font-size:15px;color:var(--dim);white-space:nowrap}
+.kda b{color:var(--ink)}
+#fsKey{display:none;margin-top:6px;font-size:15px;color:var(--dim)}
+.kd #fsKey{display:block}
+@media(pointer:fine) and (max-height:700px){.stat{padding:14px 8px 11px}}
+.toast.big{font-size:18px;font-weight:700;padding:12px 16px}
+@media(pointer:coarse){#ui .toast.big{font-size:14px;padding:7px 11px}.stat{padding:9px 4px 7px}.stat b{font-size:23px}.stat span{font-size:15px}#statList{gap:7px}#statBest{margin-top:9px;font-size:15px}#scr-stats .sub{font-size:14px;margin-bottom:12px}.kda{gap:7px;font-size:13px;letter-spacing:-.04em}#resRows .kda~.coins{min-width:0}#resRows .kda~.tot{min-width:0}}
+@media(max-width:560px),(pointer:coarse) and (max-height:500px){.kda{word-spacing:-.35em}#resRows .resrow:has(.kda){gap:7px}}
+@media(pointer:coarse) and (max-height:500px) and (orientation:landscape){#scr-stats .btnrow{position:absolute;top:0;right:14px}#scr-stats .btnrow .btn{padding:8px 18px;font-size:14px}#scr-stats h2{margin-bottom:4px;font-size:20px}#statIcon svg{width:36px;height:27px}#scr-stats .sub{margin-bottom:8px}#statBest{margin-top:7px}}
+@media(max-width:560px){#resRows .resrow:has(.kda){padding-left:8px;padding-right:8px;gap:6px}#resRows .resrow:has(.kda) :is(.nm,.coins){font-size:12.5px}#resRows .resrow:has(.kda) :is(.kda,.tot){font-size:12px}#resRows .resrow:has(.kda) .medal{width:24px}}
 /* what's new, see js/changelog.js: the list scrolls, the button stays */
 #scr-news>.card{width:min(820px,100%)}
 #newsList{margin-top:14px;padding-right:12px;max-height:max(220px,calc(100vh - 270px));overflow:auto;outline-offset:4px}
@@ -196,6 +241,7 @@ h3{font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)
 .srv .who{flex:1;min-width:0}
 .srv .info{font-size:12px;color:var(--dim);margin-top:3px;line-height:1.5}
 .srv .tag{margin-right:7px;padding:1px 6px}
+.srv .tag.live{background:var(--surface);border:1px solid var(--amber);color:var(--amber)}
 .srv .num{font-family:var(--mono);font-size:14px;min-width:44px;text-align:right}
 .tag{font-family:var(--mono);font-size:10px;padding:3px 7px;border-radius:4px}
 .tag.host{background:rgba(255,176,32,.16);color:var(--amber);border:1px solid rgba(255,176,32,.4)}
@@ -204,7 +250,7 @@ h3{font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)
 .tag.chaos{background:rgba(255,59,77,.16);color:var(--red);border:1px solid rgba(255,59,77,.5)}
 .tag[hidden]{display:none}
 #chaosNote{margin:-7px 0 14px;font-size:12px;line-height:1.4}
-#fpsNote{margin:-4px 0 8px;font-size:12px;line-height:1.4}
+#fpsNote,#goalNote{margin:-4px 0 8px;font-size:12px;line-height:1.4}
 /* your own volume, music and effects in the lobby, for host and guests */
 .sound3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px;grid-column:1/-1}
 .sound3 .lbl{white-space:nowrap;letter-spacing:.08em}
@@ -265,6 +311,22 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .sbrow.dead .n{color:#a79dd0;text-decoration:line-through}
 .sbrow.watched{background:rgba(34,224,255,.14);border-radius:4px}
 .hudright{position:absolute;top:64px;right:12px;display:flex;flex-direction:column;gap:5px;align-items:flex-end}
+/* your goals during a round (js/goals.js sets top, and how many fit); the size follows the height of the screen */
+#goalHud{position:absolute;right:12px;visibility:hidden;font-size:clamp(12.5px,1.5vh,23px);width:16em;padding:.6em .75em .7em;background:rgba(11,6,32,.78);border:1px solid var(--line);border-radius:8px;line-height:1.25}
+#goalHud.on{visibility:visible}
+#goalHud h5{font-size:.8em;letter-spacing:.18em;color:#cfc8ea}
+#goalHud p{margin-top:.5em}
+.hgoal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25em .7em;align-items:end;margin-top:.55em}
+.hgoal .far{font-family:var(--mono);font-size:.92em;font-weight:700;color:var(--cyan)}
+.hgoal .bar{grid-column:1/-1;height:.28em;border-radius:2px;background:var(--line);overflow:hidden}
+.hgoal .bar i{display:block;height:100%;background:var(--cyan)}
+.hgoal.later{color:#b9b0dc}.hgoal.later .far{color:#b9b0dc}.hgoal.later .bar i{background:#8f84c4}
+.hgoal.done .far{color:var(--amber)}.hgoal.done .bar i{background:var(--amber)}
+@media(pointer:coarse){#goalHud{right:8px;font-size:11px;width:14em;padding:4px 7px 6px}#goalHud h5{display:none}#goalHud h5+*{margin-top:0}}
+.royale #goalHud{right:222px}   /* beside the map; under it there is little room */
+@media(pointer:coarse){.royale #goalHud{right:8px}}
+/* a phone held sideways: beside the pause button, the edge is full of buttons */
+@media(pointer:coarse) and (max-height:500px) and (orientation:landscape){#ui #goalHud{right:164px}}
 /* the controls panel, key H (js/help.js); its size follows the height of the screen */
 #help{position:absolute;right:12px;bottom:12px;font-size:clamp(13px,1.6vh,25px);width:max-content;max-width:min(21em,60vw);background:rgba(11,6,32,.86);border:1px solid var(--line);border-radius:8px;color:var(--ink)}
 #helpTab{display:flex;align-items:center;gap:.6em;width:100%;padding:.5em .7em;font-size:1em;font-weight:700;letter-spacing:.06em;color:var(--ink)}
@@ -291,7 +353,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 #rush{position:fixed;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,60,20,.12) 25%,rgba(255,40,10,.75) 100%)}
 #rushTxt{position:absolute;left:50%;top:75%;transform:translate(-50%,-50%);white-space:nowrap;font-size:clamp(34px,6.4vw,84px);font-weight:800;color:#ffd23c;text-shadow:3px 3px 0 #7a1204,0 0 18px rgba(255,60,20,.9);pointer-events:none}
 #giveTip{position:absolute;left:50%;top:58%;transform:translateX(-50%);white-space:nowrap;font-size:18px;font-weight:700;color:var(--acid);text-shadow:1px 1px 0 var(--deep),0 0 8px var(--deep);pointer-events:none}
-#roy,#royMap,#hitMark,#royHits,#royDmg,#royArrow,#scope,#fireBtn,.royBtn,#bag{display:none}
+#royShown,#roy,#royMap,#hitMark,#royHits,#royDmg,#royArrow,#scope,#fireBtn,.royBtn,#bag{display:none}
 .royale #roy.on{display:block;position:absolute;left:50%;bottom:52px;transform:translateX(-50%);width:min(360px,60vw);text-align:center}
 .out #roy.on{bottom:152px;width:200px}
 #royTip{font-size:14px;font-weight:700;color:var(--acid);margin-bottom:6px;text-shadow:1px 1px 0 var(--deep)}
@@ -359,6 +421,20 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .royale #royArrow{display:block;position:absolute;left:50%;top:50%;width:0;height:0;opacity:0;color:var(--red)}
 #royArrow i{position:absolute;left:-15px;top:-108px;border:15px solid transparent;border-top:none;border-bottom:17px solid currentColor}
 /* the view through a sniper's scope */
+/* you gave yourself away in a bush: under the crosshair, clear of what you aim at */
+.royale #royShown.on{display:block;position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:8px 16px 10px;text-align:center;white-space:nowrap;background:rgba(60,6,18,.92);border:2px solid #ff5266;border-radius:8px;color:#fff;animation:seen .22s ease-out}
+#royShown b{display:flex;align-items:center;justify-content:center;gap:9px;font-size:24px;line-height:1.1;letter-spacing:.08em}
+#royShown svg{width:30px;height:20px;color:#ff8a97}
+#royShown span{display:block;margin-top:2px;font-size:15px;font-weight:700}
+#royShown i{display:block;height:5px;margin-top:7px;border-radius:3px;background:#ff5266;transform-origin:left}
+@keyframes seen{from{scale:1.35}}
+/* phones: no room under the crosshair, so between the map and the goals */
+@media(pointer:coarse){
+  .royale #royShown.on{top:113px;padding:3px 10px 5px}
+  #royShown b{font-size:17px;gap:6px}#royShown svg{width:22px;height:15px}
+  #royShown span{margin-top:0;font-size:12.5px;line-height:1.2}#royShown i{height:4px;margin-top:4px}
+}
+@media(pointer:coarse) and (max-height:500px) and (orientation:landscape){.royale #royShown.on{top:60px;left:auto;right:326px;transform:none}}
 .royale #scope.on{display:block;position:absolute;left:50%;top:50%;width:min(84vh,84vw);height:min(84vh,84vw);transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--deep);box-shadow:0 0 0 100vmax rgba(7,4,20,.97)}
 .scoping .hudtop{visibility:hidden}
 #crosshair.scoped{width:min(84vh,84vw);height:min(84vh,84vw);margin:calc(min(84vh,84vw)/-2) 0 0 calc(min(84vh,84vw)/-2)}
@@ -416,16 +492,21 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 #modeTitle span{display:block;color:var(--ink);font-size:clamp(14px,3vh,34px);font-weight:700;letter-spacing:.12em;text-shadow:2px 2px 0 rgba(11,6,32,.9)}
 #modeTitle b{display:block;font-size:min(9vw,19vh);font-weight:700;line-height:1;letter-spacing:-.02em;text-wrap:balance}
 #modeTitle i{display:block;margin-top:.5em;color:var(--ink);font-style:normal;font-size:clamp(13px,2.3vh,26px);font-weight:700;text-shadow:2px 2px 0 rgba(11,6,32,.9)}
-#modeTitle i:empty{display:none}
+#modeTitle :is(i,em):empty{display:none}
+/* a twist round: a plate with its name, and what it does under it */
+#mtMore{position:absolute;top:100%;left:0;right:0}   /* the name itself stays where it always is */
+#modeTitle em{display:table;margin:.55em auto 0;padding:.12em .6em;border-radius:6px;background:var(--amber);color:#20130a;font-style:normal;font-weight:700;font-size:clamp(17px,4.2vh,46px);letter-spacing:.04em;text-shadow:none}
 #ui.titled #modeTitle{opacity:1;animation:mtIn .35s cubic-bezier(.2,1.5,.4,1)}
 @keyframes mtIn{from{opacity:0;transform:translate(-50%,-50%) scale(1.5)}}
 #ui:not([data-screen=hud]) #modeTitle{display:none}
 #ui.titled #announce{top:62%}
+#ui.titled:has(#mtTwist:not(:empty)) #announce{top:74%}
 /* the longest name stays clear of the scores and the map */
 #modeTitle:is([data-mode=royale],[data-mode=hill]) b{font-size:min(6.2vw,19vh)}
 /* small screens: the name takes the place of the panels until GO */
-@media(pointer:coarse){.titled :is(.hudtop,.sb,.hudright,#royMap){visibility:hidden}#modeTitle:is([data-mode=royale],[data-mode=hill]) b{font-size:min(5vw,19vh)}}
+@media(pointer:coarse){.titled :is(.hudtop,.sb,.hudright,#royMap,#goalHud){visibility:hidden}#modeTitle:is([data-mode=royale],[data-mode=hill]) b{font-size:min(5vw,19vh)}}
 @media(orientation:portrait){#modeTitle[data-mode] b{font-size:min(14vw,12vh)}}
+@media(orientation:portrait){#modeTitle:has(#mtTwist:not(:empty)){top:29%}}   /* clear of the weapons */
 #toasts{position:absolute;right:12px;bottom:52px;display:flex;flex-direction:column-reverse;gap:7px;align-items:flex-end;max-width:min(360px,80vw)}
 .toast{background:rgba(11,6,32,.92);border:1px solid var(--line);border-left:3px solid currentColor;border-radius:6px;padding:9px 13px;font-size:13px;animation:tin .2s ease both}
 @keyframes tin{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
@@ -440,6 +521,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 #scoreboard{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(11,6,32,.8)}
 #scoreboard.on{display:flex}
 #scoreboard .card{width:min(520px,92vw)}
+#scoreboard.kd .card{width:min(620px,92vw)}
+#scoreboard.kd .card:has(.many){width:min(840px,92vw)}
 /* nothing big across it while TAB is held */
 #scoreboard.on~:is(#modeTitle,#announce){visibility:hidden}
 @media(min-height:1000px) and (min-width:1200px){#scoreboard .card{zoom:1.4}}
@@ -501,6 +584,27 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .shopitem:hover{border-color:var(--dim)}
 .shopitem.on{border-color:var(--acid)}
 .shopitem.try{border-color:var(--amber);background:var(--panel)}
+/* prizes, earned and never sold: js/prizes.js */
+#shopTabs{margin-top:12px}
+.shopgrid[hidden],.prizegrid[hidden]{display:none}
+.prizegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.shopitem.prize{flex-direction:row;gap:9px;padding:6px 8px;text-align:left}
+.shopitem.prize img{width:62px;flex:0 0 auto;border-radius:6px;background:var(--raised)}
+@media(pointer:fine) and (max-height:820px){.prizegrid{gap:6px}.shopitem.prize{padding:4px 7px}.shopitem.prize img{width:48px}.shopitem.prize .how{font-size:11.5px}#scr-shop .btnrow{margin-top:12px}}
+.shopitem.prize .txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.shopitem.prize .how{font-size:12px;line-height:1.25;color:var(--dim)}
+.shopitem.prize .st:empty{display:none}
+#prizeNote{margin-top:10px;font-size:12px;line-height:1.4;color:var(--dim)}
+#prize{display:none;position:absolute;left:20px;top:50%;transform:translateY(-50%);width:250px;padding:14px;border-radius:12px;background:var(--card);border:1px solid var(--amber);text-align:center;z-index:1}
+#ui[data-screen=podium] #prize.on{display:block;animation:fadein .4s ease both}
+#prize img{width:120px;display:block;margin:0 auto 4px}
+#prize .what{display:flex;flex-direction:column;gap:2px}
+#prize small{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--amber)}
+#prize b{font-size:19px}
+#prize .what span{font-size:13px;color:var(--dim)}
+#prize .go{display:flex;gap:8px;margin-top:12px}
+#prize .btn{flex:1;padding:9px 6px;white-space:nowrap}
+#ui:not([data-screen=hud]) #btnWearPrize{background:var(--amber);border-color:var(--amber);color:#1a1307}
 #scr-shop .btnrow{flex-wrap:nowrap}
 #scr-shop .btnrow .btn{min-width:0;white-space:nowrap}
 #btnShopBuy{flex:3!important}
@@ -513,6 +617,18 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .shopitem .nm{font-size:10.5px;letter-spacing:-.01em}
   .shopitem .st{font-size:11px}
   #scr-shop .btnrow{margin-top:10px}
+  #shopTabs{margin-top:8px}
+  .prizegrid{gap:5px;margin-top:8px}
+  .shopitem.prize{gap:6px;padding:3px 5px}
+  .shopitem.prize img{width:42px}
+  .shopitem.prize .how{font-size:10.5px}
+  #prizeNote{margin-top:7px;font-size:10.5px}
+  #prize{left:12px;right:12px;top:58px;transform:none;width:auto;display:none;padding:8px 10px;text-align:left}
+  #ui[data-screen=podium] #prize.on{display:flex;align-items:center;gap:10px}
+  #prize img{width:64px;margin:0}
+  #prize .what{flex:1;min-width:0}
+  #prize b{font-size:16px}
+  #prize .go{flex-direction:column;margin:0;gap:5px}
 }
 .ontouch{display:none}
 /* ---------------- phones and tablets ----------------
@@ -870,6 +986,22 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .shopitem .nm{font-size:10.5px}
   .shopitem .st{font-size:10px}
   #scr-shop .btnrow{margin-top:7px}
+  #shopTabs{margin:0 0 6px;padding:2px}
+  #shopTabs button{padding:5px 2px;font-size:11px}
+  .prizegrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:0}
+  .shopitem.prize{gap:5px;padding:3px 5px}
+  .shopitem.prize img{width:38px}
+  .shopitem.prize .how{font-size:9.5px;line-height:1.2}
+  #prizeNote{margin-top:5px;font-size:9.5px}
+  #prize{left:calc(8px + env(safe-area-inset-left));top:46px;transform:none;width:196px;padding:7px 8px;text-align:left}
+  #ui[data-screen=podium] #prize.on{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-items:center}
+  #prize img{width:50px;margin:0}
+  #prize .go{grid-column:1/-1}
+  #prize b{font-size:14px}
+  #prize small{font-size:9.5px;letter-spacing:.06em}
+  #prize .what span{font-size:11px}
+  #prize .go{margin-top:6px;gap:5px}
+  #prize .btn{padding:7px 4px;font-size:11px}
   #scr-shop .btnrow .btn{padding:8px 10px;font-size:12px}
   /* join pages: both fields on one line */
   #scr-join .card{width:min(640px,100%)!important;display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
@@ -924,4 +1056,15 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 }
 @media(max-width:560px),(pointer:coarse) and (max-height:500px) and (orientation:landscape){
   #chaosNote{margin:-3px 0 7px;font-size:10.5px}
+}
+@media(pointer:coarse) and (max-height:500px) and (orientation:landscape){
+  #scr-goals .sub{position:absolute;top:17px;left:92px;right:150px;margin:0;font-size:12px}
+  #scr-goals .btnrow{position:absolute;top:0;right:14px}
+  #scr-goals .btnrow .btn{padding:6px 14px;font-size:13px}
+  #scr-goals h2{margin-bottom:10px}
+  #goalList{column-gap:14px}#goalList section{padding-bottom:7px}
+  #goalList h3{font-size:14px;margin-bottom:4px}#goalList .left{font-size:12px}
+  .goal{grid-template-columns:minmax(0,1fr) auto auto;padding:5px 10px;gap:4px 12px;font-size:13px}.goal+.goal{margin-top:5px}
+  .goal .far{grid-area:1/2}.goal .coins{grid-area:1/3}.goal .bar{grid-column:1/-1;height:4px}
+  #resGoal{margin-bottom:6px;font-size:12px}
 }

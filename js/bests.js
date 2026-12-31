@@ -13,6 +13,7 @@ import {$,el} from './utils.js';
 import {HOLD} from './hill.js';
 import {timeText} from './race.js';
 import {toast} from './ui.js';
+import {twistCounts} from './twist.js';
 
 const FINISH={freeze:1,lava:1,race:1};
 /* The only code that knows where they are kept: {mode: {v: the number, win: 1 for a hill that
@@ -45,7 +46,8 @@ function beats(mode,a,b){
    now: your result, was: the best before it, fresh: now is a new best */
 var run=null;
 export function bestStart(){
-  run={mode:G.mode,t:0,floor:0,held:0,won:0,kills:0,time:null,now:null,was:best(G.mode),fresh:false};
+  run={mode:G.mode,t:0,floor:0,held:0,won:0,kills:0,time:null,now:null,was:best(G.mode),fresh:false,
+    skip:!twistCounts()};   /* easier or harder than usual: does not count as a best, but does for goals */
 }
 /* every step of play */
 export function bestTick(dt){
@@ -60,6 +62,8 @@ export function bestTick(dt){
     if(run.held>=HOLD&&!run.won)run.won=run.t;
   }
 }
+/* this round as followed here, or null when you were not in it from the start; also for goals.js */
+export function roundRun(){return run&&run.mode===G.mode?run:null;}
 export function bestKill(){if(run)run.kills++;}
 export function bestFinish(time){if(run){run.time=time===undefined?run.t:time;settle();}}
 function result(){
@@ -71,7 +75,7 @@ function result(){
 /* you are out, home, or the round is over. Safe to call more than once a round */
 export function settle(){
   var p=me();
-  if(!run||run.mode!==G.mode||!p||p.spec)return;
+  if(!run||run.skip||run.mode!==G.mode||!p||p.spec)return;
   var r=result();if(!r)return;
   r.v=+r.v.toFixed(1);r.d=S.diff;
   run.now=r;
@@ -80,9 +84,11 @@ export function settle(){
   if(!run.fresh&&G.phase==='play')toast('New personal best: '+text(run.mode,r),PAL.amber);
   run.fresh=true;showBests();
 }
+/* for the page with lifetime stats; '' when there is none yet */
+export function bestText(mode){var b=best(mode);return b?text(mode,b):'';}
 /* the line on the results screen; rows as in the roundend event */
 export function showRoundBest(rows){
-  var line=$('resBest'),mine=run&&run.mode===G.mode&&rows.some(function(r){return r[0]===ME;}),b=mine&&best(run.mode);
+  var line=$('resBest'),mine=run&&!run.skip&&run.mode===G.mode&&rows.some(function(r){return r[0]===ME;}),b=mine&&best(run.mode);
   line.hidden=!b;line.classList.toggle('new',!!b&&run.fresh);
   if(!b)return;
   line.textContent=run.fresh?'NEW PERSONAL BEST · '+text(run.mode,b)+(run.was?' · before: '+text(run.mode,run.was):'')

@@ -1,7 +1,7 @@
 /* party2p — LAST MAN STANDING inventory: which attachment goes on which gun.
    T (BAG on phones) opens it. The round goes on: you can still walk, but the mouse is free
    to click with, so no looking or shooting. Pick a gun, click what you found to put it on,
-   click it again (or its slot on the gun) to take it off. Everything shown comes from the
+   click it again (or its slot on the gun) to take it off. It sits on one gun at a time. Everything shown comes from the
    tables in attach.js. */
 import {$,isTouch,setText} from './utils.js';
 import {G,IN,touch,me,isOut} from './state.js';
@@ -65,10 +65,12 @@ function gunCard(s,i){
   }).join('');
   return '<div class="bagGun'+(i===gun?' sel':'')+'" data-gun="'+i+'"><b>'+GUNS[s.g].name+(i===cur?' <i>IN HAND</i>':'')+'</b><svg viewBox="0 0 64 24" fill="currentColor" aria-hidden="true"><path d="'+ICON[s.g]+'"/></svg><div class="bagSlots">'+slots+'</div></div>';
 }
-function tile(k,s){
+function tile(k,s,o){
   var a=ATTACH[k],on=onGun(s,a.kind)===k,ok=!!s&&fits(k,s.g);
+  /* on the other gun: a click moves it over */
+  var there=onGun(o,a.kind)===k?'On your '+GUNS[o.g].name.toLowerCase():'';
   return '<button class="bagTile'+(on?' on':ok?'':' no')+'" data-put="'+k+'">'+icon(k)+'<b>'+a.name+'</b><span>'+
-    (on?'ON THIS GUN':ok?a.info:'Fits: '+a.on.map(function(g){return GUNS[g].name.toLowerCase();}).join(', '))+'</span></button>';
+    (on?'ON THIS GUN':there?there+(ok?', '+(isTouch()?'tap':'click')+' to move it here':''):ok?a.info:'Fits: '+a.on.map(function(g){return GUNS[g].name.toLowerCase();}).join(', '))+'</span></button>';
 }
 /* every frame while it is open; the page is only touched when something changed */
 export function drawBag(){
@@ -82,7 +84,7 @@ export function drawBag(){
   if(key===drawn)return;
   drawn=key;
   $('bagGuns').innerHTML=r.slots.map(gunCard).join('');
-  var tiles=found.map(function(k){return tile(k,r.slots[gun]);});
+  var tiles=found.map(function(k){return tile(k,r.slots[gun],r.slots[1-gun]);});
   while(tiles.length<WIDE||tiles.length%WIDE)tiles.push('<div class="bagTile none"></div>');
   $('bagGrid').innerHTML=tiles.join('');
   var T=isTouch()?'Tap':'Click',s=r.slots[gun];

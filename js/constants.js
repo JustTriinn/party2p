@@ -78,7 +78,10 @@ export let GRID=12,NT=GRID*GRID;
 export function setGrid(n){GRID=n;NT=n*n;}
 /* big enough that the floor lasts about as long as the round clock (75s) */
 export function gridFor(players){return Math.min(35,Math.round(22.3+players*.85));}
-export const TILE=2,GOAL_Z=66,GRAV=24,JUMP=8.8,SPD=6.2,HOLDSPD=7.7;
+export const TILE=2,GOAL_Z=66,JUMP=8.8,SPD=6.2,HOLDSPD=7.7;
+/* less in a LOW GRAVITY round, see twist.js: import it live, don't keep a copy */
+export let GRAV=24;
+export function setGrav(k){GRAV=24*k;}
 export const TILE_FALL=1.5;   /* seconds from the first step on a TNT Run tile until it falls */
 /* how hard you brake on a Floor is Lava pad: you slide speed/LAVA_GRIP metres. 12 is what most
    other modes do and what bots do here (Josh, 2026-12-29: it felt like gliding off) */
