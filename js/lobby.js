@@ -51,7 +51,7 @@ function ensure(){
     var old=entries.get(code),sent=+d.t||0;
     entries.set(code,{code:String(d.code).toUpperCase().slice(0,5),n:d.n|0,
       name:String(d.name||'Host').slice(0,14),mode:String(d.mode||''),chaos:!!d.chaos,
-      diff:String(d.diff||''),rounds:d.rounds|0,bots:d.bots|0,round:Math.max(0,d.round|0),sent:sent,
+      diff:String(d.diff||''),rounds:d.rounds|0,bots:d.bots|0,round:Math.max(0,d.round|0),quick:!!d.quick,sent:sent,
       t:!old?Math.min(sent,Date.now()):old.sent===sent?old.t:Date.now()});
     emit();
   });
@@ -77,7 +77,7 @@ function publish(){
   /* only mark as listed if the publish actually went out, so a socket that is
      mid-reconnect gets retried on the next beat instead of silently skipping */
   listed=sess.pub(DIR+'/'+hostCode,{code:hostCode,n:info.n,name:info.name,mode:info.mode,chaos:info.chaos?1:0,
-    diff:info.diff,rounds:info.rounds,bots:info.bots,round:info.round,t:Date.now()},true)!==false;
+    diff:info.diff,rounds:info.rounds,bots:info.bots,round:info.round,quick:info.quick?1:0,t:Date.now()},true)!==false;
 }
 /* Host side. get() returns {n,name,mode,chaos,diff,rounds,bots,round} while the party should be
    listed, or null while it should not (code-only, full, solo). round is the round being played,

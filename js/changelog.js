@@ -19,6 +19,9 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.8.2 BETA',date:'31 December',small:[
+    'QUICK PLAY puts you together with other people who press it. Alone, you still play with bots.'
+  ]},
   {version:'0.8.1 BETA',date:'31 December',small:[
     'WHAT’S NEW is easier to read: bigger text, shorter lines.',
     'Every update has its own version number, back to the very first test version.'

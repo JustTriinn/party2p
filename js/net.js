@@ -272,7 +272,7 @@ export function mergeRoster(rows){
     if(!seen.has(id)){destroyAvatar(players.get(id));players.delete(id);}
   });
 }
-export function hostParty(solo){
+export function hostParty(solo,quiet){
   netShutdown();destroyAllAvatars();players.clear();
   NET.blocked.clear();   /* a fresh party forgets previous kicks */
   setME('H');
@@ -285,7 +285,7 @@ export function hostParty(solo){
   syncBots();
   G.phase='lobby';G.mode='tag';G.holder=null;
   buildArena('tag');lobbyAvatars();showScreen('lobby');refreshLobby();updateNetChip();
-  toast(G.solo?'Solo practice — bots ready!':'Party hosted! Share the code.',PAL.acid);
+  if(!quiet)toast(G.solo?'Solo practice — bots ready!':'Party hosted! Share the code.',PAL.acid);
   /* If TURN REST creds landed after this peer was built, rebuild with them so
      the host offers relay candidates too (guests behind CGNAT need BOTH sides). */
   if(!solo)ensureTurnCreds();
@@ -440,7 +440,7 @@ function startDirectory(){
     var n=realPlayers();   /* bots give way */
     if(n>=MAXP)return null;
     return {n:n,name:S.name,mode:(live?G.order[G.ridx]:S.order[0])||'',chaos:isChaos(),
-      diff:S.diff,rounds:live?G.order.length:S.rounds,bots:players.size-n,round:live?G.ridx+1:0};
+      diff:S.diff,rounds:live?G.order.length:S.rounds,bots:players.size-n,round:live?G.ridx+1:0,quick:G.quick};   /* quick: about to start, see quick.js */
   });
 }
 /* a guest comes in, by the code or (after the host changed) by the peer I had as a guest */

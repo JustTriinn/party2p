@@ -201,6 +201,7 @@ export function botRoom(){
    of a real player, or of another bot, gets a free one. True if anything changed. */
 export function syncBots(trim){
   var want=Math.min(S.bots,botRoom()),changed=false;
+  if(G.fill)want=Math.min(want,Math.max(0,G.fill-realPlayers()));   /* quick play: a player takes the place of a bot */
   var bots=Array.from(players.values()).filter(function(p){return p.bot;}).sort(function(a,b){return b.score-a.score;});
   bots.splice(want).forEach(function(b){destroyAvatar(b);players.delete(b.id);changed=true;});
   if(trim)return changed;

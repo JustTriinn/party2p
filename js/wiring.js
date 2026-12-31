@@ -1,7 +1,7 @@
 /* party2p — wiring module (split from the original single-file build) */
 import {PAL,PCOLS,MKEYS,MODES,CHAOS_BOTS,MANY_BOTS} from './constants.js';
 import {$,clamp,el,isTouch,shuffled} from './utils.js';
-import {S,G,me,inRound,isChaos,allModes} from './state.js';
+import {S,G,players,realPlayers,me,inRound,isChaos,allModes} from './state.js';
 import {A} from './audio.js';
 import {NET,netSend,netShutdown,netEvent,broadcastRoster,broadcastSettings,hostParty,joinParty,joinStatus} from './net.js';
 import {cycleSpectate} from './spectate.js';
@@ -110,6 +110,8 @@ export function bindUI(){
   click('btnCopy',function(){copyText(NET.code,'Code copied: '+NET.code);});
   /* counted from the number there is now, so that a press always shows */
   function moreBots(by){
+    if(G.fill&&by)S.bots=players.size-realPlayers();
+    G.fill=0;
     S.bots=clamp(Math.min(S.bots,botRoom())+by,0,botRoom());
     syncBots();broadcastRoster();lobbyAvatars();broadcastSettings();
   }
