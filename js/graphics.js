@@ -16,8 +16,9 @@ export const PRESETS={
   ultra: {res:1,  aa:4,shadow:4096,ao:1,bloom:1,rays:1,refl:1,embers:1}
 };
 /* the steps AUTO walks down, best first; phones start at the second */
-const AUTO=[PRESETS.high,PRESETS.medium,PRESETS.low,Object.assign({},PRESETS.low,{res:.45})];
 const COARSE=isTouch(),KEY='party2p.gfx';
+const AUTO=[PRESETS.high,PRESETS.medium].concat(COARSE?Object.assign({},PRESETS.medium,{res:.65}):[],PRESETS.low,Object.assign({},PRESETS.low,{res:.45}));
+const SOFTER=COARSE?2:-1;   /* phones first give up only some sharpness, and keep shadows and smooth edges */
 
 export const GFX={preset:'auto',bright:1,fps:0,o:null};
 var level=COARSE?1:0,applied={};
@@ -79,8 +80,11 @@ export function setOption(k,v){
    If the last couple of seconds averaged under 50 fps, go one step down. A step
    that does not help (a phone capped at 30 fps, say) is undone and the search
    stops, so nobody loses looks for nothing. */
-var sum=0,n=0,before=0,done=false;
+var sum=0,n=0,before=0,from=0,done=false;
 function restart(){sum=n=before=0;done=false;}
+/* nothing left to find out for now: the menus may draw fewer frames */
+export function settled(){return GFX.preset!=='auto'||done||calm;}
+var calm=false;
 function step(l){level=l;GFX.o=Object.assign({},AUTO[l]);apply();}
 export function watchQuality(dt){
   if(GFX.preset!=='auto'||done||document.hidden)return;
@@ -89,11 +93,15 @@ export function watchQuality(dt){
   if(sum<2.5)return;
   var avg=sum/n;sum=n=0;
   if(before){
-    if(avg>before*.92){step(level-1);done=true;return;}
+    if(avg>before*.92){
+      if(level===SOFTER){step(level+1);return;}   /* perhaps it is not the pixels: try without shadows too */
+      step(from);done=true;return;
+    }
     before=0;
   }
-  if(avg>1/50){
+  calm=avg<=1/50;
+  if(!calm){
     if(level>=AUTO.length-1){done=true;return;}
-    before=avg;step(level+1);
+    before=avg;from=level;step(level+1);
   }
 }

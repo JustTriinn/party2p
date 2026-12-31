@@ -15,7 +15,8 @@ import {DECOR} from './decor.js';
 import {Post,lavaLight,canvas} from './renderer.js';
 import {cameraUpdate} from './camera.js';
 import {updateLighting} from './lighting.js';
-import {watchQuality} from './graphics.js';
+import {watchQuality,settled,GFX} from './graphics.js';
+import {CROWD,crowdDraw} from './crowd.js';
 import {UI,updateHUD,updateFps,showScreen,exitLock} from './ui.js';
 import {resolveSpectate} from './spectate.js';
 import {addTotals} from './coins.js';
@@ -42,10 +43,17 @@ var prevT=performance.now();
 export function frame(){
   requestAnimationFrame(frame);
   var t=performance.now(),raw=(t-prevT)/1000,dt=Math.min(raw,.05);prevT=t;IN.dtGlobal=dt;
-  watchQuality(raw);updateFps(raw);
+  /* The arena behind the menus is dimmed and hardly moves. On a phone every other frame is enough
+     there, which keeps it cooler; the buttons and lists don't wait for it. */
+  var easy=CROWD&&FULL.indexOf(G.screen)<0&&settled();
+  if(!easy)watchQuality(raw);
+  updateFps(raw);
   try{tick(dt);}catch(err){console.error(err);}
+  if(easy&&(skip=!skip))return;
+  if(CROWD)crowdDraw(GFX.o.refl);
   Post.render();
 }
+var FULL=['hud','podium','shop'],skip=false;
 function tick(dt){
   var soloPause=moving()||(G.paused&&NET.role==='host'&&NET.conns.size===0),gdt=dt*DIFFS[S.diff].tempo*twistPace();
   if(NET.role==='guest'){

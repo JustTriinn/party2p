@@ -12,6 +12,7 @@ import {clamp,now,isTouch} from './utils.js';
 import {S,G,CAM,IN,ME,players,me,aliveList,partList,touch,keys,isOut} from './state.js';
 import {NET,netEvent,netSend} from './net.js';
 import {onBump} from './bump.js';
+import {num} from './guard.js';
 import {burst} from './confetti.js';
 import {announce} from './ui.js';
 import {A} from './audio.js';
@@ -74,7 +75,7 @@ export function hillShove(p,yaw){
   });
   netEvent('shove',{id:p.id,hits:hits});
 }
-export function shoveFromGuest(p,d){var y=+d.y;if(isFinite(y))hillShove(p,y);}
+export function shoveFromGuest(p,d){var y=num(d.y,NaN);if(isFinite(y))hillShove(p,y);}
 /* in this mode, playing, and able to shove: decides what a click does */
 export function hillOn(){return G.mode==='hill'&&G.phase==='play'&&!isOut();}
 /* every machine, each step of play */

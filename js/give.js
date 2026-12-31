@@ -62,7 +62,7 @@ export function givePress(){
 }
 /* ---- host ---- */
 function ask(p,id,lag,touch){p.give={at:now(),id:id,lag:lag,touch:touch};}
-export function giveFromGuest(p,d){if(G.holder===p.id)ask(p,String(d.id||''),LAG,!!d.touch);}
+export function giveFromGuest(p,d){if(G.holder===p.id)ask(p,typeof d.id==='string'?d.id:'',LAG,!!d.touch);}
 /* the holder h may pass and touches nobody: did it ask to give? Answers with who gets it */
 export function giveNow(h){
   var g=h.give;if(!g)return null;

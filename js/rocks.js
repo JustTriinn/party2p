@@ -9,6 +9,7 @@
 import {PAL,GRAV} from './constants.js';
 import {clamp,rnd,lin,now} from './utils.js';
 import {G,CAM,IN,ME,players,me,aliveList,touch,keys,inRound,firstPerson,LOW} from './state.js';
+import {num} from './guard.js';
 import {NET,netEvent,netSend} from './net.js';
 import {scene,camera} from './renderer.js';
 import {tagMap,tagRay} from './potato-map.js';
@@ -68,7 +69,7 @@ export function rockThrow(p,yaw,pitch){
 }
 /* host: a guest wants to throw */
 export function rockFromGuest(p,d){
-  var y=+d.y,q=+d.p;
+  var y=num(d.y,NaN),q=num(d.p,NaN);
   if(isFinite(y)&&isFinite(q))rockThrow(p,y,clamp(q,-1.5,1.5));
 }
 function myThrow(){

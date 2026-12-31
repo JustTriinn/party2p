@@ -4,10 +4,10 @@ import {goodKda} from './stats.js';
 import {setTwist} from './twist.js';
 import {PAL,PCOLS,MAXP,MODES,MKEYS,DIFFS,LAVA_START,NETV,netVer,setGrid} from './constants.js';
 import {cleanName} from './clean.js';
-import {takeBump} from './bump.js';
+import {bumpFromGuest} from './bump.js';
 import {raceSnap} from './race.js';
 import {shoveFromGuest,hillSnap,takeHill} from './hill.js';
-import {royaleState,restoreRoyale,royaleFromGuest,royaleLeft,takeSnap,takeKit} from './royale.js';
+import {royaleState,restoreRoyale,royaleFromGuest,royaleLeft,takeSnap,takeKit,tellKit} from './royale.js';
 import {rockFromGuest,takeRockMask} from './rocks.js';
 import {giveFromGuest} from './give.js';
 import {hopFromGuest} from './sim.js';
@@ -22,6 +22,7 @@ import {goodWear} from './wear.js';
 import {toast,refreshLobby,showScreen,announce,leaveToMenu} from './ui.js';
 import {handleEvent} from './events.js';
 import {dropSession,relayBase,relayGuestSide,relayHostSide,h36} from './relay.js';
+import {letIn,flooding,num,spot,text} from './guard.js';
 import {onlineCount} from './online.js';
 import {listParty,delistParty} from './lobby.js';
 import {hostGone,endMove,hello,listen,knock,isBack,doorTaken,goBack} from './handover.js';
@@ -49,106 +50,55 @@ export function hostId(c){return 'party2p-'+normCode(c);}
    NOTE: PeerJS 1.x does a SHALLOW merge of `options.config`, so whatever we pass in
    the `config` option REPLACES its default config entirely — including
    sdpSemantics. That's why rtcConfig() returns the FULL RTCConfiguration. */
-/* ---- Relay health -----------------------------------------------------------
-   Every "free public TURN" endpoint historically shipped with this game is DEAD
-   as of Dec 2026 (probed from a plain internet host):
-     * openrelay.metered.ca        -> resolves to 192.0.2.1 (RFC5737 TEST-NET), unreachable
-     * staticauth.openrelay.metered.ca -> TCP 80/443/3478 all time out
-     * turn.cloudflare.com         -> DNS ok, but 3478/443 never answer a STUN request
-     * eu-0/us-0.turn.peerjs.com   -> no longer resolve (PeerJS' bundled defaults, creds 'peerjs')
-     * global.turn.twilio.com      -> silent, and the 'qwerty'/SKxxx demo pair is not valid
-   A browser cannot tell you which relay died: it just stops gathering relay
-   candidates, so peers behind symmetric NAT / CGNAT (mobile data, campus wifi)
-   end up with host+srflx only and see "No route yet — a firewall may be
-   blocking WebRTC" followed by "No answer from the host".
-
-   What actually works without any infrastructure of your own:
-     1. Direct host + server-reflexive candidates via plenty of redundant STUN.
-     2. A live TURN REST credential API. Twilio's Network Traversal Service hands
-        out short-lived turn: credentials on request for free (the old hardcoded
-        'qwerty'/SKxxx demo pair is dead, but the endpoint itself answers), so we
-        fetch a fresh pair at startup and refresh it before it expires. That is
-        what finally bridges CGNAT / symmetric-NAT networks where two peers can
-        see the internet but never each other — the "works on wifi, dies over the
-        internet" case.
-     3. If ICE fails anyway, restart ICE once per attempt (plus a fresh peer) — the
-        re-gather often finds a route the first pass missed.
-     4. Surface WHICH stage failed (signalling / code / ICE / host silent) so the
-        player learns whether it is the network, the host, or the typed code.
-     5. When ICE fails anyway, relay.js mirrors the same JSON messages over MQTT in
-        an ordinary WSS socket to a public broker. Both peers then only need
-        outbound HTTPS, which is the one thing carrier NAT never blocks — that is
-        what actually connects a PC against a phone on 5G with no TURN server
-        anywhere. Direct WebRTC stays preferred; the broker is the fallback.
-   Any extra static relays you own can go in RELAYS below and both sides will
-   start using them automatically — nothing else needs changing. */
-var RELAYS=[{urls:['turn:party2p.hypax.net:3478','turn:party2p.hypax.net:3478?transport=tcp'],username:'party2p',credential:'k7QmZ9xR2tP5vN8'}]; /* e.g. {urls:['turn:turn.example.org:3478'],username:'u',credential:'p'} */
-/* ---- TURN REST credentials ----------------------------------------------------
-   Free public TURN as of Dec 2026 requires a credential pair from SOMEWHERE:
-     * your own coturn server (best: add it to RELAYS above), or
-     * a TURN REST API you control (Twilio NTS / PionTURN-style) whose short-lived
-       username:credential pairs we fetch here and hand to both peers.
-   The endpoints below are tried in order and fail silently when unreachable or
-   blocked by CORS — the game then behaves exactly like before (direct + STUN).
-   Response shape expected: {ttl, iceServers:[{urls,username,credential}]} */
-var TURN_APIS=[
-  '/api/turn-creds',            /* same-origin: only answers if a real backend is ever added — GitHub Pages cannot serve this */
-  'https://openrelay.metered.ca/api?version=1' /* dead 2026-12-27 (sinkholes to 192.0.2.1); kept so it works again if it returns */
-];
-/* The old viagenie entry was removed: numbmobac CHECKS an existing account's
-   credentials, it never returns an iceServers array, so pickTurnCreds could not
-   use it even with window.__turnUser set. Point window.__turnApi at a real
-   TURN REST endpoint (draft-uberti shape) to add your own issuer. */
-if(window.__turnApi)TURN_APIS.unshift(String(window.__turnApi)); /* override hook */
-var TURN={creds:null,until:0,bad:false,tries:0,pending:false};
+/* ---- When there is no direct way ------------------------------------------------
+   Two players behind strict networks (mobile data, campus wifi) find no direct route. Then, in order:
+     1. Josh's own TURN server, which passes their traffic on. Its login is not in the game: the web
+        server hands out one that works for a few hours (TURN_API), to copies on other sites too.
+     2. relay.js: the same messages over a public broker, when TURN is out of reach as well.
+   Without a login the game just goes without TURN. Free public TURN servers no longer exist (all
+   tried 2026-12-27). window.__turnApi points at another issuer:
+   {ttl: seconds, iceServers:[{urls,username,credential}]} */
+var TURN_API=(typeof window!=='undefined'&&window.__turnApi)||'https://party2p.hypax.net/api/turn-login';
+/* not /api/turn-creds: 0.9.21 and older ask for that one, and hosting breaks there when it answers */
+var TURN={creds:null,until:0,renew:0,bad:false,pending:false,fails:0,next:0};
 function withUrls(urls,cred){var o={urls:urls};if(cred)o.username=cred.username,o.credential=cred.credential;return o;}
 function pickTurnCreds(json){
-  var srv=json&&Array.isArray(json.iceServers)?json.iceServers:null;if(!srv)return null;
+  var srv=json&&Array.isArray(json.iceServers)?json.iceServers:[];
   for(var i=0;i<srv.length;i++){
-    var s=srv[i];if(!s||!s.username||!s.credential)continue;
-    var urls=s.urls||(s.url?[s.url]:null);if(!urls)continue;
-    return {urls:Array.prototype.slice.call(urls),username:s.username,credential:s.credential};
+    var s=srv[i];if(!s||typeof s.username!=='string'||typeof s.credential!=='string')continue;
+    var urls=[].concat(s.urls||[]).filter(function(u){return /^turns?:/.test(u);});
+    if(urls.length)return {urls:urls,username:s.username,credential:s.credential};
   }
   return null;
 }
-function applyTurn(c){
-  if(!c)return;
-  TURN.creds=c;TURN.bad=false;
-  var ttl=(typeof window!=='undefined'&&window.__turnTtl)||86400;
-  TURN.until=now()+Math.max(300,ttl-600); /* refresh well before expiry */
-  updateNetChip(); /* relay state may change the guest diag */
-}
+function hasTurn(){return !!TURN.creds&&Date.now()<TURN.until;}
 export function turnStatus(){
-  if(TURN.creds&&now()<TURN.until)return 'relay creds ready';
-  if(TURN.bad)return 'relay creds unreachable';
-  return TURN.pending?'getting relay creds…':'no relay creds yet';
+  return hasTurn()?'relay creds ready':TURN.pending?'getting relay creds…':TURN.bad?'relay creds unreachable':'no relay creds yet';
 }
-function fetchTurn(url){
-  return fetch(url,{method:'GET'}).then(function(r){
+/* Get a login when there is none, or when half the time of this one is over. A connection that is
+   open already does not need the new one; PeerJS reads the settings again for every new one. */
+function refreshTurn(){
+  var t=Date.now();
+  if(typeof fetch!=='function'||TURN.pending||(hasTurn()&&t<TURN.renew)||t<TURN.next)return;
+  TURN.pending=true;
+  var stop=typeof AbortController==='function'?new AbortController():null,to=setTimeout(function(){if(stop)stop.abort();},8000);
+  fetch(TURN_API,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:stop?stop.signal:undefined}).then(function(r){
     if(!r.ok)throw new Error('HTTP '+r.status);return r.json();
   }).then(function(j){
-    var c=pickTurnCreds(j);if(!c)throw new Error('no TURN pair in response');
-    if(j.ttl)c.ttl=j.ttl;return c;
-  });
-}
-function refreshTurn(force){
-  if(typeof fetch!=='function')return;
-  if(TURN.pending)return;
-  if(!force&&TURN.creds&&now()<TURN.until)return;
-  if(!force&&TURN.bad&&TURN.tries>=TURN_APIS.length*2)return; /* stop hammering dead issuers */
-  TURN.pending=true;
-  var chain=Promise.reject(new Error('start'));
-  TURN_APIS.forEach(function(u){
-    chain=chain.catch(function(){TURN.tries++;return fetchTurn(u).then(applyTurn);});
-  });
-  chain.catch(function(e){TURN.bad=true;try{console.warn('[party2p] TURN credential fetch failed:',e&&e.message);}catch(_){}})
-       .then(function(){TURN.pending=false;updateNetChip();});
+    var c=pickTurnCreds(j),ttl=Math.min(86400,Math.max(60,+j.ttl||3600))*1000;
+    if(!c)throw new Error('no login in the answer');
+    TURN.creds=c;TURN.bad=false;TURN.fails=TURN.next=0;TURN.until=Date.now()+ttl;TURN.renew=Date.now()+ttl/2;
+    [NET.peer,NET.link].forEach(function(p){if(p&&p.options)p.options.config=rtcConfig();});
+  }).catch(function(){
+    /* no reason to bother anyone: there are other ways. Ask again after 1, 2, 4 ... minutes */
+    TURN.bad=true;TURN.next=Date.now()+Math.min(60,Math.pow(2,TURN.fails++))*60000;
+  }).then(function(){clearTimeout(to);TURN.pending=false;updateNetChip();});
 }
 if(typeof window!=='undefined'){
-  refreshTurn(true);
-  setInterval(function(){refreshTurn(false);},5*60*1000);
+  refreshTurn();
+  setInterval(refreshTurn,60000);
   if(typeof document!=='undefined')document.addEventListener('visibilitychange',function(){
-    if(!document.hidden)refreshTurn(false);
+    if(!document.hidden)refreshTurn();
   });
 }
 function iceServersFor(){
@@ -161,10 +111,7 @@ function iceServersFor(){
     withUrls(['stun:stun.cloudflare.com:3478','stun:stun.voipstunt.com:3478','stun:stun.pjsip.org:3478']),
     withUrls(['stun:global.stun.twilio.com:3478','stun:stun.voipbuster.com:3478','stun:stun.nextcloud.com:443'])
   ];
-  RELAYS.forEach(function(r){list.push(r);});
-  /* Live TURN REST pair (refreshed by refreshTurn) — the only thing that can
-     bridge two CGNAT/symmetric-NAT networks when every free relay is dead. */
-  if(TURN.creds&&now()<TURN.until)list.push(withUrls(TURN.creds.urls,TURN.creds));
+  if(hasTurn())list.push(withUrls(TURN.creds.urls,TURN.creds));
   /* Keep any credential-free relay PeerJS ships with; its TURN pair is dead. */
   try{
     var d=Peer.util&&Peer.util.defaultConfig;
@@ -227,7 +174,7 @@ export function netShutdown(){
 export function updateNetChip(){
   var c=$('netChip');
   if(NET.role==='host')c.innerHTML=NET.code?('hosting · <b>'+NET.code+'</b> · '+NET.conns.size+' guest'+(NET.conns.size===1?'':'s')):'solo · offline';
-  else if(NET.role==='guest')c.innerHTML=NET.welcomed?('connected · <b>'+NET.code+'</b>'):(NET.diag?('connecting · '+NET.diag+(TURN.creds&&now()<TURN.until?' · relay ready':'')):'connecting…');
+  else if(NET.role==='guest')c.innerHTML=NET.welcomed?('connected · <b>'+NET.code+'</b>'):(NET.diag?('connecting · '+NET.diag+(hasTurn()?' · relay ready':'')):'connecting…');
   else{
     var n=onlineCount();
     if(n)c.innerHTML='<i></i><b>'+n+'</b><span> player'+(n===1?'':'s')+'</span> online';else c.textContent='offline';
@@ -248,7 +195,7 @@ export function takeSettings(s){
   var o=Array.isArray(s.order)?s.order.filter(function(m){return Object.prototype.hasOwnProperty.call(MODES,m);}):[];
   if(o.length)S.order=o;
 }
-function goodColour(c,other){return /^#[0-9a-f]{6}$/i.test(c)?c:other;}
+function goodColour(c,other){return typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)?c:other;}
 export function currentRoundState(){
   /* tw = tiles about to fall (index: seconds left), so a guest joining
      mid-round sees them go too */
@@ -290,35 +237,15 @@ export function hostParty(solo,quiet){
   G.phase='lobby';G.mode='tag';G.holder=G.ballot=null;
   buildArena('tag');lobbyAvatars();showScreen('lobby');
   if(!quiet)toast(G.solo?'Solo practice — bots ready!':'Party hosted! Share the code.',PAL.acid);
-  /* If TURN REST creds landed after this peer was built, rebuild with them so
-     the host offers relay candidates too (guests behind CGNAT need BOTH sides). */
-  if(!solo)ensureTurnCreds();
-}
-var credWait=0;
-function ensureTurnCreds(){
-  refreshTurn(false);
-  clearInterval(credWait); /* one left from an earlier party would rebuild this one's peer */
-  var waited=0;
-  var iv=credWait=setInterval(function(){
-    waited+=1000;
-    var have=TURN.creds&&now()<TURN.until;
-    var dead=TURN.bad||waited>=25000;
-    if(have||dead){clearInterval(iv);if(!have)return;}else return;
-    /* Creds arrived (or the fetches died and we stopped caring): only rebuild
-       while still sitting in the lobby — never mid-match. */
-    if(NET.role==='host'&&!G.solo&&G.phase==='lobby'&&NET.peer&&have){
-      try{NET.peer.destroy();}catch(e){}
-      createHostPeer(NET.code);
-      toast('Relay credentials active — strict-NAT guests can now connect',PAL.acid);
-    }
-  },1000);
+  refreshTurn();
 }
 /* Add a guest to the roster. Shared by the WebRTC path and the broker relay so
    both routes produce exactly the same player state. */
 function greetGuest(conn,md,viaRelay){
   if(conn._pid||conn._no)return;            /* hellos repeat until welcomed */
-  var cid=md&&md.cid;
-  var pi=conn._seed||conn.peer,back=md&&md.re&&players.get(md.re);
+  if(!md||typeof md!=='object')md={};
+  var cid=text(md.cid,64);
+  var pi=conn._seed||conn.peer,back=md.re&&players.get(md.re);
   conn._no=1;
   if(cid&&NET.blocked.has(cid)){
     /* kicked earlier in this party — refuse the rejoin and say why, rather than
@@ -328,7 +255,7 @@ function greetGuest(conn,md,viaRelay){
     return;
   }
   /* another version of the game, see NETV. As 'full', which copies from before NETV know too */
-  if(netVer(md&&md.v)!==NETV){
+  if(netVer(md.v)!==NETV){
     netSend(conn,{t:'ev',k:'full',v:NETV});
     setTimeout(function(){try{conn.close();}catch(e){}},350);
     return;
@@ -345,10 +272,10 @@ function greetGuest(conn,md,viaRelay){
   var id;
   do id='C'+(NET.conns.size+1)+'_'+((Math.random()*90+10)|0);while(players.has(id)); /* never take over a seat in use */
   NET.conns.set(id,conn);conn._pid=id;
-  var name=cleanName(String((md&&(md.name||md.n))||'Player').slice(0,14));
+  var name=cleanName(text(md.name||md.n,14)||'Player');
   if(Array.from(players.values()).some(function(p){return p.name===name;}))name+=((Math.random()*9)|0);
-  var p=mkPlayer(id,name,goodColour(md&&(md.col||md.c),PCOLS[players.size%PCOLS.length]));
-  p.cid=cid||'';p.who=cid?h36(String(cid)):'';p.wear=goodWear(md&&md.w);p.pi=pi;p.wk=(viaRelay?2:0)+(md&&md.ph?1:0);
+  var p=mkPlayer(id,name,goodColour(md.col||md.c,PCOLS[players.size%PCOLS.length]));
+  p.cid=cid;p.who=cid?h36(cid):'';p.wear=goodWear(text(md.w,80));p.pi=pi;p.wk=(viaRelay?2:0)+(md.ph?1:0);
   /* a match is on: watch until the next round, and count as ready for the next match */
   p.spec=p.ready=G.phase!=='lobby';p.last=now();players.set(id,p);
   claimSeat(p.who,id);   /* dropped out and back again: the coins of this match are still theirs */
@@ -366,10 +293,13 @@ function seat(conn,p,md,viaRelay){
   var old=NET.conns.get(p.id);
   NET.conns.set(p.id,conn);conn._pid=p.id;
   if(old&&old!==conn){old._pid=null;try{if(old._relay)old.detach();else old.close();}catch(e){}}
-  p.last=now();p.cid=md.cid||'';p.wk=(viaRelay?2:0)+(md.ph?1:0);
-  if(G.mode==='royale'&&inRound())takeKit(p,md.kit);
+  p.last=now();p.cid=text(md.cid,64);p.wk=(viaRelay?2:0)+(md.ph?1:0);
+  /* only a new host has to be told what they carry; otherwise I know, and they hear it from me */
+  var kit=G.mode==='royale'&&inRound()&&!!p.r,told=kit&&p.away;
+  if(told)takeKit(p,md.kit);
   netSend(conn,{t:'welcome',v:NETV,re:1,id:p.id,roster:rosterRows(),phase:G.phase,settings:settingsObj(),idx:G.ridx,order:G.order,last:NET.last,vote:ballotState(),
     round:inRound()?currentRoundState():undefined});
+  if(kit&&!told)tellKit(p);
   isBack(p);broadcastRoster();updateNetChip();
 }
 /* A guest whose ICE handshake is doomed (carrier NAT, no TURN reachable) never
@@ -391,7 +321,7 @@ function watchGuestRoute(conn){
 }
 export function openHostRelay(gseed,quiet){
   if(NET.role!=='host'||!NET.code)return;
-  if(NET.relay.hosts.has(gseed)||NET.relay.seen.has(gseed))return;
+  if(NET.relay.hosts.has(gseed)||NET.relay.seen.has(gseed)||NET.relay.hosts.size>=MAXP*2)return;   /* each one is a line to a broker */
   NET.relay.seen.add(gseed);
   var hs;
   try{hs=relayHostSide(relayBase(NET.code,gseed),function(short,rc,first){
@@ -566,13 +496,12 @@ function candidateSummary(pc){
   }catch(e){return '';}
 }
 function setDiag(d){NET.diag=d||'';updateNetChip();}
-/* An ICE restart can only help if a relay might appear (fresh TURN creds) or a
+/* An ICE restart can only help if a relay might appear (a login that came late) or a
    relay candidate already exists. With neither, re-gathering produces the same
    host/srflx candidates that just failed, so it only burns the player's time. */
-function relayPossible(pc){
-  if(TURN.creds&&now()<TURN.until)return true;
-  return candidateSummary(pc)==='relay ready';
-}
+function relayPossible(pc){return lateTurn(pc)||candidateSummary(pc)==='relay ready';}
+/* a login came in after this attempt had begun without one */
+function lateTurn(pc){return hasTurn()&&!!pc&&pc._turn===false;}
 /* One WebRTC attempt: fresh peer, live ICE diagnostics, one ICE restart before falling back. */
 function guestAttempt(code){
   var peer=new Peer(Object.assign({debug:0,config:rtcConfig()},PEER_OPTS));NET.peer=peer;
@@ -590,7 +519,7 @@ function guestAttempt(code){
        on transients, then move to the broker rather than ~80s of futile ICE. */
     var budget=relayPossible(lastPc)?3:2;
     if(NET.jretry++<budget){
-      refreshTurn(false);
+      refreshTurn();
       setDiag('retry '+NET.jretry+'/'+budget);
       joinStatus((reason||'Route failed')+' Trying again from scratch ('+NET.jretry+'/'+budget+')…');
       G.lastHost=now(); /* reset the give-up timer in loop.js */
@@ -614,7 +543,7 @@ function guestAttempt(code){
     signalled=true;setDiag('route…');
     var conn=peer.connect(hostId(code),{reliable:true,serialization:'json',metadata:hello()});
     NET.hostConn=conn;
-    var pc=conn.peerConnection;
+    var pc=conn.peerConnection;if(pc)pc._turn=hasTurn();
     if(pc&&pc.addEventListener){
       pc.addEventListener('icecandidate',function(ev){
         if(gaveUp||NET.welcomed)return;
@@ -636,8 +565,7 @@ function guestAttempt(code){
              the new config (with relay servers) is actually used. */
           if(!restarted&&relayPossible(pc)){
             restarted=true;
-            var fresh=TURN.creds&&now()<TURN.until;
-            if(fresh){retry('Rebuilding with relay credentials…');return;}
+            if(lateTurn(pc)){retry('Rebuilding with relay credentials…');return;}
             try{pc.restartIce();joinStatus('First route failed — re-checking for a working path…');return;}catch(e){}
           }
           retry('No route to '+code+' was found ('+(cs||turnStatus())+').');
@@ -666,7 +594,7 @@ function guestAttempt(code){
       if(gaveUp||NET.welcomed)return;
       if(!restarted&&relayPossible(pc)){
         restarted=true;
-        if(TURN.creds&&now()<TURN.until){retry('Rebuilding with relay credentials…');return;}
+        if(lateTurn(pc)){retry('Rebuilding with relay credentials…');return;}
         try{pc.restartIce();}catch(e){}
         joinStatus('Slow route — restarting discovery ('+(candidateSummary(pc)||'gathering')+')…');
         watchdog=setTimeout(function(){retry('Still no route after 27s.');},9000);return;
@@ -701,30 +629,55 @@ function guestAttempt(code){
   function pcSafe(){return NET.hostConn?NET.hostConn.peerConnection:null;}
 }
 export function joinStatus(msg,err){var e=$('joinStatus');e.textContent=msg;e.className='notice'+(err?' err':'');}
+/* Name, colour, clothes and READY of a guest take effect at once, but the others hear of it at most
+   a few times a second: every change goes to everybody. */
+var tellT=0,toldAt=-9,looks=new Set();
+function tellAll(p,look){
+  if(look)looks.add(p.id);
+  if(tellT)return;
+  tellT=setTimeout(function(){
+    tellT=0;toldAt=now();
+    var ids=Array.from(looks);looks.clear();
+    if(NET.role!=='host')return;
+    if(G.phase==='lobby')syncBots();
+    ids.forEach(function(id){var q=players.get(id);if(q){refreshName(q);if(G.phase!=='lobby')redress(q);}});
+    broadcastRoster();
+    if(G.phase==='lobby')lobbyAvatars(true);
+  },Math.max(0,250-(now()-toldAt)*1000));
+}
+/* everything a guest sends. See guard.js */
 function hostData(conn,d){
-  var id=conn._pid,p=players.get(id);if(!p||!d||NET.conns.get(id)!==conn)return;
+  var id=conn._pid,p=players.get(id);if(!p||!d||typeof d!=='object'||NET.conns.get(id)!==conn)return;
   p.last=now();
+  if(!letIn(conn,d)){
+    if(flooding(conn)){try{conn.close();}catch(e){}removeGuest(conn);}
+    return;
+  }
+  try{fromGuest(conn,p,d);}
+  catch(e){if(!conn._bad){conn._bad=1;console.warn('[party2p] a message from '+p.name+' made no sense:',e&&e.message);}}
+}
+function fromGuest(conn,p,d){
   if(d.t==='ps'){
-    /* a broken position would spread to everyone */
-    if(!Array.isArray(d.p)||!d.p.slice(0,3).every(Number.isFinite)||d.p.length<3)return;
-    p.x=d.p[0];p.y=d.p[1];p.z=d.p[2];p.tx=p.x;p.ty=p.y;p.tz=p.z;
-    p.speed=+d.s||0;p.yaw=p.tyaw=+d.y||0;p.grounded=!!d.g;p.tum=d.k?.1:0;p.cr=clamp(d.c|0,0,2);
+    var a=spot(d.p);
+    if(!a||!inRound())return;
+    p.x=p.tx=a[0];p.y=p.ty=a[1];p.z=p.tz=a[2];
+    p.speed=clamp(num(d.s,0),0,60);p.yaw=p.tyaw=num(d.y,0)%360;p.grounded=!!d.g;p.tum=d.k?.1:0;p.cr=clamp(num(d.c,0)|0,0,2);
     /* m: heading of the movement, which is not where the player looks */
-    var yr=(d.m==null?p.yaw:+d.m||0)*Math.PI/180;p.vx=Math.sin(yr)*p.speed;p.vz=Math.cos(yr)*p.speed;
+    var yr=num(d.m,p.yaw)*Math.PI/180;p.vx=Math.sin(yr)*p.speed;p.vz=Math.cos(yr)*p.speed;
     if(p.y<-14&&G.mode!=='craze'&&p.alive&&G.phase==='play')eliminate(p,'fell');
   }else if(d.t==='ev'){
-    if(d.k==='chat'){var m=String(d.m||'').slice(0,90);if(m){netBroadcast({t:'ev',k:'chat',n:p.name,m:m});handleEvent({k:'chat',n:p.name,m:m});}}
-    else if(d.k==='ready'){p.ready=!!d.v;broadcastRoster();}
-    else if(d.k==='setname'){p.name=cleanName(String(d.n||p.name).slice(0,14))||p.name;refreshName(p);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
-    else if(d.k==='setcolor'){p.col=goodColour(d.c,p.col);refreshName(p);if(G.phase==='lobby')syncBots();broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
-    else if(d.k==='setwear'){p.wear=goodWear(d.w);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();else redress(p);}
+    if(d.k==='chat'){var m=text(d.m,90).trim();if(m){netBroadcast({t:'ev',k:'chat',n:p.name,m:m});handleEvent({k:'chat',n:p.name,m:m});}}
+    else if(d.k==='ready'){if(p.ready!==!!d.v){p.ready=!!d.v;tellAll(p);}}
+    else if(d.k==='setname'){p.name=cleanName(text(d.n,14))||p.name;tellAll(p,true);}
+    else if(d.k==='setcolor'){p.col=goodColour(d.c,p.col);tellAll(p,true);}
+    else if(d.k==='setwear'){p.wear=goodWear(text(d.w,80));tellAll(p,true);}
     else if(d.k==='vote')voteFromGuest(p,d);
     else if(d.k==='shot'||d.k==='act')royaleFromGuest(p,d);
     else if(d.k==='throw')rockFromGuest(p,d);
     else if(d.k==='shove')shoveFromGuest(p,d);
     else if(d.k==='give')giveFromGuest(p,d);
     else if(d.k==='step')hopFromGuest(p,d);
-    else if(d.k==='bump'){d.by=p.id;takeBump(d);}
+    else if(d.k==='bump')bumpFromGuest(p,d);
   }else if(d.t==='bye')removeGuest(conn);
 }
 export function guestData(d){

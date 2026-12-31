@@ -4,8 +4,8 @@
    symmetric NAT and no TURN relay is reachable (measured Dec 2026: every free
    public TURN endpoint this game used is offline — openrelay.metered.ca is
    sinkholed to 192.0.2.1, staticauth.openrelay.metered.ca answers nothing on
-   UDP 3478/443, and /api/turn-creds cannot exist on a static GitHub Pages
-   host). Both peers DO still have outbound HTTPS, so this module mirrors the
+   UDP 3478/443; since then the game has a TURN server of its own, see net.js,
+   which can be out of reach too). Both peers DO still have outbound HTTPS, so this module mirrors the
    exact same JSON messages over MQTT 3.1.1 inside a browser WebSocket.
 
    Deliberately dependency-free (no build step here, modules load raw).
@@ -261,6 +261,7 @@ function relayHostSide(base,onGuest){
     if(!short)return;
     var c=conns[short];
     if(!c){
+      if(Object.keys(conns).length>3)return;   /* a guest uses one */
       var obj=null;try{obj=JSON.parse(payload);}catch(e){}
       c=new RelayConn(sess,tS2C(base,short),tC2S(base,short),null,payload,1);
       conns[short]=c;

@@ -1365,3 +1365,53 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #caseList .coin{margin:3px;font-size:15px}
 }
 @media(max-width:389px){#caseList .coin{display:none}#caseList .row{min-height:30px}}
+/* ---------------- phones, last: what did not fit, or was too small to read ---------------- */
+@media(pointer:coarse){
+  /* the winner of the round above the results, not across them; a long name goes on a second line */
+  #ui[data-screen=results] #announce{top:26px;width:max-content;max-width:94vw;padding:6px 14px;border-radius:8px;background:var(--card);font-size:18px;line-height:1.2;white-space:normal;text-shadow:none;z-index:2}
+  .touchplay #hSub{color:#cfc8ea}
+}
+@media(pointer:coarse) and (max-width:560px){
+  .touchplay.potato .sb{top:104px}   /* below the line that says who has it */
+  .touchplay.duck #toasts{bottom:204px}   /* above CROUCH */
+}
+@media(pointer:coarse) and (max-height:500px) and (orientation:landscape){
+  #prize{top:6px}   /* above the standings, not over them */
+  #scr-board>.card{padding:9px 14px}
+  #scr-board h2{font-size:17px;line-height:1.15}#scr-board .sub{margin-bottom:6px;line-height:1.25}#scr-board .btnrow{margin-top:6px}#boardTabs button{line-height:1.15;padding-top:7px;padding-bottom:7px}
+  #scr-podium .btnrow .btn{flex:0 0 auto;min-width:78px}
+  #scr-join .card{width:min(860px,100%)!important}
+  #scr-join .notice{font-size:12px;line-height:1.4}
+}
+/* sideways and wide, as most phones are: the height decides how small a menu gets (fitScreen in
+   js/ui.js), and there is width to spare. So the same rows, wider, with bigger letters. */
+@media(pointer:coarse) and (max-height:500px) and (min-width:740px){
+  .menu-card{width:min(900px,100%)}
+  .menu-grid .btn,.menu-grid .btn:nth-child(n+6){font-size:15.5px;line-height:17px;padding:10px 6px}
+  .menu-grid .btn:nth-child(1){font-size:18px;line-height:20px;padding:11px 6px}
+  .menu-card .lbl{font-size:13px}
+  .mchip{font-size:14px;line-height:1.05;gap:8px;padding:5px 5px 5px 8px;min-height:36px}
+  #version{font-size:15.5px}
+  #scr-goals>.card,#scr-settings>.card{width:min(940px,100%)}
+  .goal{font-size:15px;line-height:1.15}
+  #goalList h3{font-size:16px}#goalList .left{font-size:14px}
+  #goalList .goal .far{font-size:15px}#scr-goals .btnrow .btn{font-size:15px;padding:5px 14px}
+  #scr-goals .sub{font-size:13.5px}
+  #scr-settings .lbl{font-size:13px;letter-spacing:.04em}
+  .gfxgrid .lbl{font-size:13px;letter-spacing:-.03em}
+  #scr-settings .seg button{font-size:13.5px;line-height:15px}
+  #scr-settings .sub{font-size:14px}
+}
+/* sideways and narrow */
+@media(pointer:coarse) and (max-height:500px) and (max-width:739px) and (orientation:landscape){
+  .menu-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.menu-grid .btn{grid-column:span 3}.menu-grid .btn:nth-child(n+8){grid-column:span 2;font-size:12px}
+  .gfxgrid .field{grid-column:span 4}   /* three switches on a line, not six */
+  #scr-results:has(#voteRes:not([hidden])) :is(#resBest,#resBest[hidden]~#resGoal){max-width:26%}
+  #scr-results #resRows.many .kda{display:none}   /* or no name fits */
+}
+@media(pointer:coarse) and (max-height:500px) and (max-width:620px) and (orientation:landscape){
+  .touchplay.royale #roy.on{left:calc(50% - 46px)}   /* clear of CROUCH */
+  .sound3 .lbl{letter-spacing:-.04em;white-space:nowrap}
+  #hostSettings .stepper{gap:2px}#hostSettings .stepper button{width:26px;padding:0}
+  #hostSettings>.field:has(#botsVal)>.lbl{flex-basis:38px}
+}

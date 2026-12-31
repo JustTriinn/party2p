@@ -7,6 +7,7 @@
    on this machine, for sound, particles or a pose. */
 import {BUMP} from './constants.js';
 import {now} from './utils.js';
+import {num} from './guard.js';
 import {G,CAM,ME,players} from './state.js';
 import {NET,netSend} from './net.js';
 import {twistBump} from './twist.js';
@@ -83,5 +84,13 @@ export function takeBump(d){
   if(G.phase!=='play'||!p||!q||p===q||!p.alive||p.spec||!(BUMP[G.mode].hit>0)||!(l>.5&&l<2))return;
   if(!mine(p)){if(NET.role==='host')sendBump(p.id,d);return;}
   if(now()-(p.bumpAt[q.id]||-9)>=AGAIN)take(p,q,d.x/l,d.z/l,Math.max(BUMP[G.mode].min,Math.min(20,+d.v||0)));
+}
+/* host: a guest ran into somebody. The two must have been near each other; LATE = metres more than
+   touching, because each saw the other where it was a moment ago */
+const LATE=9;
+export function bumpFromGuest(p,d){
+  var q=typeof d.id==='string'&&players.get(d.id),x=num(d.x,0),z=num(d.z,0);
+  if(!q||!p.alive||p.spec||Math.hypot(p.x-q.x,p.z-q.z)>bumpReach()+LATE||Math.abs(p.y-q.y)>5)return;
+  takeBump({t:'ev',k:'bump',id:q.id,by:p.id,x:x,z:z,v:num(d.v,0)});
 }
 export function bumpReset(p){p.kx=p.kz=0;p.bumpAt={};}

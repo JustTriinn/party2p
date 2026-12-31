@@ -22,6 +22,15 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.9.22 BETA',date:'31 December',small:[
+    'Online: a player with a changed game can no longer shoot through hills.',
+    'Online: the game now stops players who flood the chat or the party.',
+    'Phones: the game runs lighter, so it should stay smoother and cooler.',
+    'Phones: bigger letters in the main menu, the goals and the settings.',
+    'Phones: the winner of a round no longer covers the results.',
+    'Phones: the gift box no longer covers the final standings.',
+    'Small phones: buttons and texts no longer sit on top of each other.'
+  ]},
   {version:'0.9.21 BETA',date:'31 December',small:[
     'Betting: a match now needs 5 players or more, and bots count.'
   ]},

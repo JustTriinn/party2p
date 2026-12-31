@@ -23,6 +23,7 @@ import {aimFrom} from './view.js';
 import {giftGun} from './twist.js';
 import {mates} from './teams.js';
 import {addDamage} from './stats.js';
+import {spot} from './guard.js';
 import {ATTACH,AKEYS,silenced,known,fits,onGun,times,fitFound,putOn,oneEach,cleanAt,maskOf,maskAt,powerOf} from './attach.js';
 
 /* dmg per bullet (pel bullets a shot), rate = seconds between shots.
@@ -337,7 +338,7 @@ function dropAll(p){
 /* host: someone leaves the party in the middle of a round; what they carried stays */
 export function royaleLeft(p){if(G.mode==='royale'&&G.phase==='play'&&p.alive&&p.r)dropAll(p);}
 function putDown(list){netEvent('drop',{l:list});}
-function tellKit(p){
+export function tellKit(p){
   if(p.bot||p.id===ME)return;
   var r=p.r;netSend(NET.conns.get(p.id),{t:'ev',k:'inv',s:r.slots,c:r.cur,n:r.kits,x:r.sc,sh:r.shots,hp:Math.ceil(r.hp)});
 }
@@ -422,16 +423,21 @@ export function royaleFromGuest(p,d){
   if(G.mode!=='royale'||G.phase!=='play'||!p.alive||p.spec||!p.r)return;
   if(d.k==='act'){if(d.a==='swap')swapGun(p,d.v);else doAct(p,d.a,d.v);return;}
   var sh=d.s,r=p.r;
-  if(!sh||!Array.isArray(sh.o)||!Array.isArray(sh.e)||sh.e.length>8)return;
-  if(!sh.o.concat.apply(sh.o,sh.e).every(function(v){return typeof v==='number'&&isFinite(v);}))return;
-  sh.id=p.id;delete sh.q;
+  if(!sh||!Array.isArray(sh.e)||!sh.e.length||sh.e.length>8)return;
+  /* only what a shot consists of, because everybody gets it. From where I see them, if they say
+     they stood somewhere else: positions and shots come over the same line, one after the other */
+  var from=spot(sh.o),eye=[p.x,eyeY(p),p.z],ends=sh.e.map(function(e){var a=spot(e);if(a)a.push(e[3]?1:0);return a;});
+  if(ends.indexOf(null)>=0)return;
+  if(!from||Math.hypot(from[0]-eye[0],from[1]-eye[1],from[2]-eye[2])>6)from=eye;
+  sh={id:p.id,g:sh.g,b:sh.b,o:from,e:ends};
   if(sh.b){
     if(!heldGun(p)||r.shotT>.2||r.swT>.2||!sh.e.length)return;
-    sh.b=1;sh.g=null;
+    sh.b=1;sh.g=null;sh.e.length=1;
     if(r.relT>0&&r.relT<.5)finishReload(r);   /* done there already, as below */
     r.shotT=r.swT=STOCK.rate;r.relT=0;
   }else if(sh.g){
-    if(!Object.prototype.hasOwnProperty.call(GUNS,sh.g))return;
+    delete sh.b;
+    if(typeof sh.g!=='string'||!Object.prototype.hasOwnProperty.call(GUNS,sh.g))return;
     r.shots++;
     var k=r.slots.findIndex(function(s){return s&&s.g===sh.g;});if(k<0)return;
     r.cur=k;var s=r.slots[k];if(silenced(s))sh.q=1;
@@ -441,9 +447,35 @@ export function royaleFromGuest(p,d){
     if(s.m<=0||r.shotT>Math.max(rateOf(s)*.5,.2))return;
     s.m--;r.shotT=Math.max(0,r.shotT)+rateOf(s);
     if(s.m<=0)startReload(p);
-  }else{if(r.shotT>.2)return;r.shotT=Math.max(0,r.shotT)+FIST.rate;}
+    sh.e.length=Math.min(sh.e.length,GUNS[s.g].pel);
+  }else{if(r.shotT>.2)return;r.shotT=Math.max(0,r.shotT)+FIST.rate;sh.g=null;delete sh.b;sh.e.length=1;}
   r.healT=0;
-  landShot(p,sh,d.h&&typeof d.h==='object'?d.h:{});
+  landShot(p,sh,goodHits(p,sh,d.h));
+}
+/* The hits a guest claims, as far as they can be true: no more than the bullets of this shot, all
+   targets together, and nobody it cannot have seen. */
+function goodHits(p,sh,h){
+  var out={},left=sh.g?GUNS[sh.g].pel:1;
+  if(h&&typeof h==='object')players.forEach(function(q){
+    var n=left>0&&q!==p&&q.alive&&q.r&&Object.prototype.hasOwnProperty.call(h,q.id)?h[q.id]:null;
+    if(!Array.isArray(n)||!inSight(sh.o,q))return;
+    var body=clamp(n[0]|0,0,left),head=clamp(n[1]|0,0,left-body);
+    if(body+head){out[q.id]=[body,head];left-=body+head;}
+  });
+  return out;
+}
+/* Was q in range of a shot from o and not behind something, now or in the last TRAIL steps of .1 s?
+   The shooter saw q a moment ago, and how long ago depends on the connection. A little to each side
+   counts too. */
+const TRAIL=20;
+function inSight(o,q){
+  function seen(a){
+    var dx=a[0]-o[0],dz=a[2]-o[2],l=Math.hypot(dx,dz);if(l>RANGE+10)return false;
+    if(l<1.2)return true;
+    var sx=-dz/l*.45,sz=dx/l*.45;
+    return [1.5,.95,.4].some(function(y){return [0,1,-1].some(function(k){return clearLine(o[0],o[1],o[2],a[0]+sx*k,a[1]+y,a[2]+sz*k);});});
+  }
+  return seen([q.x,q.y,q.z])||(q.r.trail||[]).some(seen);
 }
 function finishReload(r){
   var s=r.slots[r.cur];r.relT=0;if(!s)return;
@@ -566,6 +598,7 @@ export function royaleHost(dt){
     if(!p.r)return;
     kitTime(p,dt);
     showHeld(p);
+    if(look){var tr=p.r.trail||(p.r.trail=[]);tr.unshift([p.x,p.y,p.z]);if(tr.length>TRAIL)tr.pop();}
     if(Math.hypot(p.x-z.x,p.z-z.z)>z.r)hurt(p,bite*dt*fast,null,false,'zone');
     if(!look||!p.alive)return;
     for(var i=items.length-1;i>=0;i--){

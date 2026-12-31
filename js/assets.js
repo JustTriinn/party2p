@@ -1,5 +1,5 @@
 /* party2p — assets module (split from the original single-file build) */
-import {lin} from './utils.js';
+import {lin,isTouch} from './utils.js';
 import {scene} from './renderer.js';
 
 /* Rounded, beveled unit box (bounds -0.5..0.5 on every axis). */
@@ -18,7 +18,9 @@ function roundBoxGeo(r,seg){
   g.scale(1/(bb.max.x-bb.min.x),1/(bb.max.y-bb.min.y),1/(bb.max.z-bb.min.z));
   return g;
 }
-export const GEO={box:new THREE.BoxGeometry(1,1,1),rbox:roundBoxGeo(.08,3),sphere:new THREE.SphereGeometry(.5,32,20),
+/* a phone draws them with fewer corners: too small a screen to see the difference */
+const FINE=!isTouch();
+export const GEO={box:new THREE.BoxGeometry(1,1,1),rbox:roundBoxGeo(.08,FINE?3:2),sphere:FINE?new THREE.SphereGeometry(.5,32,20):new THREE.SphereGeometry(.5,22,14),
   plane:new THREE.PlaneGeometry(1,1),circle:new THREE.CircleGeometry(.5,40)};
 var matCache={};
 export function glow(hex,op){

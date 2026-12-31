@@ -1,6 +1,6 @@
 /* party2p — renderer module (split from the original single-file build) */
 import {PAL,MAP} from './constants.js';
-import {$,lin,clamp} from './utils.js';
+import {$,lin,clamp,isTouch} from './utils.js';
 import {SUN} from './sky.js';
 
 if(window.__noThree || typeof THREE==='undefined'){
@@ -8,8 +8,11 @@ if(window.__noThree || typeof THREE==='undefined'){
   throw new Error('Three.js failed to load');
 }
 
+/* phones save work where it does not show */
+const PHONE=isTouch();
 export const canvas=$('gl');
 export const renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:false,powerPreference:'high-performance'});
+if(PHONE)renderer.debug.checkShaderErrors=false;   /* asking for them makes the phone wait on every new material */
 let resScale=1;
 /* 1.75 pixels per point is plenty on a large screen, but looks coarse on a phone, which
    packs in three. Small screens may go sharper, up to about 2.4 million pixels in all. */
@@ -37,6 +40,12 @@ export const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.08,90
   C.fog_fragment=C.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
     'float fogSun = pow( max( dot( normalize( vFogRay ), vec3( .754, .464, .464 ) ), 0.0 ), 5.0 );\n'+
     'gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor * vec3( .80, .84, 1.02 ), vec3( 1.15, .66, .36 ), fogSun ), fogFactor );');
+  /* Phones: a lamp that is off (the potato's and the lava's, in most gamemodes) and a sun behind the
+     surface add nothing, so don't work them out for every pixel. The picture stays the same. */
+  if(PHONE){
+    C.lights_fragment_begin=C.lights_fragment_begin.replace(/\bRE_Direct\(/g,'if ( directLight.visible ) RE_Direct(');
+    C.lights_pars_begin=C.lights_pars_begin.replace(/(void getDirectionalLightInfo[^}]*light\.visible = )true;/,'$1dot( geometry.normal, directionalLight.direction ) > 0.0;');
+  }
 })();
 
 /* the sun, and a trace of fill; lighting.js aims and colours them per arena and
@@ -53,12 +62,13 @@ export const lavaLight=new THREE.PointLight(lin(PAL.orange),0,46,2);scene.add(la
 /* The scene is drawn off-screen, then: contact shading (ao) from its depth, glow
    (bloom), sun shafts (rays), and one last pass that adds them up and tone maps.
    graphics.js switches the parts on and off through fx. */
-export const Post={ok:false,fx:{ao:false,rays:false,bloom:true},gain:1,before:null,rtO:null,rtO2:null,rtR:null,ao:null,aoBlur:null,rays:null,rtS:null,rtA:null,rtB:null,qs:null,qc:null,quad:null,bright:null,blur:null,comp:null,w:1,h:1,bw:1,bh:1,
+export const Post={ok:false,gw:1,gh:1,   /* gw, gh: size of the glow */
+  fx:{ao:false,rays:false,bloom:true},gain:1,before:null,rtO:null,rtO2:null,rtR:null,ao:null,aoBlur:null,rays:null,rtS:null,rtA:null,rtB:null,qs:null,qc:null,quad:null,bright:null,blur:null,comp:null,w:1,h:1,bw:1,bh:1,
   init:function(){
     try{
       var pr=renderer.getPixelRatio();
       this.w=Math.max(2,Math.floor(innerWidth*pr));this.h=Math.max(2,Math.floor(innerHeight*pr));
-      this.bw=Math.max(2,this.w>>1);this.bh=Math.max(2,this.h>>1);
+      this.bw=Math.max(2,this.w>>1);this.bh=Math.max(2,this.h>>1);this.glowSize();
       var type=(renderer.capabilities.isWebGL2||renderer.extensions.get('OES_texture_half_float'))?THREE.HalfFloatType:THREE.UnsignedByteType;
       var o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type:type,depthBuffer:false,stencilBuffer:false};
       /* The scene draws here, not to the canvas, so the canvas's own antialias
@@ -76,10 +86,13 @@ export const Post={ok:false,fx:{ao:false,rays:false,bloom:true},gain:1,before:nu
         this.rtO=new THREE.WebGLRenderTarget(this.bw,this.bh,o);this.rtO2=new THREE.WebGLRenderTarget(this.bw,this.bh,o);
         this.rtR=new THREE.WebGLRenderTarget(this.bw>>1,this.bh>>1,o);
       }
-      this.rtA=new THREE.WebGLRenderTarget(this.bw,this.bh,o);
-      this.rtB=new THREE.WebGLRenderTarget(this.bw,this.bh,o);
+      this.rtA=new THREE.WebGLRenderTarget(this.gw,this.gh,o);
+      this.rtB=new THREE.WebGLRenderTarget(this.gw,this.gh,o);
       var VS='varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }';
-      this.bright=new THREE.ShaderMaterial({uniforms:{tD:{value:null},thr:{value:.9}},vertexShader:VS,fragmentShader:
+      this.bright=new THREE.ShaderMaterial({uniforms:{tD:{value:null},thr:{value:.9},px:{value:new THREE.Vector2()}},vertexShader:VS,fragmentShader:
+        PHONE?'uniform sampler2D tD; uniform float thr; uniform vec2 px; varying vec2 vUv;'+
+        'vec3 b(vec2 o){ vec3 c=texture2D(tD,vUv+o*px).rgb; return c*smoothstep(thr,thr+0.45,dot(c,vec3(0.2126,0.7152,0.0722))); }'+
+        'void main(){ gl_FragColor=vec4((b(vec2(1.0,1.0))+b(vec2(-1.0,1.0))+b(vec2(1.0,-1.0))+b(vec2(-1.0,-1.0)))*.25,1.0); }':
         'uniform sampler2D tD; uniform float thr; varying vec2 vUv;'+
         'void main(){ vec3 c=texture2D(tD,vUv).rgb; float l=dot(c,vec3(0.2126,0.7152,0.0722));'+
         ' float w=smoothstep(thr,thr+0.45,l); gl_FragColor=vec4(c*w,1.0); }',depthTest:false,depthWrite:false});
@@ -116,10 +129,12 @@ export const Post={ok:false,fx:{ao:false,rays:false,bloom:true},gain:1,before:nu
     if(!this.ok)return;
     var pr=renderer.getPixelRatio();
     this.w=Math.max(2,Math.floor(innerWidth*pr));this.h=Math.max(2,Math.floor(innerHeight*pr));
-    this.bw=Math.max(2,this.w>>1);this.bh=Math.max(2,this.h>>1);
-    this.rtS.setSize(this.w,this.h);this.rtA.setSize(this.bw,this.bh);this.rtB.setSize(this.bw,this.bh);
+    this.bw=Math.max(2,this.w>>1);this.bh=Math.max(2,this.h>>1);this.glowSize();
+    this.rtS.setSize(this.w,this.h);this.rtA.setSize(this.gw,this.gh);this.rtB.setSize(this.gw,this.gh);
     if(this.depth){this.rtO.setSize(this.bw,this.bh);this.rtO2.setSize(this.bw,this.bh);this.rtR.setSize(Math.max(2,this.bw>>1),Math.max(2,this.bh>>1));}
   },
+  /* the glow is a blur: on a phone a quarter of the size gives the same one for a quarter of the work */
+  glowSize:function(){var k=PHONE?2:1;this.gw=Math.max(2,this.w>>k);this.gh=Math.max(2,this.h>>k);},
   setSamples:function(n){if(this.ok&&this.rtS.samples!==n){this.rtS.samples=n;this.rtS.dispose();}},
   initDepthPasses:function(VS){
     var pos='uniform sampler2D tD; uniform vec2 px; uniform vec4 pj; varying vec2 vUv;'+
@@ -162,6 +177,10 @@ export const Post={ok:false,fx:{ao:false,rays:false,bloom:true},gain:1,before:nu
     if(!this.ok){ renderer.setRenderTarget(null); renderer.render(scene,camera); return; }
     try{
       if(this.before)this.before();
+      /* Smooth edges are worked out after the scene is drawn, for the depth as well, which only contact
+         shading and sun rays read. three.js skips it if the target says it has none, but it must have
+         one when it is made. */
+      if(PHONE)this.rtS.depthBuffer=!this.rtS.samples||this.fx.ao||this.fx.rays||!renderer.properties.get(this.rtS).__webglFramebuffer;
       renderer.setRenderTarget(this.rtS);renderer.clear();renderer.render(scene,camera);
       var C=this.comp.uniforms,sun=0;
       if(this.depth&&this.fx.ao){
@@ -175,7 +194,7 @@ export const Post={ok:false,fx:{ao:false,rays:false,bloom:true},gain:1,before:nu
       }
       if(this.depth&&this.fx.rays&&(sun=this.sunOnScreen())>0){this.pass(this.rays,this.rtR);C.tR.value=this.rtR.texture;C.rpx.value.set(1/this.rtR.width,1/this.rtR.height);}
       if(this.fx.bloom){
-        this.bright.uniforms.tD.value=this.rtS.texture;this.pass(this.bright,this.rtA);
+        this.bright.uniforms.tD.value=this.rtS.texture;this.bright.uniforms.px.value.set(1/this.w,1/this.h);this.pass(this.bright,this.rtA);
         this.blurPass(this.rtA,this.rtB,1/this.bw,0);this.blurPass(this.rtB,this.rtA,0,1/this.bh);
         this.blurPass(this.rtA,this.rtB,2.4/this.bw,0);this.blurPass(this.rtB,this.rtA,0,2.4/this.bh);
       }

@@ -76,7 +76,7 @@ export function fitScreen(){
     CAM.cover=clamp(1-card.getBoundingClientRect().top/innerHeight,0,.6);return;
   }
   if(!isTouch())return;
-  $('ui').style.setProperty('--hud',clamp(Math.min(innerWidth,innerHeight)/370,ON?1:.92,1.6).toFixed(2));
+  $('ui').style.setProperty('--hud',clamp(Math.min(innerWidth,innerHeight)/370,1,1.6).toFixed(2));
   /* the on-screen keyboard shrinks the page too; leave the menu alone while typing */
   if(!card||/^text$/.test(document.activeElement.type||''))return;
   card.style.zoom='';
@@ -85,7 +85,7 @@ export function fitScreen(){
   var c=getComputedStyle(s),room=s.clientHeight-parseFloat(c.paddingTop)-parseFloat(c.paddingBottom);
   if(!(room>0))return;
   /* text wraps differently at each size, so home in on the largest that fits */
-  var lo=ON?1:.72,hi=1.35,fits=function(z){card.style.zoom=z;return s.scrollHeight<=s.clientHeight&&card.scrollWidth<=card.clientWidth+1;};
+  var lo=ON?1:innerHeight>innerWidth?.88:.72,hi=1.35,fits=function(z){card.style.zoom=z;return s.scrollHeight<=s.clientHeight&&card.scrollWidth<=card.clientWidth+1;};
   if(!fits(lo)){card.style.zoom='';return;}
   for(var i=0;i<6;i++){var z=(lo+hi)/2;if(fits(z))lo=z;else hi=z;}
   card.style.zoom=lo.toFixed(3);

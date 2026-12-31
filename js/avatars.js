@@ -11,9 +11,10 @@ import {giveTo} from './give.js';
 import {dress,poseWear} from './wear.js';
 import {bigHeads} from './twist.js';
 import {bodyCol} from './teams.js';
+import {CROWD,joinCrowd,leaveCrowd} from './crowd.js';
 
 export const AGEO={
-  capsule:new THREE.CapsuleGeometry(.5,.5,10,22),
+  capsule:CROWD?new THREE.CapsuleGeometry(.5,.5,7,20):new THREE.CapsuleGeometry(.5,.5,10,22),
   cyl:new THREE.CylinderGeometry(.5,.5,1,18),
   smile:new THREE.TorusGeometry(1,.16,10,28,2.1),
   ring:new THREE.TorusGeometry(.5,.12,12,30)
@@ -22,6 +23,10 @@ var CREAM='#d9cfc4';
 /* The hood and the face plate cut into each other at a flat angle, so the edge of the face
    follows their facets. Finer balls with the poles facing front keep that edge smooth. */
 var HEAD=new THREE.SphereGeometry(.5,48,32).rotateX(Math.PI/2);
+/* On a phone (crowd.js): the half of the face that is inside the hood is left out, and the
+   smallest balls are simpler. */
+var FACE=CROWD?new THREE.SphereGeometry(.5,48,18,0,Math.PI*2,0,Math.PI*.56).rotateX(Math.PI/2):HEAD,
+  SMALL=CROWD?new THREE.SphereGeometry(.5,14,10):GEO.sphere;
 export const SHOP_ID='SHOP';   /* the bean that tries on clothes, see shop.js */
 /* Pull player colours toward a softer, less saturated tone for avatar bodies. */
 var softened={};
@@ -41,12 +46,12 @@ function soften(hex,s){
    so characters keep their colour and shading without picking up a neon halo.
    Lit ones also get a soft sky-coloured rim that lifts them off the scenery. */
 var matCache={};
+var RIM='  gl_FragColor.rgb+=diffuseColor.rgb*vec3(.75,.85,1.0)*pow(1.0-abs(dot(normalize(vViewPosition),normal)),3.0)*.55;\n',
+  ROLL='  float pk=max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b));\n'+
+    '  if(pk>.42) gl_FragColor.rgb*=(.42+.36*(1.0-exp((.42-pk)/.36)))/pk;';
 export function noBloom(m,rim){
   m.onBeforeCompile=function(sh){
-    sh.fragmentShader=sh.fragmentShader.replace('#include <output_fragment>',
-      '#include <output_fragment>\n'+(rim?'  gl_FragColor.rgb+=diffuseColor.rgb*vec3(.75,.85,1.0)*pow(1.0-abs(dot(normalize(vViewPosition),normal)),3.0)*.55;\n':'')+
-      '  float pk=max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b));\n'+
-      '  if(pk>.42) gl_FragColor.rgb*=(.42+.36*(1.0-exp((.42-pk)/.36)))/pk;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <output_fragment>','#include <output_fragment>\n'+(rim?RIM:'')+ROLL);
   };
   m.customProgramCacheKey=function(){return rim?'bean-rim':'bean';};
   return m;
@@ -117,18 +122,18 @@ export function buildAvatar(p){
   /* hood in the player's colour around a cream face, with eyes, catchlights,
      cheeks and a little smile */
   var head=mesh(HEAD,stdA(col,.42),0,1.44,0,.88,.86,.86,hd.in);head.castShadow=true;
-  mesh(HEAD,stdA(CREAM,.45),0,1.42,.115,.70,.64,.66,hd.in);
+  mesh(FACE,stdA(CREAM,.45),0,1.42,.115,.70,.64,.66,hd.in);
   var eyes=[];
   [-1,1].forEach(function(sx){
-    eyes.push(mesh(GEO.sphere,stdA(PAL.deep,.25),sx*.135,1.46,.415,.12,.18,.07,hd.in));
-    eyes.push(mesh(GEO.sphere,glowA('#ffffff'),sx*.135-.024,1.505,.448,.042,.05,.02,hd.in));
-    mesh(GEO.sphere,stdA('#ff8fb8',.8),sx*.235,1.32,.355,.11,.06,.04,hd.in);
+    eyes.push(mesh(SMALL,stdA(PAL.deep,.25),sx*.135,1.46,.415,.12,.18,.07,hd.in));
+    eyes.push(mesh(SMALL,glowA('#ffffff'),sx*.135-.024,1.505,.448,.042,.05,.02,hd.in));
+    mesh(SMALL,stdA('#ff8fb8',.8),sx*.235,1.32,.355,.11,.06,.04,hd.in);
   });
   var smile=mesh(AGEO.smile,glowA(PAL.deep),0,1.345,.436,.06,.06,.06,hd.in);
   smile.rotation.z=-Math.PI/2-1.05;
   /* antenna: stem + glowing bobble */
   mesh(AGEO.cyl,stdA(PAL.deep,.5),0,1.93,0,.04,.18,.04,an.in);
-  mesh(GEO.sphere,glowA(soft(pick(PCOLS))),0,2.05,0,.19,.19,.19,an.in);
+  var bobble=mesh(GEO.sphere,glowA(soft(pick(PCOLS))),0,2.05,0,.19,.19,.19,an.in);
   /* round feet */
   var f1=mesh(GEO.sphere,stdA(PAL.deep,.55),-.19,.15,.05,.26,.18,.36,r);f1.castShadow=true;
   var f2=mesh(GEO.sphere,stdA(PAL.deep,.55),.19,.15,.05,.26,.18,.36,r);f2.castShadow=true;
@@ -140,14 +145,25 @@ export function buildAvatar(p){
     up:up,neck:hd,ant:an,
     /* animation state, see pose() */
     phase:Math.random()*6.28,seed:Math.random()*6.28,slide:0,v:0,dir:1,vy:0,air:0,fall:0,sq:0,sqV:0,ax:0,az:0,avx:0,avz:0};p.shadow=sh;p.tagSprite=spr;
+  if(CROWD)thin(p,bobble);
   dress(p.parts,r,p.wear);
+}
+/* on a phone crowd.js draws the plain bean: hand it the shapes, and keep only what moves */
+function thin(p,bobble){
+  var a=p.parts,shapes=function(g){return g.children.filter(function(m){return m.isMesh;});};
+  [a.body,a.head,bobble,a.arms[0].children[0]].forEach(function(m){m.userData.own=true;});   /* in the bean's own colour */
+  joinCrowd(p,{up:shapes(a.up.in),neck:shapes(a.neck.in),ant:shapes(a.ant.in),arm:shapes(a.arms[0]),
+    foot:[new THREE.Mesh(a.f1.geometry,a.f1.material)]},{rim:RIM,roll:ROLL,blob:blobTex()});   /* the size of a foot is that of f1 */
+  a.arms[1].clear();
+  ['f1','f2'].forEach(function(k){var o=new THREE.Object3D();o.position.copy(a[k].position);o.scale.copy(a[k].scale);a[k].removeFromParent();p.root.add(o);a[k]=o;});
+  a.bobble=bobble;a.stub=new THREE.Object3D();a.ant.in.add(a.stub);   /* hidden by a hat, as the antenna is */
 }
 /* new clothes on the podium, where nobody is built again by itself */
 export function redress(p){if(p&&p.root&&G.phase==='podium')buildAvatar(p);}
 export function destroyAvatar(p){
   if(p.root){scene.remove(p.root);p.root.traverse(function(o){if(o.isSprite){o.material.map.dispose();o.material.dispose();}});p.root=null;}
   if(p.shadow){scene.remove(p.shadow);p.shadow.material.dispose();p.shadow=null;}
-  p.parts=null;p.tagSprite=null;
+  p.parts=null;p.tagSprite=null;leaveCrowd(p);
 }
 export function refreshName(p){
   if(!p.tagSprite)return;
