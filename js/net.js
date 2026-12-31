@@ -26,6 +26,7 @@ import {handleEvent} from './events.js';
 import {dropSession,relayBase,relayGuestSide,relayHostSide,h36} from './relay.js';
 import {letIn,flooding,num,spot,text,goodTag} from './guard.js';
 import {onlineCount} from './online.js';
+import {joinTry,joinOk,joinFail,hostTry,hostOk,hostFail} from './count.js';
 import {listParty,delistParty} from './lobby.js';
 import {hostGone,endMove,hello,listen,knock,isBack,doorTaken,goBack} from './handover.js';
 import {matchCoins,setMatchCoins,setTotals,noteSeat,claimSeat} from './coins.js';
@@ -232,7 +233,8 @@ export function hostParty(solo,quiet){
   var p=mkPlayer('H',S.name,S.col,false,true);p.wear=S.wear;p.ready=true;players.set('H',p);
   G.solo=solo;S.bots=solo?5:3;NET.role='host';
   if(!solo){
-    if(window.__noPeer||typeof Peer==='undefined'){toast('PeerJS unavailable — playing offline',PAL.amber);G.solo=true;}
+    hostTry();
+    if(window.__noPeer||typeof Peer==='undefined'){hostFail();toast('PeerJS unavailable — playing offline',PAL.amber);G.solo=true;}
     else{NET.retry=0;NET.neterrs=0;NET.code=makeCode();createHostPeer(NET.code);}
   }
   syncBots();
@@ -366,7 +368,7 @@ function startGuestRelay(code){
   rc.send(hello());    /* loop.js keeps re-sending until welcomed */
   setTimeout(function(){
     if(NET.role==='guest'&&!NET.welcomed&&NET.relay.guest===rc){
-      setDiag('relay failed');
+      joinFail('route');setDiag('relay failed');
       joinStatus('The relay route found no host either. The host tab has to stay open on the party screen — reload it, host again, and rejoin.',true);
       netShutdown();showScreen('join');
     }
@@ -401,7 +403,7 @@ export function onGuestConn(conn){
 /* ready: a peer that has the code already */
 export function createHostPeer(code,ready){
   var peer=ready||newDoor();NET.peer=peer;
-  function opened(){peer._was=NET.keep=true;NET.tries=NET.neterrs=0;startDirectory();updateNetChip();refreshLobby();}
+  function opened(){hostOk();peer._was=NET.keep=true;NET.tries=NET.neterrs=0;startDirectory();updateNetChip();refreshLobby();}
   if(ready)opened();
   peer.on('open',opened);
   peer.on('disconnected',function(){if(NET.peer===peer&&!peer.destroyed){try{peer.reconnect();}catch(e){}}});
@@ -411,7 +413,7 @@ export function createHostPeer(code,ready){
     if(NET.peer!==peer)return;
     if(t==='unavailable-id'&&NET.keep)doorTaken(peer);
     else if(t==='unavailable-id'&&NET.retry<2){NET.retry++;try{peer.destroy();}catch(e){}NET.code=makeCode();createHostPeer(NET.code);}
-    else if(t==='unavailable-id'){toast('Could not reserve a party code — offline mode',PAL.amber);NET.code='';G.solo=true;updateNetChip();refreshLobby();}
+    else if(t==='unavailable-id'){hostFail();toast('Could not reserve a party code — offline mode',PAL.amber);NET.code='';G.solo=true;updateNetChip();refreshLobby();}
     else if(t==='network'||t==='server-error'||t==='socket-error'){
       /* The signalling socket dropped or the PeerServer blipped. Destroying the
          peer here would KILL a working party: every guest already linked over
@@ -420,7 +422,7 @@ export function createHostPeer(code,ready){
          do we give the code up entirely. */
       NET.neterrs=(NET.neterrs||0)+1;
       if(NET.neterrs>=4){
-        toast('Signalling unreachable — offline mode',PAL.amber);NET.code='';G.solo=true;updateNetChip();refreshLobby();
+        hostFail();toast('Signalling unreachable — offline mode',PAL.amber);NET.code='';G.solo=true;updateNetChip();refreshLobby();
       }else{
         toast('Signalling hiccup ('+NET.neterrs+'/4) — reconnecting… guests stay connected',PAL.amber);
         setTimeout(function(){
@@ -476,7 +478,7 @@ export function joinParty(code){
   destroyAllAvatars();players.clear();
   setME('C0');players.set('C0',mkPlayer('C0',S.name,S.col));
   joinStatus('Connecting to '+code+'…');
-  guestAttempt(code);
+  joinTry();guestAttempt(code);
   updateNetChip();
 }
 /* What kind of addresses the browser managed to gather for this attempt —
@@ -533,7 +535,7 @@ function guestAttempt(code){
         joinStatus('No direct route after '+NET.jretry+' tries ('+(reason||'ICE failed')+'). Routing through a relay server now…');
         return;
       }
-      setDiag('failed');
+      joinFail('route');setDiag('failed');
       var nat='The game reached the internet fine but found no peer-to-peer route between your two networks, and the relay fallback could not start either (it needs the host page still registered with the signalling server). That is carrier NAT / a strict firewall, not a broken code or a broken app. Same-Wi-Fi works because peers never leave the LAN.';
       joinStatus((reason||'Connection failed')+' '+nat+' Fixes that DO work: keep the host tab open on the party screen and reload it, host on a mobile hotspot while the guest stays on Wi-Fi, or play Solo Practice.',true);
     }
@@ -609,7 +611,7 @@ function guestAttempt(code){
     if(NET.welcomed||NET.peer!==peer)return;   /* in the party already: listen() has these */
     NET.lastError=t||String(err&&err.message||err);
     if(t==='peer-unavailable'){
-      setDiag('code not found');
+      joinFail('code');setDiag('code not found');
       joinStatus('No live party with code '+code+'. The host must have HOST A PARTY open in another tab/app right now — codes expire as soon as their page closes or reloads. Double-check the letters with them.',true);
       try{peer.destroy();}catch(e){}
     }
@@ -617,14 +619,14 @@ function guestAttempt(code){
       retry(signalled?'Could not reach the matchmaking server.':'Signalling server unreachable — check your internet connection.');
     }
     else if(t==='browser-incompatible'){
-      setDiag('unsupported browser');
+      joinFail('route');setDiag('unsupported browser');
       joinStatus('This browser cannot do WebRTC data channels. Use Chrome, Edge, Firefox or Safari — or play Solo Practice.',true);
     }
     else if(t==='webrtc'){
       retry('WebRTC refused the connection ('+(candidateSummary(pcSafe())||'no relay')+')');
     }
     else{
-      setDiag('error '+(t||'unknown'));
+      joinFail('route');setDiag('error '+(t||'unknown'));
       joinStatus('Network error ('+(t||'unknown')+'). Solo Practice always works offline.',true);
     }
   });
@@ -692,6 +694,7 @@ export function guestData(d){
        welcome can arrive. Re-applying it would re-seat our player id mid-game. */
     if(NET.welcomed)return;
     if(netVer(d.v)!==NETV){handleEvent({k:'full',v:netVer(d.v)});return;}   /* a host from before NETV lets anyone in */
+    joinOk();
     NET.welcomed=true;NET.last=null;setME(d.id);mergeRoster(d.roster);takeSettings(d.settings);
     if(d.order){G.order=d.order;G.ridx=d.idx;}
     if(['countdown','play','results'].indexOf(d.phase)>=0&&d.round){

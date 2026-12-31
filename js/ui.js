@@ -28,6 +28,7 @@ import {showGoals,showRoundGoal,goalsHud,goalNote} from './goals.js';
 import {showStats,hasKda} from './stats.js';
 import {showBoard} from './board.js';
 import {showFriends,friendCall} from './friends.js';
+import {askCount,showCount,countMenu} from './count.js';
 import {royaleHud} from './royale-hud.js';
 import {promote,handOff} from './handover.js';
 import {rushing,rushText} from './lava-twist.js';
@@ -38,8 +39,8 @@ import {voting,showVote} from './vote.js';
 import {ON} from './portal.js';
 import {clean} from './clean.js';
 
-export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',setBack:'menu',setPane:'paneGame',shopBack:'menu',goalBack:'menu',friendBack:'menu'};
-var SCREENS=['menu','news','board','stats','goals','quick','howto','join','servers','lobby','vote','results','podium','pause','settings','shop','bet','friends'];
+export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',setBack:'menu',setPane:'paneGame',shopBack:'menu',goalBack:'menu',friendBack:'menu',countBack:'menu'};
+var SCREENS=['menu','news','board','stats','goals','quick','howto','join','servers','lobby','vote','results','podium','pause','settings','shop','bet','friends','count'];
 /* A PAL colour as its CSS variable, so the menus show their muted version of it */
 export function tone(col){for(var k in PAL)if(PAL[k]===col)return 'var(--'+k+')';return col;}
 export function showScreen(name){
@@ -58,6 +59,7 @@ export function showScreen(name){
   if(name==='stats')showStats();
   if(name==='board')showBoard();
   if(name==='friends')showFriends();
+  if(name==='count')showCount();
   friendCall();
   if(['menu','lobby','goals'].indexOf(name)>=0)showGoals();
   if(name==='results')buildResults();
@@ -540,7 +542,7 @@ export function leaveToMenu(){
 }
 export function goMenu(){
   setTwist('');
-  quickDone();betReset();
+  quickDone();betReset();countMenu();
   prizeReset();newMatch();   /* the next match may be one we join halfway, without a start event */
   G.phase='menu';G.mode='tag';G.paused=false;G.holder=null;G.camTarget=null;G.deadCause='';G.spectateId=null;
   destroyAllAvatars();players.clear();

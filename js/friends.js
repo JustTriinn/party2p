@@ -19,6 +19,7 @@ import {NET,netSend,hostParty,broadcastRoster} from './net.js';
 import {cleanName} from './clean.js';
 import {goodTag} from './guard.js';
 import {copyText} from './invite.js';
+import {askCount} from './count.js';
 import {toast,leaveToMenu} from './ui.js';
 
 /* the full address, as the game also runs on other sites. A test server never reaches the real one */
@@ -220,7 +221,7 @@ function canCall(){return G.phase==='menu'&&NET.role==='off'&&['quick','join','f
 /* showScreen calls it too */
 export function friendCall(){
   var c=st&&!down&&canCall()&&st.calls[0],box=$('friendCall');
-  box.hidden=!c;if(!c)return;
+  box.hidden=!c;askCount();if(!c)return;
   setText($('callName'),text(c.name));
   $('btnCallJoin').onclick=function(){A.init();A.resume();A.sfx('click');answerCall(c);join(c.c);};
   $('btnCallNo').onclick=function(){A.sfx('click');answerCall(c);friendCall();};

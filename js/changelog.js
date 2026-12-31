@@ -22,6 +22,14 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.9.4 BETA',date:'1 January',new:[
+    ['Leaderboards','New: a SOLO board for rounds you play alone against bots.',
+      'A win gives 1 point per bot beaten, twice that on Classic, three times on Chaos.',
+      'Everyone can see your name there.']
+  ],small:[
+    'New question in the main menu: may we count how you play? Only totals, never your name.',
+    'You choose YES or NO, and can change it under SETTINGS, then PRIVACY.'
+  ]},
   {version:'0.9.3 BETA',date:'1 January',new:[
     ['Friends','New: FRIENDS in the main menu. See which friends are online.',
       'Send your friend code, or add someone you just played with.',

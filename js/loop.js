@@ -7,6 +7,7 @@ import {S,G,CAM,players,me,aliveList,partList,beans,IN,ME,inRound} from './state
 import {NET,netSend,netBroadcast,netEvent,netShutdown,joinStatus,removeGuest} from './net.js';
 import {beginRound} from './match.js';
 import {countVotes,voteClock} from './vote.js';
+import {joinFail} from './count.js';
 import {simMe,simBots,hostModes,issuePotato} from './sim.js';
 import {tileFx,padFx,trackFx,updatePadColors,lavaPlane,lavaU,beacon,beaconRing} from './world.js';
 import {avatarUpdate} from './avatars.js';
@@ -70,6 +71,7 @@ function tick(dt){
          fallback. A 20s timer here used to fire mid-attempt and kill the join
          before the relay was ever tried. */
       if(now()-G.lastHost>90){
+        joinFail('route');
         /* Prefer the attempt-level diagnosis written by net.js (it knows whether a
            route was found, the code was wrong, or retries were exhausted). This
            watchdog only fires when that flow stalled silently. */

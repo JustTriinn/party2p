@@ -135,6 +135,7 @@
       <div id="boardTop">
         <h2><span id="boardIcon"></span><span id="boardAll" hidden><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="4" y="16" width="12" height="19" rx="1.5" opacity=".6"/><rect x="18" y="4" width="12" height="31" rx="1.5"/><rect x="32" y="22" width="12" height="13" rx="1.5" opacity=".4"/></svg></span><span id="boardName"></span></h2>
         <p class="sub" id="boardNote"></p>
+        <div class="seg" id="boardKind"><button data-k="players">WITH PLAYERS</button><button data-k="solo">SOLO</button></div>
         <div class="seg" id="boardTabs"><button data-b="mode"></button><button data-b="all">OVERALL</button></div>
       </div>
       <div id="boardMain">
@@ -352,7 +353,7 @@
         <div class="field"><span class="lbl">FPS counter</span><div class="seg" data-gfx="fps"><button data-v="0">OFF</button><button data-v="1">ON</button></div></div>
       </div>
       </div>
-      <div class="btnrow"><button class="btn a" id="btnSetBack">DONE</button></div>
+      <div class="btnrow"><button class="btn a" id="btnSetBack">DONE</button><button class="btn ghost" id="btnCount">PRIVACY</button></div>
     </div>
   </section>
 
@@ -372,6 +373,19 @@
     </div>
   </section>
 
+  <div id="countAsk" class="pe" role="region" aria-label="Player numbers" hidden><p>May we count how you play? Only totals, never your name.</p><button class="btn" id="btnAskYes">YES</button><button class="btn" id="btnAskNo">NO</button><button class="btn ghost" id="btnAskMore">MORE</button></div>
+  <section class="screen" id="scr-count">
+    <div class="card pe">
+      <h2>Player numbers</h2>
+      <p>With YES, the game tells our own web server when something happens, and the server adds 1 to that day's total. It shows us what to improve.</p>
+      <p><b>Counted:</b> opening the game (phone or PC, and whether you came back on another day), your first match, matches and rounds you start and finish, how you play (solo, QUICK PLAY or party), and connections that work or fail.</p>
+      <p><b>Not saved:</b> your name, an ID or your IP address. Nobody else gets the numbers.</p>
+      <p><b>Kept in this browser:</b> your choice. With YES also the last day you played and whether you had your first match. After a year we ask again.</p>
+      <p>The game is the same either way, and you can change your mind here at any time. Under 13? Please choose NO.</p>
+      <p id="countNow" role="status"></p>
+      <div class="btnrow"><button class="btn" id="btnCountYes">YES, COUNT ME</button><button class="btn" id="btnCountNo">NO, DON'T</button><button class="btn ghost" id="btnCountBack">BACK</button></div>
+    </div>
+  </section>
   <div id="friendCall" class="pe" role="status" hidden><p><b id="callName"></b> invites you to play</p><button class="btn" id="btnCallJoin">JOIN</button><button class="btn" id="btnCallNo">NO</button></div>
 
   <div id="prize" class="pe"></div>

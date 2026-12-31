@@ -20,6 +20,7 @@ import {bestStart,bestKill,bestFinish,settle} from './bests.js';
 import {goalsRound} from './goals.js';
 import {tallyElim,statsRound} from './stats.js';
 import {boardRound} from './board.js';
+import {countEvent,joinFail} from './count.js';
 import {takeBump} from './bump.js';
 import {showKill} from './royale-hud.js';
 import {royaleEvent} from './royale.js';
@@ -154,7 +155,7 @@ export function handleEvent(d){
       toast('The host removed you from the party',PAL.red);
       leaveToMenu();break;
     case 'full':
-      leaveToMenu();
+      joinFail(d.v===undefined?'full':'version');leaveToMenu();
       if(d.v===undefined){toast('That party is full',PAL.red);break;}
       /* v: the party runs another version of the game */
       showScreen('join');
@@ -164,6 +165,7 @@ export function handleEvent(d){
     case 'newhost':hostGone(d);break;
     case 'closed':toast('Host closed the party',PAL.red);leaveToMenu();break;
   }
+  countEvent(d.k);
 }
 export function sendChat(m){
   m=(m||'').trim().slice(0,90);if(!m)return;

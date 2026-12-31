@@ -20,7 +20,7 @@ var SETTLE=700;    /* ms between somebody coming in and the start */
 var ANSWER=12000;  /* ms a party gets to let us in */
 var TRIES=2;       /* parties to try before playing with bots */
 
-var timer=0,unwatch=null,list=[],skip=[],tries=0,since=0,asked=0,seen=0,inAt=0,waitTo=0,joining=false,kept=null;
+var timer=0,unwatch=null,list=[],skip=[],tries=0,since=0,asked=0,seen=0,inAt=0,waitTo=0,joining=false,kept=null,mine=false;   /* mine: we are in this party through QUICK PLAY */
 
 function status(t){$('quickStatus').textContent=t;}
 function stop(){
@@ -32,6 +32,7 @@ function stop(){
 function best(){
   return list.find(function(p){return p.v===NETV&&skip.indexOf(p.code)<0&&p.code!==NET.code&&(!p.round||p.round<p.rounds);});
 }
+export function quickOn(){return mine;}
 export function quickPlay(){
   stop();
   list=[];skip=[];tries=seen=inAt=waitTo=0;joining=G.quick=false;since=asked=Date.now();
@@ -71,6 +72,7 @@ function join(q,t){
   if(G.quick){skip.push(NET.code);G.quick=false;netShutdown();goMenu();}
   skip.push(q.code);tries++;joining=true;asked=t;
   if(G.screen!=='quick')showScreen('quick');
+  mine=true;
   status('Joining '+q.name+"'s party…");
   joinParty(q.code);
 }
@@ -86,13 +88,13 @@ function open(){
 export function quickBots(){
   stop();
   if(!G.quick||NET.role!=='host')open();
-  G.quick=false;
+  G.quick=false;mine=true;
   startMatch(true);refreshListing();
 }
 export function quickCancel(){stop();G.quick=false;netShutdown();goMenu();}
 /* back at the menu: the next party gets its usual number of rounds again */
 export function quickDone(){
-  G.fill=0;
+  G.fill=0;mine=false;
   if(!kept)return;
   S.rounds=kept.rounds;S.order=kept.order;S.listed=kept.listed;S.vote=kept.vote;kept=null;
 }
