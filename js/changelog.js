@@ -22,6 +22,9 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.9.23 BETA',date:'31 December',small:[
+    'Leaderboards: an empty board now says that rounds with only bots do not count.'
+  ]},
   {version:'0.9.22 BETA',date:'31 December',small:[
     'Online: a player with a changed game can no longer shoot through hills.',
     'Online: the game now stops players who flood the chat or the party.',

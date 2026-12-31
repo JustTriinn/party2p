@@ -92,7 +92,7 @@ function say(head,text,btn){
 function draw(d){
   var top=Array.isArray(d.top)?d.top.slice(0,50):[],me=d.me;
   setText($('boardNote'),'Rounds won this week.'+left(d.ends));
-  if(!top.length)say('First place is free','Nobody has won '+(open==='all'?'a round':MODES[open].name)+' this week yet. Win a round with at least one other real player, and your name is here.','play');
+  if(!top.length)say('First place is free','Nobody has won '+(open==='all'?'a round':MODES[open].name)+' this week yet. Win a round with a friend or another real player in the match, and your name is here. Rounds with only bots do not count.','play');
   else{
     $('boardSay').hidden=true;
     $('boardList').replaceChildren(line('bhead',['#','Player','Won','Win rate']),...top.map(function(r){return player(r,r.me===true);}));
