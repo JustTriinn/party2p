@@ -838,7 +838,9 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 }
 @media(pointer:coarse){#hud:has(#bag.on)~#toasts{visibility:hidden}}
 /* held upright */
-/* on a phone the whole page scrolls */
+/* on a phone the whole page scrolls. It has to take touches itself: iPhone Safari won't scroll
+   a box with pointer-events:none, which it gets from #ui (WebKit bug 183870) */
+@media(pointer:coarse){#scr-news{pointer-events:auto}}
 @media(pointer:coarse) and (max-width:560px),(pointer:coarse) and (max-height:500px) and (orientation:landscape){#newsList{max-height:none;overflow:visible;padding-right:0}}
 @media(pointer:coarse) and (max-width:560px){
   .brandmark{display:none}

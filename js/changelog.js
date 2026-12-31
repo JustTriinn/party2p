@@ -20,6 +20,9 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.9.01 BETA',date:'31 December',small:[
+    'WHAT\'S NEW scrolls on phones now.'
+  ]},
   {version:'0.9.0 BETA',title:'The Risktaker',date:'31 December',new:[
     ['Voting','Vote for the next gamemode. The host turns it on in the lobby.',
       'After each round you choose from three. Most votes wins.',
