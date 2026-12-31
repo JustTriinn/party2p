@@ -19,6 +19,9 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.8.4 BETA',date:'31 December',small:[
+    'WHAT’S NEW tells more about the very first day online.'
+  ]},
   {version:'0.8.3 BETA',date:'31 December',small:[
     'LAST MAN STANDING runs smoother on slow computers, most of all in Chaos lobbies.',
     'Bad words in the chat and in names turn into stars.',
@@ -90,7 +93,7 @@ const NEWS=[
     ['craze','New gamemode! Run to the right color before the floor drops.',
       'Suggested by Tiss.'],
     ['hill','New gamemode! Take the hilltop and shove the others off.'],
-    ['lava','A new tower every round, with several ways up.',
+    ['lava','The tower now has several ways up.',
       'You can push each other.'],
     ['royale','Find scopes for your guns: red dot, 3x and 6x.'],
     ['tag','Crouch to hide your name.',
@@ -184,9 +187,16 @@ const NEWS=[
   {version:'0.1.0',date:'27 December',title:'The First Party',new:[
     ['Party2p','The first version that friends could join from anywhere.'],
     ['Lobby','Make your party public or code only.',
+      'JOIN RANDOM PARTY takes you to an open party, no code needed.',
       'The match waits until everyone is READY.',
-      'The host can kick players.']
+      'The host can kick players.'],
+    ['lava','A new random tower every round.',
+      'Wider gaps, so the climb is harder.']
   ],small:[
+    'START ANYWAY lets the host start when someone is not ready.',
+    'A kicked player can’t come back to the same party.',
+    'Joining tries again by itself if the first try fails.',
+    'If you can’t join, the game tells you why.',
     'Guests are no longer dropped from the lobby.',
     'Platforms in FLOOR IS LAVA no longer melt together.'
   ]},
