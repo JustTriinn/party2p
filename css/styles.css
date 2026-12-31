@@ -118,14 +118,15 @@ h1.title svg{height:1em;width:auto;max-width:100%}
 .lgbox{fill:var(--amber)}.lgcut{fill:var(--card)}
 .sub{text-align:center;color:var(--dim);font-size:clamp(13px,1.6vw,16px);margin-top:10px}
 .menu-card{width:min(860px,100%)}
-/* the picture beside the menu (js/spot.js): only with a mouse and where it fits well clear of the buttons */
-#menuSpot{display:none}
+/* the pictures beside the menu (js/spot.js): only with a mouse and where they fit well clear of the buttons */
+.menuspot{display:none}
 @media(min-width:1280px) and (min-height:480px) and (pointer:fine){
-  #menuSpot{display:block;position:absolute;left:calc(50% + 462px);top:50%;transform:translateY(-50%);width:min(300px,calc(50vw - 486px));
+  .menuspot{display:block;position:absolute;left:calc(50% + 462px);top:50%;transform:translateY(-50%);width:min(300px,calc(50vw - 486px));
     padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--dim);text-decoration:none}
-  #menuSpot:hover{border-color:var(--ink)}
-  #menuSpot span{display:block;font-size:12px;font-weight:700;line-height:1;margin:1px 2px 6px}
-  #menuSpot img{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:4px}
+  .menuspot.left{left:auto;right:calc(50% + 462px)}
+  .menuspot:hover{border-color:var(--ink)}
+  .menuspot span{display:block;font-size:12px;font-weight:700;line-height:1;margin:1px 2px 6px}
+  .menuspot img{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:4px}
 }
 .modechips{display:grid;gap:8px;grid-template-columns:repeat(4,1fr);max-width:780px;margin:18px auto 14px}
 @media(max-width:640px){.modechips{grid-template-columns:repeat(2,1fr)}}
