@@ -13,6 +13,7 @@ import {A} from './audio.js';
 import {soundAt,soundBy} from './ears.js';
 import {timeText} from './race.js';
 import {newMatch,payRound,payMatch} from './coins.js';
+import {betStart,betEnd} from './bet.js';
 import {prizeRound,prizeMatch} from './prizes.js';
 import {bestStart,bestKill,bestFinish,settle} from './bests.js';
 import {goalsRound} from './goals.js';
@@ -25,13 +26,15 @@ import {hillEvent} from './hill.js';
 import {rockEvent} from './rocks.js';
 import {hostGone} from './handover.js';
 import {setTwist} from './twist.js';
+import {takeBallot} from './vote.js';
+import {matesAlive,teamName} from './teams.js';
 
 export function handleEvent(d){
   var p;
   if(d.k==='roundend'||d.k==='podium')NET.last=d;
   switch(d.k){
     case 'round':applyRound(d);bestStart();break;
-    case 'start':newMatch();G.order=d.order;players.forEach(function(q){q.score=0;q.kda=[0,0,0];});break;
+    case 'start':newMatch();G.order=d.order;players.forEach(function(q){q.score=0;q.kda=[0,0,0];});betStart();break;
     case 'count':announce(String(d.n),PAL.amber,'count');break;
     case 'go':G.phase='play';announce('GO!',PAL.acid,'go');break;
     case 'tile':crumble(d.i);break;
@@ -69,7 +72,8 @@ export function handleEvent(d){
         var by=d.by&&players.get(d.by);
         G.deadCause=(CAUSE_TEXT[d.cause]||'Eliminated')+(by?' by '+by.name:'');
         announce('ELIMINATED!',PAL.red,'dead');CAM.shake=Math.max(CAM.shake,.7);
-        if(!isTouch())toast('You are out — Q / E switches who you watch',PAL.dim);
+        if(matesAlive().length)toast('You are out, but your team can still win!',PAL.acid);
+        else if(!isTouch())toast('You are out — Q / E switches who you watch',PAL.dim);
         exitLock();
       }else{
         var k=d.by&&players.get(d.by);
@@ -112,21 +116,23 @@ export function handleEvent(d){
       if(d.rows.length){p=players.get(d.rows[0][0]);
         var row=d.rows.find(function(r){return r[0]===ME;});
         if(row&&row[4]===-1)announce('DNF · DID NOT FINISH',PAL.red,'lose');
+        else if(teamName(p))announce(teamName(p)+' TEAM takes the round!',PAL.amber,'win');
         else if(p)announce(p.name+' takes the round!',PAL.amber,'win');}
       break;
     case 'podium':
       G.phase='podium';setTwist('');
       d.rows.forEach(function(r){var q=players.get(r[0]);if(q)q.score=r[1];});
-      payMatch(d.rows,ME);
+      payMatch(d.rows,ME);betEnd(d.rows);
       podiumScene(d.rows);UI.podRows=d.rows;showScreen('podium');prizeMatch(d.rows);A.sfx('win');
       var won=winners(d.rows);p=players.get(won[0]);
       if(won.length>1)announce('SHARED WIN · '+won.length+' CHAMPIONS',PAL.amber);
       else if(p)announce('CHAMPION · '+p.name,PAL.amber);
       break;
     case 'lobby':
-      setTwist('');G.phase='lobby';G.mode='tag';G.holder=null;G.spectateId=null;
-      buildArena('tag');lobbyAvatars();showScreen('lobby');refreshLobby();break;
-    case 'roster':mergeRoster(d.roster);NET.bl=Array.isArray(d.bl)?d.bl:[];refreshLobby();if(G.phase==='lobby')lobbyAvatars();break;
+      setTwist('');G.phase='lobby';G.mode='tag';G.ballot=null;G.holder=null;G.spectateId=null;
+      buildArena('tag');lobbyAvatars();showScreen('lobby');break;
+    case 'roster':mergeRoster(d.roster);NET.bl=Array.isArray(d.bl)?d.bl:[];refreshLobby();if(G.phase==='lobby')lobbyAvatars(true);break;
+    case 'vote':takeBallot(d);break;
     case 'set':takeSettings(d.settings);refreshLobby();break;
     case 'shot':case 'hurt':case 'drop':case 'take':case 'inv':if(G.mode==='royale')royaleEvent(d);break;
     case 'grab':case 'toss':case 'stun':rockEvent(d);break;

@@ -4,12 +4,12 @@ import {now} from './utils.js';
 import {cleanName} from './clean.js';
 
 export const S={name:'Player'+((Math.random()*90+10)|0),col:PCOLS[0],bots:5,rounds:MKEYS.length,diff:'classic',
-  order:MKEYS.slice(),wear:'',sens:1,fov:75,invert:0,view:0,raw:2,help:1,listed:true,twists:true};
+  order:MKEYS.slice(),wear:'',sens:1,fov:75,invert:0,view:0,raw:2,help:1,listed:true,twists:true,vote:false};
 export const G={phase:'menu',screen:'menu',mode:'tag',order:[],ridx:0,timer:0,cd:0,countN:99,reT:0,ending:0,
   paused:false,solo:true,quick:false,fill:0,tiles:new Array(NT).fill(true),tileW:{},sudden:false,sudT:0,
   ph:0,phT:0,graceT:0,holder:null,giver:null,passCd:0,tt:20,fuse:20,reholder:0,finishN:0,
   lavaH:LAVA_START,lavaTarget:LAVA_START,lavaRise:.14,deadCause:'',camTarget:null,spectateId:null,lavaSeed:0,twist:'',cz:null,raceT:0,raceErr:0,rockT:[],
-  starters:0,zt:0,snapT:0,psT:0,lastHost:0,joinT:0};
+  ballot:null,starters:0,zt:0,snapT:0,psT:0,lastHost:0,joinT:0};
 export const CAM={yaw:0,pitch:0,syaw:0,spitch:18,sdist:19,fx:0,fy:2.2,fz:0,sfx:0,sfy:2.2,sfz:0,shake:0,red:0,fov:75,cover:0,out:0,
   back:0,up:0,side:0,third:false,at:[0,0,0]};   /* third person, see view.js */
 /* every gamemode is in the rotation: SHUFFLE, and not a choice of the host's own */
@@ -36,10 +36,10 @@ export function sprinting(){return !!keys['shift']||touch.sprint;}
 
 export function mkPlayer(id,name,col,bot,host){
   if(!bot)name=cleanName(name);
-  return {id:id,name:name,col:col,wear:'',bot:!!bot,host:!!host,ready:!!bot,score:0,kda:[0,0,0],spec:false,alive:true,finished:false,place:0,
+  return {id:id,name:name,col:col,wear:'',bot:!!bot,host:!!host,ready:!!bot,score:0,kda:[0,0,0],team:-1,spec:false,alive:true,finished:false,place:0,
     x:0,y:0,z:0,rx:0,ry:0,rz:0,yaw:0,ryaw:0,vx:0,vz:0,vy:0,speed:0,grounded:true,wasGround:true,
     tx:0,ty:0,tz:0,tyaw:0,last:now(),aiT:0,ax:0,az:0,aiFail:0,ak:-1,ak2:-1,cpZ:0,rsec:-2,route:null,ri:0,r:null,rb:null,hid:false,cr:0,low:0,slT:0,slCd:0,slArm:false,slx:0,slz:0,kx:0,kz:0,rock:false,stunT:0,stunSafe:0,pb:null,bumpAt:{},root:null,parts:null,shadow:null,tagSprite:null,
-    pi:'',wk:0,away:false};   /* online: peer id, how likely to drop out, not back yet after the host changed */
+    who:'',pi:'',wk:0,away:false};   /* online: who = the same person in every party, for bets; peer id, how likely to drop out, not back yet after the host changed */
 }
 /* crouching: p.cr is 0 standing, 1 crouched, 2 sliding; p.low follows it smoothly
    from 0 to 1, and is how far eyes and head have come down (times LOW metres). See slide.js */

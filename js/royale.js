@@ -18,9 +18,10 @@ import {soundAt,soundBy} from './ears.js';
 import {map,loadMap,heightAt,surfaceAt,pushOut,bushAt,rayWorld,clearLine,zoneAt,zoneBite,WADE} from './royale-map.js';
 import {tracer,showItems,punchSwing} from './royale-look.js';
 import {flashHurt,flashHit,showDamage} from './royale-hud.js';
-import {botHurt,botPunch,botsHear,prepareBots} from './royale-bots.js';
+import {botsHelp,botHurt,botPunch,botsHear,prepareBots} from './royale-bots.js';
 import {aimFrom} from './view.js';
 import {giftGun} from './twist.js';
+import {mates} from './teams.js';
 import {addDamage} from './stats.js';
 import {ATTACH,AKEYS,silenced,known,fits,onGun,times,fitFound,putOn,oneEach,cleanAt,maskOf,maskAt,powerOf} from './attach.js';
 
@@ -214,7 +215,7 @@ export function shoot(p,yaw,pitch,aimed,miss){
     var d=spreadDir(yaw,pitch,spr+(miss||0)),max=g?RANGE:FIST.reach;
     var t=rayWorld(ox,oy,oz,d[0],d[1],d[2],max),who=null,head=false;
     players.forEach(function(q){
-      if(q===p||!q.alive||q.spec||!q.r)return;
+      if(q===p||!q.alive||q.spec||!q.r||mates(p,q))return;   /* shots go through teammates */
       var c=posOf(q),h=rayBean(ox,oy,oz,d[0],d[1],d[2],q,c[0],c[1],c[2]);
       if(!g&&!h){ /* a punch does not have to be aimed well */
         var fx=c[0]-ox,fz=c[2]-oz,fl=Math.hypot(fx,fz);
@@ -243,7 +244,7 @@ function landShot(p,shot,hits){
   if(shot.g)botsHear(p,noise.bots);
   var g=GUNS[shot.g]||null,s=g?heldGun(p):null,pow=powerOf(s),push=g?pow&&pow.push?pow.push[shot.g]:g.push||0:0;
   Object.keys(hits).forEach(function(id){
-    var q=players.get(id),h=hits[id];if(!q||!q.alive||!q.r||q===p)return;
+    var q=players.get(id),h=hits[id];if(!q||!q.alive||!q.r||q===p||mates(p,q))return;
     var body=clamp(h[0]|0,0,g?g.pel:1),head=clamp(h[1]|0,0,(g?g.pel:1)-body);
     var dist=Math.hypot(q.x-p.x,q.z-p.z),dmg=FIST.dmg;
     if(g){
@@ -284,6 +285,7 @@ export function hurt(q,dmg,by,head,cause,push,quick){
     netEvent('hurt',d);
   }
   if(by&&q.bot)botHurt(q,by);
+  if(by)botsHelp(q,by);
   if(q.r.hp>0)return;
   dropAll(q);eliminate(q,cause,by&&by.id,helpers(q,by));
 }
@@ -503,7 +505,7 @@ export function royaleMe(dt){
 function thumbHelp(p,yaw,pitch){
   var best=[yaw,pitch],bd=4;
   players.forEach(function(q){
-    if(q===p||!q.alive||q.spec||!q.r||hiddenFrom(q,p))return;
+    if(q===p||!q.alive||q.spec||!q.r||mates(p,q)||hiddenFrom(q,p))return;
     var c=posOf(q),dx=c[0]-p.x,aimY=c[1]+.95-.28*q.low,dy=aimY-eyeY(p),dz=c[2]-p.z,l=Math.hypot(dx,dz);
     var y=Math.atan2(dx,dz)*180/Math.PI,t=Math.atan2(dy,l)*180/Math.PI;
     var a=turnTo(yaw,y),off=Math.hypot(a,t-pitch);
@@ -513,7 +515,7 @@ function thumbHelp(p,yaw,pitch){
 }
 /* q sits in a bush and has not given itself away to p */
 export function hiddenFrom(q,p){
-  return !!q.hid&&!(q.r&&q.r.reveal>0)&&Math.hypot(q.x-p.x,q.z-p.z)>1.6;
+  return !!q.hid&&!mates(q,p)&&!(q.r&&q.r.reveal>0)&&Math.hypot(q.x-p.x,q.z-p.z)>1.6;
 }
 /* host: the zone, the loot, everyone's timers. Bots are in royale-bots.js */
 export function royaleHost(dt){

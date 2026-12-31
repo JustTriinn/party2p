@@ -3,9 +3,12 @@ import {PAL} from './constants.js';
 import {G,me,aliveList} from './state.js';
 import {A} from './audio.js';
 import {toast,updateDeadBanner} from './ui.js';
+import {matesAlive} from './teams.js';
 
 export function spectateList(){
-  return aliveList().sort(function(a,b){return a.name.localeCompare(b.name);});
+  /* your own team, as long as it has someone left */
+  var team=matesAlive();
+  return (team.length?team:aliveList()).sort(function(a,b){return a.name.localeCompare(b.name);});
 }
 export function resolveSpectate(){
   var list=spectateList();

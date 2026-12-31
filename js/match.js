@@ -19,6 +19,8 @@ import {prepareBots} from './royale-bots.js';
 import {crazeGrid,crazeSide,crazeFirst,crazeStart} from './craze.js';
 import {bumpReset} from './bump.js';
 import {pickTwist,setTwist,giftRock,twistPoints} from './twist.js';
+import {resultsVote,countVotes} from './vote.js';
+import {dealTeams,setTeams,sidesLeft,teamOrder} from './teams.js';
 import {showScreen,roundTitle,toast} from './ui.js';
 
 export function resetRound(mode){
@@ -69,7 +71,8 @@ export function spawnsFor(mode,pl){
 }
 export function applyRound(d){
   if(d.grid)setGrid(d.grid);
-  G.ridx=d.idx;G.order=d.order;setTwist(d.twist);resetRound(d.mode);
+  G.ridx=d.idx;G.order=d.order;G.ballot=null;setTwist(d.twist);resetRound(d.mode);
+  setTeams(d.tm);
   if(d.seed!==undefined)G.lavaSeed=d.seed; /* host's seed keeps every client on the same course */
   if(d.cz)crazeStart(d.cz);
   buildArena(d.mode,G.lavaSeed);
@@ -113,6 +116,9 @@ export function beginRound(){
   if(mode==='hill'){G.lavaSeed=hillSeed((Math.random()*4294967295)>>>0,pl.length>8);pl=shuffled(pl);}
   /* nobody always starts in the corner, or in the second row */
   if(mode==='race'||(mode==='freeze'&&pl.length>8))pl=shuffled(pl);
+  var twist=pickTwist(mode),tm=twist==='teams'?dealTeams(pl):undefined;
+  /* teammates start next to each other */
+  if(tm){var side=new Map(tm);pl.sort(function(a,b){return side.get(a.id)-side.get(b.id);});}
   var sp=spawnsFor(mode,pl);
   /* The host must choose the course seed BEFORE broadcasting it. applyRound()
      runs resetRound() (which rolls a seed) and then overwrites it with the seed
@@ -120,7 +126,7 @@ export function beginRound(){
      which lavaPlatforms() treats as "no seed" and answers with its own
      Math.random(). Result: each player climbed a different tower. Never 0. */
   if(mode==='lava'||mode==='freeze'||mode==='race')G.lavaSeed=((Math.random()*4294967295)>>>0)||1;
-  netEvent('round',{mode:mode,twist:pickTwist(mode),idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries()),seed:G.lavaSeed,grid:GRID,cz:mode==='craze'?crazeFirst():undefined});
+  netEvent('round',{mode:mode,twist:twist,tm:tm,idx:G.ridx,order:G.order,roster:rosterRows(),spawns:Array.from(sp.entries()),seed:G.lavaSeed,grid:GRID,cz:mode==='craze'?crazeFirst():undefined});
 }
 export function startMatch(force){
   if(NET.role!=='host')return;
@@ -133,8 +139,9 @@ export function startMatch(force){
   }
   if(syncBots())broadcastRoster();
   players.forEach(function(p){p.score=0;});
-  var base=S.order.length?S.order.slice():MKEYS.slice();
+  var base=S.vote?shuffled(S.order):S.order;
   G.order=[];for(var i=0;i<S.rounds;i++)G.order.push(base[i%base.length]);
+  countVotes(0);
   G.ridx=0;netEvent('start',{order:G.order});beginRound();
 }
 /* as: ids of those who helped, in last man standing */
@@ -151,12 +158,13 @@ export function checkEnd(){
   if(G.mode==='freeze'||mustFinish()){if(a.every(function(p){return p.finished;})||G.timer<=0)G.ending=1.1;}
   else if(G.mode==='hill'){if(hillOver())G.ending=1.1;}
   /* last bean standing, unless there was only ever one: solo with 0 bots */
-  else if(a.length<=(G.starters>1?1:0)||G.timer<=0)G.ending=1.1;
+  else if(sidesLeft()<=(G.starters>1?1:0)||G.timer<=0)G.ending=1.1;
 }
 export function endRound(){
   var pl=partList(),ranked;
   if(G.mode==='race')ranked=raceOrder();
   else if(G.mode==='hill')ranked=hillOrder();
+  else if(G.twist==='teams')ranked=teamOrder();
   else if(G.mode==='freeze'){
     ranked=pl.filter(function(p){return p.finished;}).sort(function(a,b){return a.place-b.place;})
       .concat(pl.filter(function(p){return !p.finished&&p.alive;}).sort(function(a,b){return b.z-a.z;}))
@@ -172,6 +180,7 @@ export function endRound(){
     return [p.id,p.place,pts,p.score,mustFinish()?(dnf?-1:+p.time.toFixed(1)):G.mode==='hill'?+(p.held||0).toFixed(1):null];
   }).sort(function(a,b){return a[1]-b[1];});
   netEvent('roundend',{rows:rows,nxt:G.ridx+1<G.order.length});
+  resultsVote();
 }
 export function podiumScene(rows){
   G.mode='podium';buildArena('podium');destroyAllAvatars();players.forEach(standUp);

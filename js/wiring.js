@@ -14,8 +14,10 @@ import {setPreset,setOption} from './graphics.js';
 import {setVolume,keepVolume,setMusicVol,setSfxVol,setMuted,setFov,setSens,setInvert,setView,setRaw} from './settings.js';
 import {openStats} from './stats.js';
 import {openShop,closeShop} from './shop.js';
+import {openBet,betLeft} from './bet.js';
 import {spinGoals,spinOff} from './goals.js';
 import {quickPlay,quickBots,quickCancel} from './quick.js';
+import {lobbyVote} from './vote.js';
 import {invite,copyText} from './invite.js';
 import {ON} from './portal.js';
 import {cleanName} from './clean.js';
@@ -129,7 +131,7 @@ export function bindUI(){
   click('roundsMinus',function(){S.rounds=clamp(S.rounds-1,1,MKEYS.length);broadcastSettings();});
   click('roundsPlus',function(){S.rounds=clamp(S.rounds+1,1,MKEYS.length);broadcastSettings();});
   /* the first pick replaces the shuffle, more picks join it in that order, and without any it is
-     the shuffle again. Every pick gets a round. */
+     the shuffle again. Every pick gets a round. With VOTE they are what players can vote on. */
   MKEYS.forEach(function(m){
     var b=el('button','',MODES[m].name);b.dataset.mode=m;
     b.onclick=function(){
@@ -137,23 +139,33 @@ export function bindUI(){
       var o=allModes()?[]:S.order.filter(function(q){return q!==m;});
       if(allModes()||S.order.indexOf(m)<0)o.push(m);
       S.order=o.length?o:shuffled(MKEYS);
-      S.rounds=Math.max(S.rounds,o.length);broadcastSettings();
+      if(!S.vote)S.rounds=Math.max(S.rounds,o.length);
+      broadcastSettings();
     };
     $('modePicks').appendChild(b);
   });
-  click('btnShuffle',function(){S.order=shuffled(MKEYS);broadcastSettings();});
+  /* how the gamemodes come: in the order picked, all of them at random, or by vote (vote.js) */
+  choices('orderSeg','o',function(v){
+    if(v==='shuffle')S.order=shuffled(MKEYS);
+    else if(v==='picked'){
+      if(allModes()){toast('Press the gamemodes you want to play',PAL.cyan);return;}
+      S.rounds=Math.max(S.rounds,S.order.length);
+    }
+    S.vote=v==='vote';broadcastSettings();
+  });
   choices('twistSeg','t',function(v){S.twists=v==='1';broadcastSettings();});
+  click('btnBet',openBet);click('btnBetBack',function(){showScreen('lobby');});
   choices('diffSeg','d',function(v){S.diff=v;broadcastSettings();});
   click('btnReady',function(){var p=me();if(!p)return;p.ready=!p.ready;netSend(NET.hostConn,{t:'ev',k:'ready',v:p.ready});refreshLobby();});
   $('myName').addEventListener('change',applyName);
   $('myName').addEventListener('blur',applyName);
   click('btnAgain',function(){startMatch(true);});
-  click('btnToLobby',function(){if(NET.role==='host'){syncBots();netEvent('lobby');broadcastRoster();}});
+  click('btnToLobby',function(){if(NET.role==='host'){syncBots();netEvent('lobby');lobbyVote();broadcastRoster();}});
   click('btnPodLeave',leaveToMenu);
   click('btnResume',resume);
   click('btnRestart',function(){if(NET.role==='host'){G.paused=false;startMatch(true);}});
   click('btnPauseHow',function(){UI.howBack='pause';showScreen('howto');});
-  click('btnPauseLeave',leaveToMenu);
+  click('btnPauseLeave',function(){betLeft();leaveToMenu();});
   click('btnShop',openShop);click('coinChip',openShop);click('btnShopBack',closeShop);
   click('btnSettings',function(){UI.setBack='menu';showScreen('settings');});
   click('btnPauseSettings',function(){UI.setBack='pause';showScreen('settings');});

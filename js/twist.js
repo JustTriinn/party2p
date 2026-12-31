@@ -4,11 +4,13 @@
    a plain round, and the code it changes asks the small functions below.
    A new twist: a line in TWISTS, and a function here for the place where it does its work.
      modes = the gamemodes it fits, play = it changes how well you can do, so the round
-     does not count for personal bests (bests.js) */
+     does not count for personal bests (bests.js), min = players and bots it needs */
 import {MKEYS,setGrav} from './constants.js';
 import {pick} from './utils.js';
-import {S,G} from './state.js';
+import {S,G,me} from './state.js';
 import {scene} from './renderer.js';
+import {partList} from './state.js';
+import {TEAMS_MIN,teamName,teamSay} from './teams.js';
 
 const CHANCE=.35,          /* for each round after the first one of a match */
       PLAIN_FOG=scene.fog.density,FOG=.07,
@@ -21,6 +23,7 @@ export const TWISTS={
   fog:{name:'THICK FOG',say:'You only see what is close',modes:['tile','tag','lava','race','hill','royale'],play:true},
   bumper:{name:'BUMPER BEANS',say:'Run into people to send them flying',modes:['tile','craze','hill'],play:true},
   gift:{name:'STARTER ITEM',say:'',modes:['tag','royale'],play:true},
+  teams:{name:'TEAMS',say:'',modes:['royale'],play:true,min:TEAMS_MIN},   /* teams.js */
   heads:{name:'BIG HEADS',say:'Everyone has a huge head. Just for fun',modes:['tile','freeze','tag','lava','race','craze','hill']},
   points:{name:'DOUBLE POINTS',say:'Every place is worth twice as much',modes:MKEYS}
 };
@@ -34,7 +37,7 @@ export function pickTwist(mode){
   var must=!had&&G.order.length>2&&G.ridx===G.order.length-1;
   if(!must&&Math.random()>=CHANCE)return '';
   had++;
-  return pick(Object.keys(TWISTS).filter(function(k){return k!==G.twist&&TWISTS[k].modes.indexOf(mode)>=0;}));
+  return pick(Object.keys(TWISTS).filter(function(k){return k!==G.twist&&TWISTS[k].modes.indexOf(mode)>=0&&partList().length>=(TWISTS[k].min||0);}));
 }
 /* everywhere: at the start of a round, and with '' when the match is over */
 export function setTwist(k){
@@ -57,7 +60,10 @@ export function twistCounts(){return !G.twist||!TWISTS[G.twist].play;}
 
 /* ---- on screen ---- */
 export function twistName(){return G.twist?TWISTS[G.twist].name:'';}
+/* during the round */
+export function twistTag(){return !G.twist?'':'TWIST: '+twistName()+(G.twist==='teams'&&teamName(me())?' · YOU ARE '+teamName(me()):'');}
 export function twistText(){
+  if(G.twist==='teams')return teamSay();
   if(G.twist==='gift')return 'Everyone starts with a '+({battle:'battle rifle',smg:'Vortex submachine gun'}[giftGun()]||giftGun()||'rock');
   return G.twist?TWISTS[G.twist].say:'';
 }

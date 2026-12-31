@@ -5,6 +5,7 @@ import {onlineTick} from './online.js';
 import {S,G,CAM,players,me,aliveList,partList,beans,IN,ME,inRound} from './state.js';
 import {NET,netSend,netBroadcast,netEvent,netShutdown,joinStatus,removeGuest} from './net.js';
 import {beginRound} from './match.js';
+import {countVotes} from './vote.js';
 import {simMe,simBots,hostModes,issuePotato} from './sim.js';
 import {tileFx,trackFx,updatePadColors,lavaPlane,lavaU,beacon,beaconRing} from './world.js';
 import {avatarUpdate} from './avatars.js';
@@ -134,10 +135,11 @@ function tick(dt){
     }
   }else if(G.phase==='results'){
     if(!soloPause)G.reT-=dt;
-    if(NET.role==='host'){
-      setText($('resNext'),(UI.resNext?'Next round':'Final results')+' in '+Math.max(0,Math.ceil(G.reT))+'…');
+    var host=NET.role==='host';
+    setText($('resNext'),host||G.ballot?(UI.resNext?'Next round':'Final results')+' in '+Math.max(0,Math.ceil(G.reT))+'…':'Waiting for the host…');
+    if(host){
       if(G.reT<=0){
-        if(G.ridx+1<G.order.length){G.ridx++;beginRound();}
+        if(G.ridx+1<G.order.length){countVotes(++G.ridx);beginRound();}
         else{
           /* on equal points a real player goes before a bot; winners() in state.js says who shares the win */
           var rows=partList().sort(function(a,b){return b.score-a.score||a.bot-b.bot||a.id.localeCompare(b.id);})
@@ -145,7 +147,7 @@ function tick(dt){
           netEvent('podium',{rows:addTotals(rows)});
         }
       }
-    }else setText($('resNext'),'Waiting for the host…');
+    }
   }
   if(inRound()){
     var mp=me();

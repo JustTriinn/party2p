@@ -11,6 +11,7 @@ import {stone,noiseTex,rockGeo,rockMat} from './surfaces.js';
 import {uTime} from './sky.js';
 import {stdA,soft} from './avatars.js';
 import {outline} from './outline.js';
+import {mates,bodyCol,viewer} from './teams.js';
 import {loadMap,rayWorld,heightAt,solidAt,houseAt,bushAt,zoneAt,HALF,CELL,VN,WALL,ROOM_H} from './royale-map.js';
 import {GUNS,heldGun,hiddenFrom,aimZoom,scopeView} from './royale.js';
 import {KINDS,ATTACH,onGun,maskAt,powerOf} from './attach.js';
@@ -544,14 +545,14 @@ export function punchSwing(p){if(p&&p.id===ME){punchT=1;punchSide=1-punchSide;}}
    Called for every avatar, every frame: hides who sits in a bush, puts the gun in
    their hands, and outlines whoever gave themselves away. */
 export function royaleAvatar(p){
-  var w=me(),mine=p.id===ME,playing=inRound();
-  var watching=!w||!w.alive||w.spec;         /* those who are out see everybody */
+  var w=viewer(),mine=p.id===ME,playing=inRound(),pal=playing&&p.alive&&mates(p,me());
+  var watching=!w;                           /* those who are out see everybody */
   var out=playing&&p.alive&&p.r.reveal>0&&p.hid&&!mine;
   var hide=playing&&!mine&&!watching&&hiddenFrom(p,w);
-  var noName=playing&&!watching;             /* a name over a wall would give anyone away */
+  var noName=playing&&!watching&&!pal;             /* a name over a wall would give anyone away */
   if(!p.parts)return {hide:hide,noName:noName,armed:false};
   var a=p.parts;
-  outline(p,out,PAL.red);
+  outline(p,out||pal,pal?bodyCol(p):PAL.red);
   var g=p.r.g,sk=g+' '+p.r.x;
   if(sk!==a.gunKey){
     a.gunKey=sk;
@@ -612,7 +613,7 @@ function viewGun(dt){
   low=lerp(low,busy,clamp(dt*10,0,1));
   v.position.copy(camera.position);v.quaternion.copy(camera.quaternion);
   if(scopeView()&&aimT>.8){v.visible=false;return;}
-  var hm=stdA(soft(p.col),.42);K.vhands.forEach(function(h){h.material=hm;});
+  var hm=stdA(soft(bodyCol(p)),.42);K.vhands.forEach(function(h){h.material=hm;});
   K.vgun.visible=!!g;
   if(g){
     K.vgun.geometry=K.guns[g];mountParts(K.vgun,g,s);

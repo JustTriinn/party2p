@@ -11,7 +11,7 @@ export const MAXP=15;
    gun or message, another map from the same seed, other movement. Leave it alone for everything
    else (looks, menus, sounds, clothes, numbers only the host uses), or it splits the players for
    nothing. */
-export const NETV=2;
+export const NETV=3;
 /* copies from before this number was sent count as 1 */
 export function netVer(v){return v===undefined?1:v|0;}
 /* A lobby with this many bots is a Chaos lobby (not the Chaos difficulty), and every bot after

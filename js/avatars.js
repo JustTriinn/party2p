@@ -10,6 +10,7 @@ import {outline} from './outline.js';
 import {giveTo} from './give.js';
 import {dress,poseWear} from './wear.js';
 import {bigHeads} from './twist.js';
+import {bodyCol} from './teams.js';
 
 export const AGEO={
   capsule:new THREE.CapsuleGeometry(.5,.5,10,22),
@@ -95,7 +96,7 @@ function blobTex(){
 export function buildAvatar(p){
   destroyAvatar(p);
   var r=new THREE.Group();r.position.set(p.rx,p.ry,p.rz);scene.add(r);
-  var col=soft(p.col);
+  var col=soft(bodyCol(p));
   /* The torso leans from the hips, the head nods from the neck and the antenna
      whips from its root, so each hangs in its own pivot; feet stay on the root. */
   var up=pivot(r,HIP),hd=pivot(up.in,NECK),an=pivot(hd.in,CROWN);
@@ -148,7 +149,7 @@ export function destroyAvatar(p){
 export function refreshName(p){
   if(!p.tagSprite)return;
   p.tagSprite.material.map.dispose();
-  p.tagSprite.material.map=nameTexture(p.name,soft(p.col));
+  p.tagSprite.material.map=nameTexture(p.name,soft(bodyCol(p)));
   p.tagSprite.material.needsUpdate=true;
 }
 /* Walk, sprint, jump, land and idle in one blended pose. The step cycle is driven
@@ -251,7 +252,7 @@ export function avatarUpdate(p,dt){
   if(p.parts.blink<0)p.parts.blink=2.4+Math.random()*3;
   var shut=p.parts.blink<.12?.12:1;
   for(var i=0;i<4;i++)p.parts.eyes[i].scale.y=(i%2?.05:.18)*shut;
-  p.parts.body.material=hot?flushed(soft(p.col),(.25+.45*clamp(1-G.fuse/Math.max(1,G.tt),0,1))*(.6+.4*Math.sin(now()*7))):stdA(soft(p.col),.42);
+  p.parts.body.material=hot?flushed(soft(p.col),(.25+.45*clamp(1-G.fuse/Math.max(1,G.tt),0,1))*(.6+.4*Math.sin(now()*7))):stdA(soft(bodyCol(p)),.42);
   var g=ground;
   if(g===null||G.phase==='podium'){p.shadow.visible=false;return;}
   var h=clamp(p.ry-g,0,8),s=lerp(1.25,.5,h/8);
@@ -263,9 +264,14 @@ export function makeBeans(){
   beans.forEach(destroyAvatar);beans.length=0;
   for(var i=0;i<5;i++){var b=mkPlayer('M'+i,BOTNAMES[i],PCOLS[i%PCOLS.length],true);beans.push(b);buildAvatar(b);}
 }
-export function lobbyAvatars(){
-  destroyAllAvatars();
+/* again: only if someone came, left or changed their looks, and not for every READY */
+var lobbyKey='';
+export function lobbyAvatars(again){
   var pl=Array.from(players.values()),n=Math.max(1,pl.length);
+  var key=JSON.stringify(pl.map(function(p){return [p.id,p.name,p.col,p.wear];}));
+  if(again&&key===lobbyKey&&pl.every(function(p){return p.root;}))return;
+  lobbyKey=key;
+  destroyAllAvatars();
   pl.forEach(function(p,k){
     var a=k/n*Math.PI*2;
     setPos(p,Math.sin(a)*6,0,Math.cos(a)*6);

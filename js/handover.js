@@ -24,6 +24,7 @@ import {handleEvent} from './events.js';
 import {lobbyAvatars} from './avatars.js';
 import {statuePhase} from './world.js';
 import {syncBots,checkEnd} from './match.js';
+import {takeBallot,castVote} from './vote.js';
 import {lavaNav} from './sim.js';
 import {potatoNav} from './potato-nav.js';
 import {crazeTakeOver} from './craze.js';
@@ -194,6 +195,11 @@ function welcomeBack(c,d){
       if(r.ph!==G.ph){G.ph=r.ph;statuePhase(G.ph);}
     }else if(!here||(d.idx!==G.ridx&&d.phase!=='lobby'))handleEvent(d.phase!=='lobby'&&d.last||{k:'lobby'});
     refreshLobby();if(G.phase==='lobby')lobbyAvatars();
+  }
+  if(d.re){
+    /* a vote the old host did not pass on in time */
+    var mine=G.ballot&&G.ballot.v.get(ME);
+    takeBallot(d.vote);if(mine)castVote(mine);
   }
   updateNetChip();
   var h=Array.from(players.values()).find(function(p){return p.host;});

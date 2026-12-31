@@ -185,6 +185,7 @@
           <p class="notice" id="goalNote" hidden></p>
           <p class="notice" id="fpsNote" hidden>Lots of players and bots: FPS may drop depending on your hardware.</p>
           <div class="roster" id="roster"></div>
+          <button class="btn sm wide" id="btnBet" hidden>BET ON A PLAYER</button>
           <div class="btnrow"><button class="btn a" id="btnStart">START PARTY</button><button class="btn ghost" id="btnLeave">LEAVE</button></div>
           <div id="startWait" style="display:none;margin-top:10px">
             <p class="notice" id="startHint" style="margin:0 0 8px"></p>
@@ -205,15 +206,35 @@
             <div class="field"><span class="lbl" title="Sets how good the bots are and how fast the whole game runs">Difficulty</span><div class="seg" id="diffSeg"><button data-d="chill">CHILL</button><button data-d="classic">CLASSIC</button><button data-d="chaos">CHAOS</button></div></div>
             <div class="field"><span class="lbl" title="About every third round has one rule changed for everyone, such as low gravity. The first round never has one.">Twist rounds</span><div class="seg" id="twistSeg"><button data-t="1">ON</button><button data-t="0">OFF</button></div></div>
             <div class="field"><span class="lbl" title="Pick one or more, played in the order you pick them. Pick none to play them all.">Gamemode</span><div class="picks" id="modePicks"></div></div>
-            <div class="field"><span class="lbl">Rotation<span class="coins" id="coinRateTag" title="Compared with Classic, all modes and four real players. Real players, more different modes and a harder difficulty pay more. Bots pay less than real players, and after the seventh each bot shrinks the bonus. Matches with only bots have their own, lower base."><i class="coin"></i><span id="coinRate"></span></span></span><div class="rotline" id="rotation"></div><button class="btn sm v" id="btnShuffle" style="margin-top:9px" title="All gamemodes in a random order">SHUFFLE MODES</button></div>
+            <div class="field"><span class="lbl">Order<span class="coins" id="coinRateTag" title="Compared with Classic, all modes and four real players. Real players, more different modes and a harder difficulty pay more. Bots pay less than real players, and after the seventh each bot shrinks the bonus. Matches with only bots have their own, lower base."><i class="coin"></i><span id="coinRate"></span></span></span><div class="seg" id="orderSeg"><button data-o="picked" title="The gamemodes you picked, in that order">PICKED</button><button data-o="shuffle" title="All gamemodes in a random order">SHUFFLE</button><button data-o="vote" title="Players vote on the gamemode before each round. If you picked some, only those come up.">VOTE</button></div><div class="rotline" id="rotation"></div><div class="vote" id="voteHost" hidden><p>Vote for the first round</p><div class="picks"></div></div></div>
           </div>
           <div id="guestSettings" style="display:none">
             <h3 style="margin-top:18px">Match settings</h3>
             <p class="notice" id="guestSummary"></p>
+            <div class="vote" id="voteGuest" hidden><p>Vote for the first round</p><div class="picks"></div></div>
             <button class="btn wide v" id="btnReady" style="margin-top:12px">READY UP</button>
           </div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-bet">
+    <div class="card pe">
+      <h2>Bet on a player</h2>
+      <p class="sub">Who gets the most points this match? Your coins are taken when it starts. Only you see your bet.</p>
+      <div class="betcols">
+        <div id="betWho"></div>
+        <div>
+          <span class="lbl">Your bet · <b id="betVal">0</b> coins</span>
+          <div class="seg" id="betSums"></div>
+          <p class="notice" id="betNote"></p>
+          <h3 id="betIf"></h3>
+          <div id="betPay"></div>
+        </div>
+      </div>
+      <p class="notice" id="betRule">Leave and you lose your bet. If your player leaves or the match stops, you get it back. 5 bets a day on the same player.</p>
+      <div class="btnrow"><button class="btn a" id="btnBetBack">DONE</button></div>
     </div>
   </section>
 
@@ -224,7 +245,10 @@
       <p id="resBest" hidden></p>
       <p id="resGoal" hidden></p>
       <div id="resRows"></div>
-      <p class="notice center" id="resNext" style="margin-top:14px"></p>
+      <div class="resfoot">
+        <div class="vote" id="voteRes" hidden><p>Vote for the next round</p><div class="picks"></div></div>
+        <p class="notice center" id="resNext" style="margin-top:14px"></p>
+      </div>
     </div>
   </section>
 
@@ -287,10 +311,15 @@
   <section class="screen" id="scr-shop">
     <div class="card pe">
       <h2>Shop</h2>
-      <div class="seg" id="shopTabs"><button data-page="shopGrid">CLOTHES</button><button data-page="prizeGrid">PRIZES</button></div>
+      <div class="seg" id="shopTabs"><button data-page="shopGrid">CLOTHES</button><button data-page="prizeGrid">PRIZES</button><button data-page="casePane">CASE</button></div>
       <div class="shopgrid" id="shopGrid"></div>
       <div class="prizegrid" id="prizeGrid" hidden></div>
       <p id="prizeNote" hidden></p>
+      <div id="casePane" hidden>
+        <div id="caseReel"></div>
+        <div id="caseTell" role="status"><p id="caseSay"></p><button class="btn" id="caseWear" hidden>WEAR IT</button></div>
+        <div id="caseList"></div>
+      </div>
       <div class="btnrow"><button class="btn a" id="btnShopBuy"></button><button class="btn ghost" id="btnShopBack">BACK</button></div>
     </div>
   </section>

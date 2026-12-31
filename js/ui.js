@@ -11,6 +11,7 @@ import {GFX} from './graphics.js';
 import {resolveSpectate,spectateList} from './spectate.js';
 import {raceOrder,raceLeft,timeText,tookSwim} from './race.js';
 import {roundCoins,matchCoins,newMatch,rateText,winBonus,COIN_TIE} from './coins.js';
+import {betCheck,drawBet,betReset,betResult,betWarning} from './bet.js';
 import {shopLeft} from './shop.js';
 import {prizeReset} from './prizes.js';
 import {quickDone} from './quick.js';
@@ -26,12 +27,14 @@ import {showGoals,showRoundGoal,goalsHud,goalNote} from './goals.js';
 import {showStats,hasKda} from './stats.js';
 import {royaleHud} from './royale-hud.js';
 import {promote,handOff} from './handover.js';
-import {setTwist,twistName,twistText} from './twist.js';
+import {setTwist,twistName,twistText,twistTag} from './twist.js';
+import {bodyCol,teamOf,teamName,matesAlive} from './teams.js';
+import {voting,showVote} from './vote.js';
 import {ON} from './portal.js';
 import {clean} from './clean.js';
 
 export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',setBack:'menu',setPane:'paneGame',shopBack:'menu',goalBack:'menu'};
-var SCREENS=['menu','news','stats','goals','quick','howto','join','servers','lobby','results','podium','pause','settings','shop'];
+var SCREENS=['menu','news','stats','goals','quick','howto','join','servers','lobby','results','podium','pause','settings','shop','bet'];
 /* A PAL colour as its CSS variable, so the menus show their muted version of it */
 export function tone(col){for(var k in PAL)if(PAL[k]===col)return 'var(--'+k+')';return col;}
 export function showScreen(name){
@@ -52,11 +55,12 @@ export function showScreen(name){
   if(name==='results')buildResults();
   if(name==='podium')buildPodium();
   if(name==='lobby')refreshLobby();
+  if(name==='bet')drawBet();
   if(name==='pause')refreshPause();
   if(name==='settings')refreshSettings();
   if(name!=='hud')exitLock();
   $('touch').classList.toggle('on',hudOn&&isTouch());
-  fitScreen();
+  if(name!=='lobby')fitScreen();   /* refreshLobby did it already */
   $('ui').classList.toggle('touchplay',hudOn&&isTouch());
   if(!hudOn)$('ui').classList.remove('out');
 }
@@ -107,7 +111,9 @@ export function chatLine(n,m){
   setTimeout(function(){d.style.transition='opacity .4s';d.style.opacity='0';setTimeout(function(){d.remove();},420);},12000);
   var l=$('chatlog');while(l.children.length>6)l.firstChild.remove();
 }
+/* The lobby is built only while it is on screen; showScreen does it again when it opens */
 export function refreshLobby(){
+  if(G.screen!=='lobby'){updateNetChip();betCheck();return;}
   var isHost=NET.role==='host';
   $('lobbyTitle').textContent=isHost?'Your party':'Party lobby';
   $('codeWrap').style.display=(isHost&&NET.code)?'flex':'none';
@@ -159,9 +165,10 @@ export function refreshLobby(){
   $('botsVal').textContent=bots;$('roundsVal').textContent=S.rounds;
   light($('diffSeg'),'d',S.diff);light($('twistSeg'),'t',S.twists?1:0);
   var all=allModes();
+  var vote=voting();
   Array.from($('modePicks').children).forEach(function(b){
     b.classList.toggle('on',!all&&S.order.indexOf(b.dataset.mode)>=0);});
-  $('btnShuffle').classList.toggle('on',all);
+  light($('orderSeg'),'o',S.vote?'vote':all?'shuffle':'picked');
   var order=[];for(var i=0;i<S.rounds;i++)order.push(S.order[i%S.order.length]);
   /* one mode over and over is one name with the number of rounds */
   var names=order.map(function(m){return MODES[m].name;});
@@ -171,6 +178,8 @@ export function refreshLobby(){
     if(i)rot.appendChild(el('span','arrow','→'));
     rot.appendChild(el('span','rotpill',n));
   });
+  if(S.vote&&!vote)rot.appendChild(el('span','arrow','One gamemode, so no vote'));
+  rot.hidden=vote;showVote();
   var rate=rateText(order,Array.from(players.keys()));
   $('coinRate').textContent=rate;
   var p=me();
@@ -178,9 +187,9 @@ export function refreshLobby(){
     $('btnReady').className='btn wide '+(p.ready?'a':'v');}
   Array.from($('swatches').children).forEach(function(b,i){b.classList.toggle('on',PCOLS[i]===S.col);});
   $('guestSummary').innerHTML='Difficulty <b style="color:var(--magenta)">'+S.diff+'</b> · Rounds <b style="color:var(--cyan)">'+S.rounds+
-    '</b> · Bots <b style="color:var(--violet)">'+bots+'</b> · Lobby <b style="color:var(--red)">'+(isChaos()?'chaos':'normal')+'</b> · Twists <b style="color:var(--cyan)">'+(S.twists?'on':'off')+'</b> · <b style="color:var(--amber)">'+rate+'</b><br>Rotation: '+names.join(' → ');
-  updateNetChip();
-  if(G.screen==='lobby')fitScreen();
+    '</b> · Bots <b style="color:var(--violet)">'+bots+'</b> · Lobby <b style="color:var(--red)">'+(isChaos()?'chaos':'normal')+'</b> · Twists <b style="color:var(--cyan)">'+(S.twists?'on':'off')+'</b> · <b style="color:var(--amber)">'+rate+'</b><br>'+
+    (vote?'Players vote before each round, on: '+(all?'all gamemodes':S.order.map(function(m){return MODES[m].name;}).join(', ')):'Rotation: '+names.join(' → '));
+  updateNetChip();betCheck();fitScreen();
 }
 /* SERVER SELECTOR list, from the live directory: a party that fills up or goes code-only
    disappears on the next update. Rows are kept and updated in place, never
@@ -212,7 +221,7 @@ export function renderServers(list,onJoin,state){
     r.join.disabled=other;r.classList.toggle('other',other);
     var on=p.round>0,mode=has(MODES,p.mode)?MODES[p.mode].name:'';
     r.live.hidden=!on;r.live.title=p.round<p.rounds?'You play from the next round':'You play in the next match';
-    r.info.textContent=other?(p.v>NETV?'Newer':'Older')+' version of the game':[!mode?'':on?mode:'Starts with '+mode,
+    r.info.textContent=other?(p.v>NETV?'Newer':'Older')+' version of the game':[on?mode:p.vote?'Players vote':mode&&'Starts with '+mode,
       on?(p.round<p.rounds?'Round '+p.round+' of '+p.rounds:'Last round'):p.rounds?count(p.rounds,'round'):'',
       p.rounds?count(p.bots,'bot'):'',p.chaos?'Chaos lobby':''].filter(Boolean).join(' · ');   /* older hosts send no rounds or bots */
     r.diff.hidden=!has(DIFFS,p.diff);r.diff.textContent=p.diff.toUpperCase();
@@ -241,6 +250,7 @@ function kda(v){
   return c;
 }
 export function buildResults(){
+  showVote();
   $('resTitle').textContent='Round '+(G.ridx+1)+' results · '+MODES[G.mode].name;
   $('resSub').textContent=G.twist?'Twist round: '+twistName().toLowerCase()+'. '+twistText()+'.':MODES[G.mode].tag;showRoundBest(UI.resRows);showRoundGoal();
   var box=$('resRows');box.innerHTML='';
@@ -252,6 +262,7 @@ export function buildResults(){
     if(!dnf&&r[1]>3)md.style.color='var(--ink)';
     row.appendChild(md);
     row.appendChild(el('div','nm',(p?p.name:r[0])+(r[0]===ME?' (you)':'')));
+    if(teamOf(p)>=0){row.style.boxShadow='inset 6px 0 '+bodyCol(p);row.title=teamName(p)+' team';}
     if(r[4]>=0&&r[4]!=null)row.appendChild(el('div','tot time',timeText(r[4])));
     if(G.mode==='royale'&&p&&p.r)row.appendChild(kda([p.r.kills,null,p.r.helps]));
     if(roundCoins(r[0]))row.appendChild(coinTag(roundCoins(r[0])));
@@ -271,6 +282,7 @@ export function buildPodium(){
   if(champs.length)line.append((champs.length>1?' share the win with ':' wins the party with ')+rows[0][1]+' points.');
   if(winBonus(rows,ME)===COIN_TIE)line.append(champs.length>1?' Half the win bonus each.':' You tied with a bot, so half the win bonus.');
   if(matchCoins(ME)){line.append(' You earned ',coinTag(matchCoins(ME)));}
+  line.append(betResult());
   var g=$('podGrid');g.innerHTML='';g.classList.toggle('many',rows.length>10);
   rows.forEach(function(r,i){
     var p=players.get(r[0]),c=el('div','podcell');
@@ -292,6 +304,7 @@ export function hostButtons(){
 export function refreshPause(){
   var soloFreeze=NET.role==='host'&&NET.conns.size===0;
   $('pauseNote').textContent=soloFreeze?'Solo session — the world is frozen while you are here.':'Online party keeps playing while this menu is open.';
+  $('pauseNote').textContent+=betWarning();
   $('btnRestart').style.display=NET.role==='host'?'':'none';
 }
 /* the SOUND button and the volume sliders (settings, lobby) show the same thing: muted is 0 */
@@ -370,10 +383,10 @@ export function updateHUD(){
   $('ui').classList.toggle('koth',G.mode==='hill');$('fireBtn').classList.toggle('wait',G.mode==='hill'&&!!me()&&me().shT>0);
   setText($('hMode'),'ROUND '+(G.ridx+1)+'/'+Math.max(1,G.order.length)+' · '+m.name);
   setStyle($('hMode'),'color',m.col);
-  setText($('hTwist'),G.twist?'TWIST: '+twistName():'');
+  setText($('hTwist'),twistTag());
   $('ui').classList.toggle('titled',G.phase==='countdown');
   var t=Math.max(0,G.timer),tEl=$('hTimer');
-  setText(tEl,roy?roy.left+' LEFT':Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'));
+  setText(tEl,roy?roy.left:Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'));
   tEl.classList.toggle('low',!roy&&t<10);
   var sub=m.tag,p=me(),out=isOut();
   if(G.mode==='freeze')sub=['GREEN — RUN!','TURNING…','RED — FREEZE!'][G.ph];
@@ -399,7 +412,7 @@ export function updateHUD(){
   }
   var top=G.mode==='hill'?hillHud(p,out):null;
   if(top){sub=top.sub;alive=top.top;}
-  if(out)sub=(p&&!p.alive&&!p.spec)?'Eliminated · spectating':'Spectating · you join next round';
+  if(out&&!(roy&&matesAlive().length))sub=(p&&!p.alive&&!p.spec)?'Eliminated · spectating':'Spectating · you join next round';
   var h=G.holder?players.get(G.holder):null;
   if(G.mode==='tag'&&h){
     var mine=h.id===ME,low=tagUnder(h.ry),eye=players.get(G.camTarget),mylow=!!eye&&tagUnder(eye.ry);
@@ -447,7 +460,7 @@ export function updateHUD(){
     var r=box.children[i];if(!r)return;
     r.classList.toggle('dead',!q.alive);
     r.classList.toggle('watched',out&&q.id===G.camTarget);
-    setStyle(r.children[0],'background',q.alive?q.col:PAL.line);
+    setStyle(r.children[0],'background',q.alive?bodyCol(q):PAL.line);
     setText(r.children[1],q.name+(q.id===ME?' •':''));
     setText(r.children[2],top?secs(q):q.score);
   });
@@ -463,7 +476,7 @@ export function updateHUD(){
     ranked.forEach(function(q,i){
       var r=fs.children[i];
       r.classList.toggle('me',q.id===ME);
-      setStyle(r.children[0],'background',q.col);setStyle(r.children[0],'color',digits(q.col));
+      setStyle(r.children[0],'background',bodyCol(q));setStyle(r.children[0],'color',digits(bodyCol(q)));
       setText(r.children[0],'#'+(i+1));
       setText(r.children[1],q.name+(q.id===ME?' (you)':''));
       setText(r.lastChild,q.score+' pts');
@@ -489,7 +502,7 @@ export function leaveToMenu(){
 }
 export function goMenu(){
   setTwist('');
-  quickDone();
+  quickDone();betReset();
   prizeReset();newMatch();   /* the next match may be one we join halfway, without a start event */
   G.phase='menu';G.mode='tag';G.paused=false;G.holder=null;G.camTarget=null;G.deadCause='';G.spectateId=null;
   destroyAllAvatars();players.clear();

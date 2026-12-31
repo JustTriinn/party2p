@@ -40,7 +40,7 @@ function amount(n,rows){return n&&Math.max(1,Math.round(n*coinRate(G.order,rows.
 
 /* The only code that knows where the wallet is kept: with accounts, replace load and save.
    It holds coins, owned (item names, see wear.js) and wear (the outfit). */
-var KEY='party2p.wallet',mem={};   /* mem: for this visit only, when the browser blocks storage */
+var KEY='party2p.wallet',held=0,mem={};   /* mem: for this visit only, when the browser blocks storage */
 function load(){
   try{
     var s=localStorage.getItem(KEY);
@@ -90,7 +90,7 @@ export function payMatch(rows,id){
   var n=amount(winBonus(rows,id),rows);if(n)earn(n);
 }
 export function showCoins(){
-  var n=coins();$('coinVal').textContent=n.toLocaleString('en-US');
+  var n=coins()-held;$('coinVal').textContent=n.toLocaleString('en-US');
   $('coinChip').title=n+(n===1?' coin':' coins');
 }
 /* false when there is not enough; nothing is taken then */
@@ -104,6 +104,40 @@ export function buy(id,price){
 export function spend(n){
   var w=load(),c=coins();if(c<n)return false;
   w.coins=c-n;save(w);showCoins();return true;
+}
+/* A case (case.js): the price goes and what was in it comes, back = coins, id = clothes or
+   nothing, all in one save. The number on screen waits for showLoot, or it would give it away. */
+export function openCase(price,back,id){
+  var w=load(),c=coins(),have=owned();if(c<price)return false;
+  w.coins=c-price+back;if(id&&have.indexOf(id)<0)w.owned=have.concat(id);
+  save(w);held=back;showCoins();return true;
+}
+export function showLoot(){var n=held;held=0;if(n)earn(0);}
+/* A bet (bet.js) is out of your coins but stays in the wallet until it is decided, so a crash
+   cannot lose it. key: one per bet, because two tabs share a wallet. */
+export function stake(key,n,who){
+  var w=load(),c=coins();if(c<n)return false;
+  w.coins=c-n;w.bets=Object.assign({},w.bets);w.bets[key]={n:n,at:Date.now(),who:who||'',day:today()};
+  if(who){var d=betDay(w);d.by[who]=(d.by[who]||0)+1;w.betDay=d;}
+  save(w);showCoins();return true;
+}
+/* decided: pay goes to your coins. again: the bet never counted, so it is not one of today's
+   either. False if it was decided before */
+export function unstake(key,pay,again){
+  var w=load(),b=w.bets&&w.bets[key];if(!b)return false;
+  if(again&&b.who&&b.day===today()){var d=betDay(w);d.by[b.who]=Math.max(0,(d.by[b.who]||0)-1);w.betDay=d;}
+  delete w.bets[key];save(w);if(pay>0)earn(pay);return true;
+}
+/* how many bets on whom today, on this browser; a new day (as for the goals) starts empty */
+function today(){var d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5;}
+function betDay(w){var b=w.betDay;return b&&b.d===today()&&b.by?{d:b.d,by:Object.assign({},b.by)}:{d:today(),by:{}};}
+export function betsToday(who){return betDay(load()).by[who]||0;}
+export function keepStake(key){var w=load();if(w.bets&&w.bets[key]){w.bets[key].at=Date.now();save(w);}}
+/* give back what no tab has looked after for ms */
+export function lostStakes(ms){
+  var b=load().bets||{},n=0;
+  Object.keys(b).forEach(function(k){var v=Math.floor(b[k].n)||0;if(!(Date.now()-b[k].at<ms)&&unstake(k,v,true))n+=v;});
+  return n;
 }
 /* a prize: yours without paying */
 export function gain(id){var w=load();w.owned=owned().filter(function(k){return k!==id;}).concat(id);save(w);}

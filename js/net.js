@@ -1,4 +1,5 @@
 /* party2p — net module (split from the original single-file build) */
+import {setTeams,teamRows} from './teams.js';
 import {goodKda} from './stats.js';
 import {setTwist} from './twist.js';
 import {PAL,PCOLS,MAXP,MODES,MKEYS,DIFFS,LAVA_START,NETV,netVer,setGrid} from './constants.js';
@@ -16,6 +17,7 @@ import {A} from './audio.js';
 import {buildArena,setTileVisual,statuePhase,updatePadColors} from './world.js';
 import {redress,buildAvatar,destroyAvatar,destroyAllAvatars,lobbyAvatars,refreshName} from './avatars.js';
 import {resetRound,checkEnd,eliminate,syncBots} from './match.js';
+import {voting,lobbyVote,ballotState,takeBallot,voteFromGuest,voterLeft} from './vote.js';
 import {goodWear} from './wear.js';
 import {toast,refreshLobby,showScreen,announce,leaveToMenu} from './ui.js';
 import {handleEvent} from './events.js';
@@ -233,12 +235,12 @@ export function updateNetChip(){
   c.classList.toggle('live',NET.role==='off'&&!!onlineCount());
 }
 export function rosterRows(){return Array.from(players.values()).map(function(p){
-  return {id:p.id,n:p.name,c:p.col,w:p.wear,bot:p.bot,host:p.host,ready:p.ready,score:p.score,kd:p.kda,cn:matchCoins(p.id),spec:p.spec,pi:p.pi,wk:p.wk};});}
-export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order,li:S.listed?1:0,tw:S.twists?1:0};}
+  return {id:p.id,n:p.name,c:p.col,w:p.wear,bot:p.bot,host:p.host,ready:p.ready,score:p.score,kd:p.kda,cn:matchCoins(p.id),spec:p.spec,pi:p.pi,wk:p.wk,u:p.bot?'':p.id===ME?h36(CID):p.who};});}
+export function settingsObj(){return {diff:S.diff,rounds:S.rounds,bots:S.bots,order:S.order,li:S.listed?1:0,tw:S.twists?1:0,vt:S.vote?1:0};}
 /* the host's settings, taken only if they make sense: they end up on screen */
 export function takeSettings(s){
   if(!s)return;
-  NET.listed=s.li!==0;S.twists=s.tw!==0;
+  NET.listed=s.li!==0;S.twists=s.tw!==0;S.vote=!!s.vt;
   if(Object.prototype.hasOwnProperty.call(DIFFS,s.diff))S.diff=s.diff;
   if(s.rounds>=1&&s.rounds<=MKEYS.length)S.rounds=s.rounds|0;
   if(s.bots>=0&&s.bots<=MAXP)S.bots=s.bots|0;
@@ -249,7 +251,7 @@ function goodColour(c,other){return /^#[0-9a-f]{6}$/i.test(c)?c:other;}
 export function currentRoundState(){
   /* tw = tiles about to fall (index: seconds left), so a guest joining
      mid-round sees them go too */
-  return {mode:G.mode,twist:G.twist,idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),tw:Object.assign({},G.tileW),ph:G.ph,holder:G.holder,
+  return {mode:G.mode,twist:G.twist,tm:teamRows(),idx:G.ridx,order:G.order,tiles:G.tiles.map(function(v){return v?1:0;}),tw:Object.assign({},G.tileW),ph:G.ph,holder:G.holder,
     passCd:G.passCd,fuse:G.fuse,lavaH:G.lavaH,seed:G.lavaSeed,raceT:G.raceT,cz:G.cz,
     timer:G.timer,tt:G.tt,cd:G.cd,alive:aliveList().map(function(p){return p.id;}),
     fin:partList().filter(function(p){return p.finished;}).map(function(p){return p.id;}),
@@ -257,7 +259,7 @@ export function currentRoundState(){
     spawns:partList().map(function(p){return [p.id,[p.x,p.y,p.z]];})};
 }
 export function broadcastRoster(){netBroadcast({t:'ev',k:'roster',roster:rosterRows(),bl:Array.from(NET.blocked)});refreshLobby();}
-export function broadcastSettings(){netBroadcast({t:'ev',k:'set',settings:settingsObj()});refreshLobby();}
+export function broadcastSettings(){netBroadcast({t:'ev',k:'set',settings:settingsObj()});lobbyVote();refreshLobby();}
 export function mergeRoster(rows){
   var seen=new Set();
   rows.forEach(function(r){
@@ -267,7 +269,7 @@ export function mergeRoster(rows){
     if(!p){p=mkPlayer(r.id,r.n,r.c,r.bot,r.host);p.wear=w;players.set(p.id,p);if(G.phase!=='lobby')buildAvatar(p);}
     var rn=r.bot?r.n:cleanName(r.n);if(p.name!==rn){p.name=rn;refreshName(p);}
     if(p.wear!==w){p.wear=w;redress(p);}
-    p.col=r.c;p.ready=r.ready;p.spec=r.spec;p.score=r.score;p.kda=goodKda(r.kd,p.kda);setMatchCoins(r.id,r.cn);p.host=r.host;p.bot=r.bot;p.pi=r.pi||'';p.wk=r.wk|0;
+    p.col=r.c;p.ready=r.ready;p.spec=r.spec;p.score=r.score;p.kda=goodKda(r.kd,p.kda);setMatchCoins(r.id,r.cn);p.host=r.host;p.bot=r.bot;p.pi=r.pi||'';p.who=String(r.u||'').slice(0,16);p.wk=r.wk|0;
   });
   Array.from(players.keys()).forEach(function(id){
     if(!seen.has(id)){destroyAvatar(players.get(id));players.delete(id);}
@@ -284,8 +286,8 @@ export function hostParty(solo,quiet){
     else{NET.retry=0;NET.neterrs=0;NET.code=makeCode();createHostPeer(NET.code);}
   }
   syncBots();
-  G.phase='lobby';G.mode='tag';G.holder=null;
-  buildArena('tag');lobbyAvatars();showScreen('lobby');refreshLobby();updateNetChip();
+  G.phase='lobby';G.mode='tag';G.holder=G.ballot=null;lobbyVote();
+  buildArena('tag');lobbyAvatars();showScreen('lobby');
   if(!quiet)toast(G.solo?'Solo practice — bots ready!':'Party hosted! Share the code.',PAL.acid);
   /* If TURN REST creds landed after this peer was built, rebuild with them so
      the host offers relay candidates too (guests behind CGNAT need BOTH sides). */
@@ -345,11 +347,11 @@ function greetGuest(conn,md,viaRelay){
   var name=cleanName(String((md&&(md.name||md.n))||'Player').slice(0,14));
   if(Array.from(players.values()).some(function(p){return p.name===name;}))name+=((Math.random()*9)|0);
   var p=mkPlayer(id,name,goodColour(md&&(md.col||md.c),PCOLS[players.size%PCOLS.length]));
-  p.cid=cid||'';p.wear=goodWear(md&&md.w);p.pi=pi;p.wk=(viaRelay?2:0)+(md&&md.ph?1:0);
+  p.cid=cid||'';p.who=cid?h36(String(cid)):'';p.wear=goodWear(md&&md.w);p.pi=pi;p.wk=(viaRelay?2:0)+(md&&md.ph?1:0);
   /* a match is on: watch until the next round, and count as ready for the next match */
   p.spec=p.ready=G.phase!=='lobby';p.last=now();players.set(id,p);
   if(G.phase==='lobby')syncBots();
-  var wel={t:'welcome',v:NETV,id:id,roster:rosterRows(),phase:G.phase,settings:settingsObj()};
+  var wel={t:'welcome',v:NETV,id:id,roster:rosterRows(),phase:G.phase,settings:settingsObj(),vote:ballotState()};
   if(inRound()||G.phase==='results')wel.round=currentRoundState();
   if(p.spec){wel.idx=G.ridx;wel.order=G.order;wel.last=NET.last;}
   netSend(conn,wel);
@@ -364,7 +366,7 @@ function seat(conn,p,md,viaRelay){
   if(old&&old!==conn){old._pid=null;try{if(old._relay)old.detach();else old.close();}catch(e){}}
   p.last=now();p.cid=md.cid||'';p.wk=(viaRelay?2:0)+(md.ph?1:0);
   if(G.mode==='royale'&&inRound())takeKit(p,md.kit);
-  netSend(conn,{t:'welcome',v:NETV,re:1,id:p.id,roster:rosterRows(),phase:G.phase,settings:settingsObj(),idx:G.ridx,last:NET.last,
+  netSend(conn,{t:'welcome',v:NETV,re:1,id:p.id,roster:rosterRows(),phase:G.phase,settings:settingsObj(),idx:G.ridx,last:NET.last,vote:ballotState(),
     round:inRound()?currentRoundState():undefined});
   isBack(p);broadcastRoster();updateNetChip();
 }
@@ -446,8 +448,8 @@ function startDirectory(){
     var live=G.phase!=='lobby';
     var n=realPlayers();   /* bots give way */
     if(n>=MAXP)return null;
-    return {n:n,name:S.name,mode:(live?G.order[G.ridx]:S.order[0])||'',chaos:isChaos(),
-      diff:S.diff,rounds:live?G.order.length:S.rounds,bots:players.size-n,round:live?G.ridx+1:0,quick:G.quick};   /* quick: about to start, see quick.js */
+    return {n:n,name:S.name,mode:(live?G.order[G.ridx]:voting()?'':S.order[0])||'',chaos:isChaos(),
+      diff:S.diff,rounds:live?G.order.length:S.rounds,bots:players.size-n,round:live?G.ridx+1:0,vote:voting(),quick:G.quick};   /* quick: about to start, see quick.js */
   });
 }
 /* a guest comes in, by the code or (after the host changed) by the peer I had as a guest */
@@ -526,6 +528,7 @@ export function dropPlayer(id){
   if(p){royaleLeft(p);toast(p.name+' left',PAL.dim);destroyAvatar(p);players.delete(id);}
   if(G.holder===id){G.holder=null;G.reholder=.6;}
   if(G.spectateId===id)G.spectateId=null;
+  voterLeft(id);
   if(G.phase==='lobby')syncBots();   /* a bot may come back in this place */
   broadcastRoster();updateNetChip();
   if(G.phase==='lobby')lobbyAvatars();else if(G.phase==='play')checkEnd();
@@ -713,6 +716,7 @@ function hostData(conn,d){
     else if(d.k==='setname'){p.name=cleanName(String(d.n||p.name).slice(0,14))||p.name;refreshName(p);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
     else if(d.k==='setcolor'){p.col=goodColour(d.c,p.col);refreshName(p);if(G.phase==='lobby')syncBots();broadcastRoster();if(G.phase==='lobby')lobbyAvatars();}
     else if(d.k==='setwear'){p.wear=goodWear(d.w);broadcastRoster();if(G.phase==='lobby')lobbyAvatars();else redress(p);}
+    else if(d.k==='vote')voteFromGuest(p,d);
     else if(d.k==='shot'||d.k==='act')royaleFromGuest(p,d);
     else if(d.k==='throw')rockFromGuest(p,d);
     else if(d.k==='shove')shoveFromGuest(p,d);
@@ -732,7 +736,7 @@ export function guestData(d){
     NET.welcomed=true;NET.last=null;setME(d.id);mergeRoster(d.roster);takeSettings(d.settings);
     if(d.order){G.order=d.order;G.ridx=d.idx;}
     if(['countdown','play','results'].indexOf(d.phase)>=0&&d.round){
-      var r=d.round;setGrid(Math.round(Math.sqrt(r.tiles.length)));setTwist(r.twist);resetRound(r.mode);G.ridx=r.idx;G.order=r.order;
+      var r=d.round;setGrid(Math.round(Math.sqrt(r.tiles.length)));setTwist(r.twist);setTeams(r.tm);resetRound(r.mode);G.ridx=r.idx;G.order=r.order;
       if(r.seed!==undefined)G.lavaSeed=r.seed; /* join mid-round: rebuild the host's exact course */
       G.tiles=r.tiles.map(function(v){return !!v;});G.ph=r.ph;G.sudden=!!r.sudden;G.holder=r.holder;
       /* tiles already about to fall keep falling here too */
@@ -761,7 +765,7 @@ export function guestData(d){
       G.phase='lobby';G.mode='tag';buildArena('tag');lobbyAvatars();showScreen('lobby');
       toast('Connected!',PAL.acid);A.sfx('join');
     }
-    refreshLobby();updateNetChip();
+    takeBallot(d.vote);refreshLobby();updateNetChip();
   }else if(d.t==='ev')handleEvent(d);
   else if(d.t==='bye')hostGone();   /* the relay's way to say the line is closed */
   else if(d.t==='snap'){

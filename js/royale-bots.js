@@ -20,6 +20,7 @@ import {crouchStep} from './slide.js';
 import {map,heightAt,solidAt,clearLine,zoneAt,HALF} from './royale-map.js';
 import {GUNS,items,heldGun,eyeY,shoot,startHeal,startReload,wants,hiddenFrom} from './royale.js';
 import {ATTACH} from './attach.js';
+import {mates} from './teams.js';
 
 /* ---- path grid ---- */
 var N=0,H=0,grid=null,gridFor=null;         /* N cells across, H = half of that; follows the size of the island */
@@ -124,19 +125,37 @@ export function botPunch(p,k){
   var b=p.rb;if(!b)return;
   b.punch=Math.min(1.2,b.punch+k);b.yaw+=(Math.random()<.5?-1:1)*rnd(12,24)*k;b.restT=Math.max(b.restT,.35*k);
 }
+/* a team round: someone hurt q, so the armed bots near q on the same team go after them */
+export function botsHelp(q,by){
+  players.forEach(function(p){
+    var b=p.rb;if(!p.bot||!p.alive||!b||b.tgt||!mates(p,q)||!heldGun(p)||(b.kind==='help'&&b.goalT>5))return;
+    if(Math.hypot(q.x-p.x,q.z-p.z)>35)return;
+    b.goal=[by.x+rnd(-3,3),by.z+rnd(-3,3)];b.goalT=8;b.kind='help';b.wait=0;b.last=[by.x,by.z];b.turnT=.8;
+  });
+}
+/* who p stays close to in a team round: the nearest real player on its team, else the first bot of it */
+function leader(p){
+  var pals=aliveList().filter(function(q){return mates(p,q);}),real=pals.filter(function(q){return !q.bot;});
+  function far(q){return Math.hypot(q.x-p.x,q.z-p.z);}
+  if(real.length)return real.sort(function(a,b){return far(a)-far(b);})[0];
+  var first=pals.reduce(function(a,q){return q.id<a.id?q:a;},p);
+  return first===p?null:first;
+}
 /* a gunshot carries: some come to look. far = metres it can be heard */
 export function botsHear(who,far){
   players.forEach(function(p){
     var b=p.rb;if(!p.bot||!p.alive||!b||p===who||b.tgt)return;
     var l=Math.hypot(who.x-p.x,who.z-p.z);
+    if(mates(p,who))return;                 /* no need to look who that was, see botsHelp */
     if(l<far&&Math.random()<DIFFS[S.diff].roy.push*.12){b.goal=[who.x+rnd(-5,5),who.z+rnd(-5,5)];b.goalT=9;b.kind='noise';}
   });
 }
 function pickGoal(p,b,d){
-  var r=p.r,z=zoneAt(G.zt+9),best=null,bs=0,armed=r.slots[0]||r.slots[1];
+  var r=p.r,z=zoneAt(G.zt+9),best=null,bs=0,armed=r.slots[0]||r.slots[1],lead=armed?leader(p):null;
   items.forEach(function(o){
     if(ATTACH[o.t]||!wants(p,o))return;     /* attachments only if it happens to walk over one */
     var l=Math.hypot(o.x-p.x,o.z-p.z);
+    if(lead&&l>8&&Math.hypot(o.x-lead.x,o.z-lead.z)>14)return;   /* stay with the team */
     if(l>(armed?38:90)||Math.hypot(o.x-z.x,o.z-z.z)>z.r-1)return;
     var s=heldGun(p),v=GUNS[o.t]?(armed?(o.t==='pistol'?12:30):100):o.t==='med'?(r.hp<60?90:26):(s&&s.s<GUNS[s.g].mag?50:8);
     v=v/(6+l)*rnd(.8,1.2);
@@ -145,21 +164,21 @@ function pickGoal(p,b,d){
   b.wait=0;
   if(best){b.goal=[best.x,best.z];b.kind='loot';b.item=best.i;b.goalT=16;return;}
   /* roam: now and then to a bush, and lie low there */
-  if(Math.random()<.3){
+  if(!lead&&Math.random()<.3){
     var bu=map.bushes.filter(function(o){return Math.hypot(o.x-z.x,o.z-z.z)<z.r-2&&Math.hypot(o.x-p.x,o.z-p.z)<30;});
     if(bu.length){bu=pick(bu);b.goal=[bu.x,bu.z];b.kind='hide';b.goalT=14;b.wait=rnd(2,6)*(1.4-d.push);return;}
   }
   for(var t=0;t<12;t++){
-    var a=rnd(0,6.283),l=rnd(8,30),x=p.x+Math.sin(a)*l,q=p.z+Math.cos(a)*l;
+    var a=rnd(0,6.283),c=lead||p,l=lead?rnd(2.5,9):rnd(8,30),x=c.x+Math.sin(a)*l,q=c.z+Math.cos(a)*l;
     if(Math.hypot(x-z.x,q-z.z)<Math.max(1,z.r*.85)&&open(x,q)){b.goal=[x,q];break;}
     b.goal=[z.x,z.z];
   }
-  b.kind='roam';b.goalT=12;b.wait=rnd(0,1.2);
+  b.kind='roam';b.goalT=lead?3.5:12;b.wait=rnd(0,1.2);
 }
 function look(p,b,d){
   var best=null,bs=1e9;
   aliveList().forEach(function(q){
-    if(q===p||!q.r||!sees(p,q,d,b))return;
+    if(q===p||!q.r||mates(p,q)||!sees(p,q,d,b))return;
     var l=Math.hypot(q.x-p.x,q.z-p.z)-(q===b.tgt?8:0);
     if(l<bs){bs=l;best=q;}
   });

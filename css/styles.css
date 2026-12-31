@@ -173,6 +173,29 @@ h1.title svg{height:1em;width:auto;max-width:100%}
 @media(pointer:fine) and (max-height:800px){.goal{padding:7px 12px;gap:4px 14px}.goal+.goal{margin-top:6px}#goalList section{padding-bottom:10px}#scr-goals .btnrow{margin-top:8px}}
 @media(max-width:640px){#goalList{columns:1}#goalList section{padding-bottom:12px}}
 @media(max-width:560px){#goalChip{display:none}}   /* no room; the menu has a button */
+/* betting, see js/bet.js */
+#btnBet{margin-top:12px;border-color:var(--amber);color:var(--amber)}
+#btnBet[hidden]{display:none}
+#ui #btnBetBack{background:var(--amber);border-color:var(--amber);color:#14161a}
+#scr-bet>.card{width:min(760px,100%)}
+#scr-bet .sub{text-align:left;margin:0 0 14px}
+.betcols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 22px;align-items:start}
+#betWho{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#betWho .row{text-align:left;border-color:var(--line)}
+#betWho .row.on{border-color:var(--amber);background:var(--raised)}
+#betWho .row:disabled{opacity:.45;cursor:default}
+#betVal{color:var(--amber);font-size:16px}
+#betSums button{padding:9px 2px;font-size:14px}#betSums button:disabled{opacity:.4;cursor:default}
+#betNote{margin:4px 0 0}#betNote:empty{display:none}
+#betIf{margin:14px 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#betPay div{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+#betPay b{font-family:var(--mono)}
+@media(max-width:560px){.betcols{grid-template-columns:minmax(0,1fr);gap:12px}}
+@media(pointer:coarse) and (max-height:500px) and (orientation:landscape){
+  #scr-bet .sub,#betRule{margin:0 0 6px;font-size:12px}#betRule{margin:6px 0 0}
+  #btnBet{margin:6px 0}#betWho{gap:4px}#betIf{margin:6px 0 0}#betPay div{padding:2px 0;font-size:13px}
+  #scr-bet .btnrow{position:absolute;top:0;right:14px;margin:8px 0 0}#scr-bet .btnrow .btn{flex:0 0 auto;min-width:0;padding:6px 14px;font-size:13px}
+}
 /* lifetime stats and K / D / A, see js/stats.js */
 #scr-stats>.card{width:min(860px,100%)}
 #scr-stats .sub{text-align:left;margin:0 0 16px;font-size:16px}
@@ -326,7 +349,21 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 .picks button{padding:7px 4px;border-radius:4px;font-size:11px;line-height:1.15;font-weight:700;color:var(--mode)}
 .picks button:hover{background:var(--panel)}
 .picks button.on{background:var(--mode);color:#14161a}
-#ui #btnShuffle.on{color:var(--amber);border-color:var(--amber)}   /* all modes are in */
+#orderSeg+.rotline,#orderSeg~.vote{margin-top:9px}
+.rotline[hidden],#ui .vote[hidden]{display:none}
+#resNext{min-height:1.6em}   /* its line is there before the text is */
+/* the vote for the next gamemode (vote.js), in the lobby and on the results: big buttons, and
+   under each name how many voted for it, with a dot in the colour of everyone who did */
+.vote p{font-size:14px;font-weight:700;color:var(--ink);margin:0 0 6px}
+#voteGuest{margin-top:12px}
+/* on the results it stays in sight, however many players there are */
+.resfoot{position:sticky;bottom:0;background:var(--card);padding-top:6px;z-index:1}
+@media(pointer:fine) and (min-width:561px){#scr-results:has(#voteRes:not([hidden])) .resrow{padding-top:6px;padding-bottom:6px;margin-bottom:4px}}
+.vote .picks{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.vote .picks button{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:5px;padding:9px 6px 7px;font-size:13px;border:1px solid var(--line)}
+.vote .picks button.on{border-color:var(--mode)}
+.votes{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;height:14px;font-family:var(--mono);font-size:13px}
+.votes i{flex:0 1 9px;min-width:0;height:9px;border-radius:3px;box-shadow:0 0 0 1px #14161a}
 .rotline{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;font-family:var(--mono)}
 .rotpill{padding:4px 8px;border-radius:4px;border:1px solid var(--line);background:var(--well);font-weight:700}
 .arrow{color:var(--dim)}
@@ -869,8 +906,16 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #hostSettings .rotline{gap:3px;font-size:11px}
   #hostSettings .rotpill{padding:2px 5px}
   #hostSettings .picks button{padding:6px 1px;font-size:11px}
-  #hostSettings .field>.btn{margin:0!important;padding:8px 10px;font-size:0;gap:0}
-  #hostSettings .field>.btn:after{content:'SHUFFLE';font-size:11px}
+  /* the order: what comes under the buttons gets the whole width */
+  #hostSettings .field:has(#orderSeg){flex-wrap:wrap;row-gap:5px}
+  #hostSettings #orderSeg~*{flex:1 0 100%;margin:0}
+  .vote p{font-size:12px;margin-bottom:4px}
+  #voteGuest{margin-top:8px}
+  .resfoot{padding-top:0}
+  #voteHost{display:flex;align-items:center;gap:8px}
+  #voteHost p{flex:0 0 76px;margin:0}
+  #voteHost .picks{flex:1}
+  .vote .picks button{padding:6px 2px 5px;font-size:11px;gap:3px}
   /* bots and rounds share a line, which makes room for the gamemodes */
   #hostSettings{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 10px}
   #hostSettings>*{grid-column:1/-1}
@@ -991,8 +1036,21 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #hostSettings .rotline{gap:3px;font-size:11px}
   #hostSettings .rotpill{padding:2px 5px}
   #hostSettings .picks button{padding:6px 1px;font-size:11px}
-  #hostSettings .field>.btn{margin:0!important;padding:8px 10px;font-size:0;gap:0}
-  #hostSettings .field>.btn:after{content:'SHUFFLE';font-size:11px}
+  /* the order: what comes under the buttons gets the whole width */
+  #hostSettings .field:has(#orderSeg){flex-wrap:wrap;row-gap:5px}
+  #hostSettings #orderSeg~*{flex:1 0 100%;margin:0}
+  .vote p{font-size:12px;margin-bottom:4px}
+  #voteGuest{margin-top:8px}
+  .resfoot{padding-top:0}
+  #voteHost{display:flex;align-items:center;gap:8px}
+  #voteHost p{flex:0 0 76px;margin:0}
+  #voteRes{display:flex;align-items:center;gap:8px;margin-top:6px}
+  #voteRes p{flex:0 0 76px;margin:0}
+  :is(#voteHost,#voteRes) .picks{flex:1;padding:2px}
+  :is(#voteHost,#voteRes) .picks button{padding:3px 2px 2px;gap:0}
+  #voteRes .picks button{padding:7px 2px 6px}
+  #resNext{margin-top:4px!important}
+  .vote .picks button{padding:6px 2px 5px;font-size:11px;gap:3px}
   #hostSettings .field{margin-bottom:5px}
   #hostSettings .seg{padding:2px}
   #hostSettings .seg button{padding:6px 2px}
@@ -1111,6 +1169,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 @media(pointer:coarse) and (max-height:500px) and (orientation:landscape){
   #scr-results .card:has(.many){width:min(820px,100%)!important}
   #resRows.many,#fsRows.many{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 6px}
+  #resRows.many:has(.kda){grid-template-columns:repeat(2,minmax(0,1fr))}   /* room for the names too */
+  #resRows.many:has(.kda) .tot{white-space:nowrap}
   .many .resrow{padding:1px 8px;font-size:12px}
   .many .medal{height:19px}
   .podgrid.many{grid-auto-flow:row;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
@@ -1130,3 +1190,54 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .goal .far{grid-area:1/2}.goal .coins{grid-area:1/3}.goal .bar{grid-column:1/-1;height:4px}
   #resGoal{margin-bottom:6px;font-size:12px}
 }
+/* the case, a page of the shop: js/case.js */
+#casePane{margin-top:12px}
+#caseReel{position:relative;height:104px;overflow:hidden;border-radius:8px;background:var(--well);border:1px solid var(--line)}
+#caseReel .strip{display:flex;height:100%;width:max-content;will-change:transform}
+#caseReel .tile{width:104px;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-right:1px solid var(--line);font-size:12px;font-weight:700}
+#caseReel .tile img{width:66px;height:66px}
+#caseReel .tile .coin{margin:12px 0;font-size:42px}
+#caseReel .tile.hit{background:var(--raised);color:var(--amber)}
+#caseReel .mark{position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--amber)}
+#caseTell{display:flex;align-items:center;justify-content:center;gap:12px;min-height:42px;margin:8px 0}
+#caseSay{margin:0;font-size:14px;font-weight:700;line-height:1.3;text-align:center}
+#caseWear{padding:8px 14px;font-size:13px;white-space:nowrap}
+#caseWear[hidden]{display:none}
+#caseList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#caseList .row{display:flex;align-items:center;gap:7px;min-width:0;padding:4px 9px 4px 6px;border-radius:6px;background:var(--well);border:1px solid var(--line);font-size:12.5px}
+#caseList img{width:30px;height:30px;flex:0 0 auto}
+#caseList .coin{flex:0 0 auto;margin:5px;font-size:20px}
+#caseList .nm{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#caseList b{font-family:var(--mono);color:var(--amber)}
+#caseList .row{position:relative}
+#caseList .have:before{content:'✓';position:absolute;left:3px;top:0;font-size:13px;font-weight:700;color:var(--acid)}
+@media(max-width:560px){
+  #casePane{margin-top:8px}
+  #caseReel{height:74px}
+  #caseReel .tile{width:80px;gap:2px;font-size:11px}
+  #caseReel .tile img{width:46px;height:46px}
+  #caseReel .tile .coin{margin:8px 0;font-size:30px}
+  #caseTell{min-height:36px;margin:6px 0}
+  #caseSay{font-size:13px}
+  /* pictures without names, so that the case above keeps its room */
+  #caseList{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  #caseList .row{padding:1px 6px 1px 4px;gap:3px;font-size:11px;justify-content:space-between}
+  #caseList img{width:28px;height:28px}
+  #caseList .coin{margin:7px 1px;font-size:14px}
+  #caseList .wear .nm,#caseList .unit{display:none}
+}
+@media(pointer:coarse) and (max-height:500px){
+  #casePane{margin-top:0}
+  #caseReel{height:62px}
+  #caseReel .tile{width:76px;gap:0;font-size:11px}
+  #caseReel .tile img{width:40px;height:40px}
+  #caseReel .tile .coin{margin:6px 0;font-size:27px}
+  #caseTell{min-height:32px;margin:4px 0}
+  #caseSay{font-size:12px}
+  #caseWear{padding:6px 10px;font-size:12px}
+  #caseList{gap:4px}
+  #caseList .row{padding:0 6px 0 3px;gap:5px;font-size:11px}
+  #caseList img{width:22px;height:22px}
+  #caseList .coin{margin:3px;font-size:15px}
+}
+@media(max-width:389px){#caseList .coin{display:none}#caseList .row{min-height:30px}}

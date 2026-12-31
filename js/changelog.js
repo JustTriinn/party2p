@@ -20,6 +20,23 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.9.0 BETA',title:'The Risktaker',date:'31 December',new:[
+    ['Voting','Vote for the next gamemode. The host turns it on in the lobby.',
+      'After each round you choose from three. Most votes wins.',
+      'The host can pick which gamemodes come up. QUICK PLAY always votes.'],
+    ['Betting','Bet 100 to 200 coins on another player in the lobby.',
+      'You can bet on the same player 5 times a day.',
+      'Your player wins the match? You get up to 2.2 times your bet, or 2.5 on a bot.',
+      'A harder difficulty and more rounds pay more.',
+      'Lower places pay less. With 5 bots or more you can bet on them too, as often as you like.'],
+    ['royale','New twist round: TEAMS. The last team standing wins together.',
+      'Teammates share a color, glow through walls and can\'t hurt each other.',
+      'Out early? Watch your team. You still win if they do.']
+    ,['Shop','New: a case with random loot. Find it under CASE.',
+      'You get coins or clothes, and the page shows every chance.']
+  ],small:[
+    'The results of LAST MAN STANDING show all names again on a sideways phone.'
+  ]},
   {version:'0.8.5 BETA',date:'31 December',small:[
     'A twist round now says TWIST ROUND big, with what it changes.'
   ]},

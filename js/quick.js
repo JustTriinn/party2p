@@ -76,8 +76,8 @@ function join(q,t){
 }
 /* our own party: public, short and with bots, so that the next one who presses QUICK PLAY finds it */
 function open(){
-  if(!kept)kept={rounds:S.rounds,order:S.order,listed:S.listed};
-  S.rounds=ROUNDS;S.order=shuffled(MKEYS);S.listed=true;
+  if(!kept)kept={rounds:S.rounds,order:S.order,listed:S.listed,vote:S.vote};
+  S.rounds=ROUNDS;S.order=shuffled(MKEYS);S.listed=S.vote=true;
   waitTo=inAt=0;G.quick=true;G.fill=BOTS+1;
   hostParty(!canHost(),true);S.bots=BOTS;syncBots();
   showScreen('quick');
@@ -94,5 +94,5 @@ export function quickCancel(){stop();G.quick=false;netShutdown();goMenu();}
 export function quickDone(){
   G.fill=0;
   if(!kept)return;
-  S.rounds=kept.rounds;S.order=kept.order;S.listed=kept.listed;kept=null;
+  S.rounds=kept.rounds;S.order=kept.order;S.listed=kept.listed;S.vote=kept.vote;kept=null;
 }

@@ -8,6 +8,7 @@ import {aimFrom} from './view.js';
 import {ATTACH,onGun,powerOf} from './attach.js';
 import {setBag,drawBag} from './royale-bag.js';
 import {camera} from './renderer.js';
+import {mates,bodyCol,viewer,teamScore,matesAlive} from './teams.js';
 
 var hitT=0,hurtT=0,hurtFrom=null,mapFor=null,back=null,mapT=0,shown=false,seenMax=0;
 export function flashHit(head){hitT=.18;$('hitMark').classList.toggle('head',!!head);}
@@ -145,7 +146,8 @@ export function royaleHud(dt){
     setStyle(ar,'transform','rotate('+Math.round(a)+'deg)');setStyle(ar,'color',hurtT>0&&hurtFrom?PAL.red:PAL.acid);
   }
   mapT-=dt;if(mapT<=0){mapT=.08;drawMap(w,z,out);}
-  return {left:left,sub:sub,fists:!!mine&&!held,bad:bad,vig:Math.max(hurtT*.9,bad?.45+.2*Math.sin(now()*6):0,r&&r.hp<30&&!out?.35:0)};
+  if(out&&matesAlive().length)sub='Your team is still in it — watching';
+  return {left:teamScore()||left+' LEFT',sub:sub,fists:!!mine&&!held,bad:bad,vig:Math.max(hurtT*.9,bad?.45+.2*Math.sin(now()*6):0,r&&r.hp<30&&!out?.35:0)};
 }
 /* +z is up and so +x is to the left, matching what you see when you face +z */
 function paintBack(){
@@ -172,11 +174,14 @@ function drawMap(w,z,out){
   g.lineWidth=n/90;g.strokeStyle=PAL.magenta;g.beginPath();g.arc(X(z.x),Z(z.z),Math.max(0,z.r*S),0,7);g.stroke();
   /* where it will be in 20 seconds */
   var f=zoneAt(G.zt+12);g.lineWidth=n/130;g.strokeStyle='#ffffff';g.setLineDash([n/40,n/40]);g.beginPath();g.arc(X(f.x),Z(f.z),Math.max(1,f.r*S),0,7);g.stroke();g.setLineDash([]);
+  var eye=viewer();
   players.forEach(function(q){
     if(!q.r||!q.alive||q===w)return;
-    /* others only once you are out, or while their own shot gives them away */
-    if(!out&&!(q.r.reveal>0&&q.hid))return;
-    g.fillStyle=out?q.col:PAL.red;g.beginPath();g.arc(X(q.x),Z(q.z),n/42,0,7);g.fill();
+    var pal=mates(q,me());
+    /* teammates always, others only once you are out, or while their own shot gives them away */
+    if(eye&&!pal&&!(q.r.reveal>0&&q.hid))return;
+    g.fillStyle=eye&&!pal?PAL.red:bodyCol(q);g.beginPath();g.arc(X(q.x),Z(q.z),n/(pal?32:42),0,7);g.fill();
+    if(pal){g.lineWidth=n/110;g.strokeStyle='#ffffff';g.stroke();}
   });
   if(!w)return;
   var a=(out?w.yaw:CAM.yaw)*Math.PI/180;

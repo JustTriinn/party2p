@@ -12,9 +12,10 @@ import {NET,netSend,broadcastRoster} from './net.js';
 import {UI,showScreen,fitScreen} from './ui.js';
 import {burst} from './confetti.js';
 import {A} from './audio.js';
+import {caseShow,caseLeft,caseTick,caseButton,casePress} from './case.js';
 
 var SLOT_NAMES={hat:'HATS',shirt:'SHIRTS',pants:'PANTS',shoes:'SHOES'},FRONT=38; /* the bean faces the sun, more or less */
-var bean=null,trying=null,yaw=FRONT+10,drag=null,tiles={},pics={};
+var bean=null,trying=null,yaw=FRONT+10,drag=null,tiles={},pics={},onCase=false;   /* onCase: the CASE page, with the case where the bean stands */
 
 /* only what this browser owns can be worn */
 export function myWear(){var o=owned();return goodWear(worn().split(' ').filter(function(k){return o.indexOf(k)>=0;}).join(' '));}
@@ -25,11 +26,11 @@ export function openShop(){
   if(!canShop()||G.screen==='shop')return;
   if(!$('shopGrid').firstChild)buildTiles();
   UI.shopBack=G.phase==='lobby'?'lobby':'menu';trying=null;yaw=FRONT+10;
-  showScreen('shop');dressBean();refresh();
+  showScreen('shop');stand();refresh();
 }
 export function closeShop(){showScreen(UI.shopBack);}
 /* called for every change of screen: a round may start while you are in here */
-export function shopLeft(){if(bean){destroyAvatar(bean);bean=null;}drag=null;}
+export function shopLeft(){if(onCase)caseLeft();if(bean){destroyAvatar(bean);bean=null;}drag=null;}
 
 function buildTiles(){
   var slots=Object.keys(SLOT_NAMES),sold=Object.keys(ITEMS).filter(function(k){return !ITEMS[k].prize;});
@@ -50,14 +51,22 @@ function buildTiles(){
     tiles[z.id]=b;$('prizeGrid').appendChild(b);
   });
   $('prizeNote').textContent='Wins count on Classic and Chaos with '+CROWD+' or more playing, bots too. A match needs '+LONG+' rounds or more. Flawless: 1st place in every round.';
-  Array.from($('shopTabs').children).forEach(function(b){b.onclick=function(){A.init();A.resume();A.sfx('click');trying=null;page(b.dataset.page);dressBean();refresh();};});
+  Array.from($('shopTabs').children).forEach(function(b){b.onclick=function(){A.init();A.resume();A.sfx('click');trying=null;page(b.dataset.page);stand();refresh();};});
   page('shopGrid');
-  $('btnShopBuy').onclick=function(){A.init();A.resume();if(trying)purchase(trying);};
+  $('btnShopBuy').onclick=function(){A.init();A.resume();if(onCase)casePress();else if(trying)purchase(trying);};
 }
 /* the shop itself, or the prizes */
 function page(id){
   Array.from($('shopTabs').children).forEach(function(b){var on=b.dataset.page===id;b.classList.toggle('on',on);$(b.dataset.page).hidden=!on;});
   $('prizeNote').hidden=id!=='prizeGrid';
+  if(onCase&&id!=='casePane')caseLeft();
+  onCase=id==='casePane';
+}
+/* who stands beside the list */
+function stand(){
+  if(!onCase){dressBean();return;}
+  if(bean){destroyAvatar(bean);bean=null;}
+  caseShow();
 }
 /* swap one item into an outfit, or take it off */
 function swap(wear,id,on){
@@ -103,6 +112,7 @@ function refresh(){
     st.textContent=mine?(w?'WEARING':'OWNED'):ITEMS[id].price.toLocaleString('en-US');
     if(!mine)st.prepend(el('i','coin'));
   });
+  if(onCase){caseButton($('btnShopBuy'));fitScreen();return;}
   var b=$('btnShopBuy'),it=trying&&ITEMS[trying],short=it?it.price-n:0;
   if(it&&it.prize){b.disabled=true;b.textContent='A PRIZE, NOT FOR SALE';fitScreen();return;}
   b.disabled=!it||short>0;
@@ -113,7 +123,9 @@ function refresh(){
 
 /* ---- every frame ---- */
 export function shopTick(dt){
-  if(G.screen!=='shop'||!bean)return;
+  if(G.screen!=='shop')return;
+  if(onCase)caseTick(dt,yaw);
+  if(!bean)return;
   bean.yaw=yaw;avatarUpdate(bean,dt);
 }
 /* The bean fills the part of the screen that the list leaves free. */
@@ -136,6 +148,18 @@ addEventListener('pointermove',function(e){if(drag&&e.pointerId===drag.id){yaw+=
 
 /* ---- pictures for the list, taken once from the real shapes ---- */
 export function picture(id){return pics[id]||(pics[id]=portraits([id])[id]);}
+/* one piece of clothing by itself, laid out as if a bean wore it */
+export function model(id){
+  var grp=new THREE.Group();
+  var add=function(geo,x,y,z,rz,ry){var m=new THREE.Mesh(geo,clothMat());m.position.set(x,y,z);m.rotation.set(0,ry||0,rz||0);grp.add(m);};
+  pieces(id).forEach(function(pc){
+    if(pc.at==='arm'){add(pc.geo,-.27,.93,.02,-.5);add(pc.geo,.27,.93,.02,.5);}
+    else if(pc.at==='leg'){add(pc.geo,-.165,.36,0);add(pc.geo,.165,.36,0);}
+    else if(pc.at==='foot'){add(pc.geo,-.17,.12,-.03,0,-.25);add(pc.geo,.17,.12,.06,0,-.25);}
+    else add(pc.geo,0,0,0,0,pc.at==='spin'?.5:0);
+  });
+  return grp;
+}
 function portraits(ids){
   var N=192,sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(24,1,.1,20),out={};
   sc.add(new THREE.HemisphereLight(0xdfe6ff,0x8a7a90,.75));
@@ -145,14 +169,7 @@ function portraits(ids){
   var old=renderer.getClearColor(new THREE.Color()),oldA=renderer.getClearAlpha(),shadows=renderer.shadowMap.autoUpdate;
   renderer.shadowMap.autoUpdate=false;
   ids.forEach(function(id){
-    var grp=new THREE.Group();
-    var add=function(geo,x,y,z,rz,ry){var m=new THREE.Mesh(geo,clothMat());m.position.set(x,y,z);m.rotation.set(0,ry||0,rz||0);grp.add(m);};
-    pieces(id).forEach(function(pc){
-      if(pc.at==='arm'){add(pc.geo,-.27,.93,.02,-.5);add(pc.geo,.27,.93,.02,.5);}
-      else if(pc.at==='leg'){add(pc.geo,-.165,.36,0);add(pc.geo,.165,.36,0);}
-      else if(pc.at==='foot'){add(pc.geo,-.17,.12,-.03,0,-.25);add(pc.geo,.17,.12,.06,0,-.25);}
-      else add(pc.geo,0,0,0,0,pc.at==='spin'?.5:0);
-    });
+    var grp=model(id);
     var face=ITEMS[id].slot==='face';
     grp.rotation.y=face?-.14:ITEMS[id].slot==='shoes'?-.75:-.42;sc.add(grp);grp.updateMatrixWorld(true);
     var box=new THREE.Box3().setFromObject(grp),c=box.getCenter(new THREE.Vector3()),r=box.getSize(new THREE.Vector3());
