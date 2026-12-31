@@ -33,7 +33,7 @@ const WIN={chill:[1.25,1.4,1.5],classic:[1.5,1.75,2],chaos:[1.6,1.9,2.2]},BOT_CH
       BOTS_MIN=5,                   /* with fewer you could come last on purpose and earn on any bot (Josh said yes) */
       SUMS=[0,50,100,125,150,175,200],  /* the buttons; you can also type any number from MIN to MAX. 0 is no bet */
       MAX=200,                      /* for all bets of one match together */
-      ONE_BET=3,                    /* up to this many in the match: one bet only, or bets on both others always win when you come last (Josh) */
+      MATCH_MIN=5,                  /* players in the match, you and the bots included: with fewer, coming last on purpose earns coins (Josh said yes) */
       DAY_MAX=5,MIN=1,BEAT=20000,GONE=150000;   /* ms: sign of life, and when a bet without one is refunded */
 
 var picks=new Map(),  /* id: {id,name,bot,n}, the bets chosen in the lobby; n = coins, 0 is no bet yet */
@@ -59,13 +59,13 @@ function sum(list){return list.reduce(function(a,b){return a+b.n;},0);}
 function placed(){return Array.from(picks.values()).filter(function(b){return b.n>0;});}
 /* what all bets together can be, and what is left of it for the player with this id */
 function most(){return Math.min(MAX,coins());}
-/* the bet that is in the way of one on id, in a match this small */
-function oneOnly(){return players.size<=ONE_BET;}
-function inWay(id){return oneOnly()?placed().find(function(b){return b.id!==id;}):null;}
-function oneText(b){return 'With '+players.size+' players you can bet on only one, because two bets would always win. Set '+b.name+' to 0 first.';}
-/* the highest bet stays, the first one if they are equal */
-function keepOne(list){return oneOnly()&&list.length>1?[list.reduce(function(a,b){return b.n>a.n?b:a;})]:list;}
-function room(id){return inWay(id)?0:Math.max(0,most()-sum(placed().filter(function(b){return b.id!==id;})));}
+function small(){return players.size<MATCH_MIN;}
+/* off: the bets that go because of it */
+function smallText(off){
+  return 'Betting needs '+MATCH_MIN+' players or more. '+(off?(off.length===1?'Your bet on '+off[0].name+' is':'Your bets are')+' off. Add bots to bet again.':
+    'With fewer, you could win coins by losing on purpose. Adding bots helps.');
+}
+function room(id){return Math.max(0,most()-sum(placed().filter(function(b){return b.id!==id;})));}
 /* n as a bet on id: whole coins, at most what is left; under MIN is no bet */
 function allowed(n,id){var v=Math.floor(Math.min(n,room(id)))||0;return v>=MIN?v:0;}
 /* 'Bob' or '3 players' */
@@ -99,9 +99,10 @@ function backGone(gone){if(gone.length)back(gone,names(gone)+' left.');}
 export function betStart(){
   $('betVal').blur();               /* still typing: the keyboard goes */
   result='';
-  var want=keepOne(placed());picks.clear();cur='';
+  var want=placed();picks.clear();cur='';
   if(live.length){backGone(live.filter(function(b){return !players.has(b.id);}));return;}   /* started over */
   if(!BETTING)return;
+  if(small()){if(want.length)toast(smallText(want),PAL.amber);return;}
   var left=MAX,t=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   want.forEach(function(b,i){
     var q=players.get(b.id),key=t+'-'+i;
@@ -161,7 +162,8 @@ setInterval(sweep,BEAT);setTimeout(sweep,1500);
 /* ---- the lobby ---- */
 /* after every change in the lobby, from refreshLobby */
 export function betCheck(){
-  var gone=[],few=[];
+  var gone=[],few=[],mini=small()?placed():[];
+  if(small())picks.clear();
   picks.forEach(function(b,id){
     var p=players.get(id);
     /* a new bot can get the id of one that left */
@@ -171,12 +173,8 @@ export function betCheck(){
     else b.name=p.name;
   });
   if(gone.length)toast(names(gone)+(gone.length===1?' is gone. That bet is off.':' are gone. Those bets are off.'),PAL.amber);
+  if(mini.length)toast(smallText(mini),PAL.amber);
   if(few.length)toast('Bets on bots need '+BOTS_MIN+' bots or more. '+(few.length===1?'Your bet on '+few[0].name+' is off.':'Your bets on bots are off.'),PAL.amber);
-  var had=placed(),kept=keepOne(had);
-  if(kept.length<had.length){
-    had.forEach(function(b){if(b!==kept[0])picks.delete(b.id);});
-    toast('With '+players.size+' players you can bet on only one. Your bet on '+kept[0].name+' stays, the rest is off.',PAL.amber);
-  }
   if(!picks.has(cur))cur='';
   /* the coins may be spent on something else by now */
   var left=most();
@@ -209,11 +207,11 @@ function typedBet(){
     f.value=curSum();drawBet();
   };
 }
-function range(){var b=inWay(cur);return b?oneText(b):'All your bets together: '+MAX+' coins at most'+(coins()<MAX?', and you have '+coins():'')+'.';}
+function range(){return 'All your bets together: '+MAX+' coins at most'+(coins()<MAX?', and you have '+coins():'')+'.';}
 export function drawBet(){
-  var list=others(),ok=botsOk(),poor=coins()<MIN,box=$('betWho'),pick=picks.get(cur),n1=curSum(),all=sum(placed());
+  var list=others(),ok=botsOk(),tiny=small(),poor=coins()<MIN,box=$('betWho'),pick=picks.get(cur),n1=curSum(),all=sum(placed());
   /* only made again when something changed, or a click could miss its button */
-  var now=JSON.stringify([ok,poor,list.map(function(p){return [p.id,p.name,p.col,p.bot,used(p),self(p)];})]);
+  var now=JSON.stringify([ok,tiny,poor,list.map(function(p){return [p.id,p.name,p.col,p.bot,used(p),self(p)];})]);
   if(now!==drawn){
     drawn=now;box.innerHTML='';
     list.forEach(function(p){
@@ -222,7 +220,7 @@ export function drawBet(){
       if(p.bot)b.append(el('span','tag bot','BOT'));
       if(used(p)){var c=el('span','tag wait',used(p)+'/'+DAY_MAX);c.title='Bets on '+p.name+' today';b.append(c);}
       b.append(el('span','betn'),el('span','betx'));
-      b.disabled=poor||(p.bot&&!ok)||self(p)||used(p)>=DAY_MAX;
+      b.disabled=tiny||poor||(p.bot&&!ok)||self(p)||used(p)>=DAY_MAX;
       b.onclick=function(){
         if(!picks.has(p.id))picks.set(p.id,{id:p.id,name:p.name,bot:p.bot,n:0});
         cur=p.id;betCheck();
@@ -249,11 +247,11 @@ export function drawBet(){
   f.disabled=poor||!pick;
   setText($('betOn'),pick?'Your bet on '+pick.name:'Your bet');
   setText($('betAll'),'All bets: '+all+' of '+most()+' coins');
-  setText($('betNote'),!list.length?'Nobody to bet on yet.':poor?'You need at least '+MIN+coinsWord(MIN)+' to bet.':
+  setText($('betNote'),tiny?smallText():poor?'You need at least '+MIN+coinsWord(MIN)+' to bet.':
     typing&&+f.value&&+f.value!==n1?range():
-    pick&&!n1?(inWay(cur)?oneText(inWay(cur)):room(cur)?'Choose how much.':'Nothing left. Lower another bet first.'):
+    pick&&!n1?(room(cur)?'Choose how much.':'Nothing left. Lower another bet first.'):
     !ok&&list.some(function(p){return p.bot;})?'Bets on bots need '+BOTS_MIN+' bots or more.':
-    !pick?(oneOnly()?'Choose a player. With '+players.size+' players you can bet on only one.':'Choose a player. You can bet on more than one.'):
+    !pick?'Choose a player. You can bet on more than one.':
     list.some(function(p){return used(p)>=DAY_MAX;})?'You can bet on the same player '+DAY_MAX+' times a day. More tomorrow!':'');
   setText($('betIf'),pick?'If '+pick.name+' finishes':'If your player finishes');
   var t=$('betPay'),n=players.size,win=betWin(S.diff,S.rounds,pick?pick.bot:list.every(function(p){return p.bot;})),rows=[];t.innerHTML='';
