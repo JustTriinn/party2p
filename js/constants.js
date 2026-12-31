@@ -55,7 +55,7 @@ export const MKEYS=['tile','freeze','tag','lava','race','craze','hill','royale']
 /* hill = KING OF THE HILL bots, see hill-bots.js */
 /* tempo = how fast the whole game runs, for everyone in it (it used to be its own setting) */
 export const DIFFS={
-  chill:{tempo:.85,bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rock:{wait:1.1,off:9},give:.9,rise:.125,slip:.1,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},craze:{run:4.2,less:.10,see:.8,slip:.1,leap:.3},hill:{react:1.6,off:26,push:.55,pace:1.1,pads:.2},roy:{dmg:.38,aim:4.7,react:1.0,sight:32,push:.25}},
+  chill:{tempo:.85,bs:4.6,br:.55,tt:26,gr:[2.2,4.0],rr:[1.6,2.6],grace:.45,sud:14,fail:.04,rock:{wait:1.1,off:9},give:.9,rise:.125,slip:.1,rest:1.4,tnt:{slip:.26,sloppy:.7,stall:.1},dash:{speed:5.8,rash:.2,dither:2,pace:.84},craze:{run:4.2,less:.10,see:.8,slip:.1,leap:.3},hill:{react:1.6,off:26,push:.55,pace:1.1,pads:.2},roy:{dmg:.35,aim:4.7,react:1.0,sight:32,push:.25}},
   classic:{tempo:1,bs:5.6,br:.30,tt:20,gr:[1.6,3.4],rr:[1.8,3.0],grace:.40,sud:12,fail:.02,rock:{wait:.7,off:5.5},give:.55,rise:.175,slip:.055,rest:1.0,tnt:{slip:.14,sloppy:.4,stall:.25},dash:{speed:6.4,rash:.1,dither:1.2,pace:.88},craze:{run:3.6,less:.12,see:.55,slip:.06,leap:.6},hill:{react:1.1,off:14,push:.68,pace:1.2,pads:.4},roy:{dmg:.53,aim:3.7,react:.7,sight:38,push:.45}},
   chaos:{tempo:1.18,bs:6.4,br:.15,tt:15,gr:[1.1,2.8],rr:[2.0,3.4],grace:.35,sud:10,fail:.01,rock:{wait:.4,off:3},give:.3,rise:.24,slip:.028,rest:.6,tnt:{slip:.05,sloppy:.12,stall:.7},dash:{speed:7,rash:.04,dither:.6,pace:.92},craze:{run:3,less:.12,see:.4,slip:.03,leap:.9},hill:{react:.6,off:7,push:.85,pace:1.16,pads:.6},roy:{dmg:.62,aim:3.0,react:.45,sight:44,push:.7}}
 };

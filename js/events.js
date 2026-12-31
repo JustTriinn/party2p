@@ -18,6 +18,7 @@ import {prizeRound,prizeMatch} from './prizes.js';
 import {bestStart,bestKill,bestFinish,settle} from './bests.js';
 import {goalsRound} from './goals.js';
 import {tallyElim,statsRound} from './stats.js';
+import {boardRound} from './board.js';
 import {takeBump} from './bump.js';
 import {showKill} from './royale-hud.js';
 import {royaleEvent} from './royale.js';
@@ -111,7 +112,7 @@ export function handleEvent(d){
     case 'roundend':
       G.phase='results';G.reT=6.5;
       d.rows.forEach(function(r){var q=players.get(r[0]);if(q){q.score=r[3];q.place=r[1];}});
-      payRound(d.rows,ME);prizeRound(d.rows);settle();goalsRound(d.rows);statsRound(d.rows);
+      payRound(d.rows,ME);prizeRound(d.rows);settle();goalsRound(d.rows);statsRound(d.rows);boardRound(d.rows);
       UI.resRows=d.rows;UI.resNext=d.nxt;showScreen('results');
       if(d.rows.length){p=players.get(d.rows[0][0]);
         var row=d.rows.find(function(r){return r[0]===ME;});

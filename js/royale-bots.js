@@ -104,6 +104,62 @@ function walk(p,b,x,z,dt){
   if(d<.35&&b.path.length>1){b.path.shift();return walk(p,b,x,z,0);}
   return d<.01?[0,0]:[dx/d,dz/d];
 }
+/* the free way closest to (dx,dz) for a step of about a metre: not into a wall, nor into anyone.
+   [0,0] when boxed in */
+var FAN=[0,.5,1,1.6,2.2,2.8];
+function freeWay(p,b,dx,dz){
+  var l=Math.hypot(dx,dz);if(l<.01)return [0,0];
+  dx/=l;dz/=l;
+  var by=aliveList().filter(function(q){return q!==p&&Math.hypot(q.x-p.x,q.z-p.z)<2;});
+  for(var i=0;i<FAN.length;i++)for(var k=b.side;;k=-k){
+    var c=Math.cos(FAN[i]),n=Math.sin(FAN[i])*k,x=dx*c-dz*n,z=dz*c+dx*n;
+    if(open(p.x+x*1.1,p.z+z*1.1)&&!by.some(function(q){
+      var ex=q.x-p.x,ez=q.z-p.z,m=ex*x+ez*z;
+      return m>0&&Math.hypot(ex,ez)<1.3&&m>.6*Math.hypot(ex,ez);
+    }))return [x,z];
+    if(k!==b.side||!i)break;
+  }
+  return [0,0];
+}
+/* whoever stands against p, or nearly */
+function touching(p){
+  var best=null,bd=1.25;
+  aliveList().forEach(function(q){
+    var l=Math.hypot(q.x-p.x,q.z-p.z);
+    if(q!==p&&l<bd&&Math.abs(q.y-p.y)<1.3){bd=l;best=q;}
+  });
+  return best;
+}
+/* back into the zone. At the very end everyone wants the same spot: circle it instead of
+   standing against each other */
+function toZone(p,b,z,dt){
+  var l=Math.hypot(z.x-p.x,z.z-p.z);
+  if(l>2.5||!touching(p))return walk(p,b,z.x,z.z,dt);
+  var ux=(z.x-p.x)/Math.max(.1,l),uz=(z.z-p.z)/Math.max(.1,l),go=clamp(l-.9,-1,1);
+  b.path=null;
+  return freeWay(p,b,ux*go-uz*b.side*.8,uz*go+ux*b.side*.8);
+}
+/* fists, or a gun without a single bullet, and someone close. A gun or ammo on the ground comes first;
+   else circle them, a step in and a step back, close enough to hit. Two bots do each other
+   little harm like that, so after a few seconds they leave it and walk on */
+function brawl(p,b,t,tl,dt){
+  b.stand=false;b.brawlT+=dt;
+  if(t.bot&&b.brawlT>b.brawlMax){
+    b.brawlT=0;b.brawlMax=rnd(2.5,5);b.shun=t;b.shunT=rnd(4,7);b.tgt=null;b.seen=0;b.goal=null;b.path=null;
+    return freeWay(p,b,p.x-t.x,p.z-t.z);
+  }
+  var gun=null,gd=5;
+  items.forEach(function(o){
+    var l=Math.hypot(o.x-p.x,o.z-p.z);
+    if((o.t==='ammo'||GUNS[o.t]&&o.m+o.s>0)&&l<gd&&wants(p,o)){gd=l;gun=o;}
+  });
+  if(gun)return walk(p,b,gun.x,gun.z,dt);
+  if(tl>2.2)return walk(p,b,t.x,t.z,dt);
+  if(b.sideT<=0){b.sideT=rnd(.4,.9);b.ring=b.ring>1.6?1.35:1.85;if(Math.random()<.4)b.side*=-1;}
+  var ux=(t.x-p.x)/Math.max(.1,tl),uz=(t.z-p.z)/Math.max(.1,tl),go=clamp((tl-b.ring)*3,-1,1);
+  b.path=null;
+  return freeWay(p,b,ux*go-uz*b.side*.7,uz*go+ux*b.side*.7);
+}
 /* ---- senses ---- */
 function sees(p,q,d,b){
   /* busy finding a gun at first, so nobody is hunted down in the opening seconds */
@@ -178,7 +234,7 @@ function pickGoal(p,b,d){
 function look(p,b,d){
   var best=null,bs=1e9;
   aliveList().forEach(function(q){
-    if(q===p||!q.r||mates(p,q)||!sees(p,q,d,b))return;
+    if(q===p||!q.r||mates(p,q)||(q===b.shun&&b.shunT>0)||!sees(p,q,d,b))return;
     var l=Math.hypot(q.x-p.x,q.z-p.z)-(q===b.tgt?8:0);
     if(l<bs){bs=l;best=q;}
   });
@@ -198,8 +254,9 @@ export function botsTick(){planned=false;}
 export function royaleBot(p,dt){
   var r=p.r,D=DIFFS[S.diff],d=D.roy,b=p.rb;if(!r||!map)return;
   if(!b)b=p.rb={yaw:p.yaw,pitch:0,tgt:null,seen:0,lostT:9,last:null,sees:false,lookT:rnd(0,.3),goal:null,goalT:0,wait:0,
-    path:null,pathT:0,cutT:0,tx:0,tz:0,side:Math.random()<.5?-1:1,sideT:0,burst:0,restT:0,turnT:0,punch:0,stockT:0,stuckT:0,sx:p.x,sz:p.z,hop:false,kind:'',duck:false,slideT:rnd(2,6)};
-  b.lookT-=dt;b.lostT+=dt;b.goalT-=dt;b.restT-=dt;b.turnT-=dt;b.sideT-=dt;b.stockT-=dt;b.punch=Math.max(0,b.punch-dt);
+    path:null,pathT:0,cutT:0,tx:0,tz:0,side:Math.random()<.5?-1:1,sideT:0,burst:0,restT:0,turnT:0,punch:0,stockT:0,stuckT:0,sx:p.x,sz:p.z,hop:false,kind:'',duck:false,slideT:rnd(2,6),
+    brawlT:0,brawlMax:rnd(2.5,5),ring:1.35,shun:null,shunT:0,asideT:0,aside:null};
+  b.lookT-=dt;b.lostT+=dt;b.goalT-=dt;b.restT-=dt;b.turnT-=dt;b.sideT-=dt;b.stockT-=dt;b.shunT-=dt;b.asideT-=dt;b.punch=Math.max(0,b.punch-dt);
   if(b.lookT<=0){b.lookT=rnd(.14,.26);look(p,b,d);}
   if(b.sees)b.seen+=dt;
   var t=b.tgt,s=heldGun(p),z=zoneAt(G.zt+3.5*map.size),out=Math.hypot(p.x-z.x,p.z-z.z)>Math.max(.5,z.r-1.5),dir=[0,0],pace=1,want=null,pitch=0;
@@ -209,16 +266,17 @@ export function royaleBot(p,dt){
     if(o&&fit(o,dist)>fit(s,dist)+.25){r.cur=1-r.cur;r.shotT=.35;s=o;}
   }
   var loaded=s&&(s.m>0||s.s>0);
+  if(loaded){b.brawlT=0;b.shunT=0;}         /* found a gun: nobody to walk away from any more */
   if(t){
     var tl=Math.hypot(t.x-p.x,t.z-p.z);
     if(b.sees||b.lostT<.6){
       want=Math.atan2(t.x-p.x,t.z-p.z)*180/Math.PI;
       pitch=Math.atan2(t.y+.95-.28*t.low-eyeY(p),Math.max(.3,tl))*180/Math.PI;
     }
-    if(out)dir=walk(p,b,z.x,z.z,dt);
+    if(out)dir=toZone(p,b,z,dt);
     else if(!loaded){
       /* no gun: grab one, or swing if there is no getting away */
-      if(tl<4){dir=walk(p,b,t.x,t.z,dt);if(tl<1.2)dir=[0,0];}
+      if(tl<4){dir=brawl(p,b,t,tl,dt);if(!b.tgt)t=want=null;}
       else{if(!b.goal||b.goalT<=0||b.kind!=='loot')pickGoal(p,b,d);dir=walk(p,b,b.goal[0],b.goal[1],dt);want=null;}
     }else{
       /* sidestep, and keep the distance the gun likes */
@@ -228,12 +286,14 @@ export function royaleBot(p,dt){
       else{
         var go=clamp((tl-like)/6,-1,1)*(r.relT>0?-.6:1),dx=ux*go-uz*b.side*.8,dz=uz*go+ux*b.side*.8,l=Math.hypot(dx,dz)||1;
         dx/=l;dz/=l;b.path=null;
-        if(!open(p.x+dx*1.1,p.z+dz*1.1)){b.side*=-1;b.sideT=.8;dx=-ux*.3;dz=-uz*.3;if(!open(p.x+dx,p.z+dz))dx=dz=0;}
+        /* right in its face: any way out will do, also past them */
+        if(tl<2.5){b.stand=false;var f=freeWay(p,b,dx,dz);dx=f[0];dz=f[1];}
+        else if(!open(p.x+dx*1.1,p.z+dz*1.1)){b.side*=-1;b.sideT=.8;dx=-ux*.3;dz=-uz*.3;if(!open(p.x+dx,p.z+dz))dx=dz=0;}
         /* a sniper stops for the shot: on the move it would miss */
-        dir=[dx,dz];pace=b.stand||(s.g==='sniper'&&r.shotT<.45&&r.relT<=0)?0:.72;
+        dir=[dx,dz];pace=b.stand||(s.g==='sniper'&&tl>2.5&&r.shotT<.45&&r.relT<=0)?0:.72;
       }
     }
-    if(b.sees&&b.seen>d.react&&b.turnT<=.5){
+    if(t&&b.sees&&b.seen>d.react&&b.turnT<=.5){
       var off=Math.abs(turnTo(b.yaw,want));
       /* someone right in front of it: now and then a hit with its gun. Not at once, and it often doesn't think of it */
       if(!s||tl>STOCK.reach-.3)b.stockT=Math.max(b.stockT,rnd(.25,.5));
@@ -253,7 +313,7 @@ export function royaleBot(p,dt){
     if(s&&s.m<GUNS[s.g].mag*.6)startReload(p);
     if(r.hp<65&&r.kits>0&&b.lostT>2&&r.healT<=0&&r.hurtT>1.5)startHeal(p);
     if(b.turnT>0&&b.last)want=Math.atan2(b.last[0]-p.x,b.last[1]-p.z)*180/Math.PI;
-    if(out){dir=walk(p,b,z.x,z.z,dt);b.goal=null;}
+    if(out){dir=toZone(p,b,z,dt);b.goal=null;}
     else if(r.healT>0)dir=[0,0];
     else{
       if(b.goal&&b.kind==='loot'&&!items.some(function(o){return o.i===b.item;}))b.goal=null;
@@ -266,13 +326,19 @@ export function royaleBot(p,dt){
     }
   }
   if(want===null&&(dir[0]||dir[1]))want=Math.atan2(dir[0],dir[1])*180/Math.PI;
-  /* not getting anywhere: hop, then think again */
+  /* not getting anywhere: hop, then think again. Against someone, both in each other's way or
+     both waiting: a few steps aside first */
   var hop=false;b.stuckT+=dt;
   if(b.stuckT>.7){
-    var moved=Math.hypot(p.x-b.sx,p.z-b.sz);
-    if(moved<.35&&(dir[0]||dir[1])&&pace>.3){hop=true;b.path=null;if(b.hop){b.goal=null;b.side*=-1;}b.hop=true;}else b.hop=false;
+    var moved=Math.hypot(p.x-b.sx,p.z-b.sz),who=moved<.35?touching(p):null;
+    if(who){
+      var a=rnd(-1,1),ax=p.x-who.x,az=p.z-who.z;
+      b.aside=freeWay(p,b,ax*Math.cos(a)-az*Math.sin(a),az*Math.cos(a)+ax*Math.sin(a));
+      b.asideT=rnd(.4,.9);b.path=null;b.side*=-1;b.hop=false;
+    }else if(moved<.35&&(dir[0]||dir[1])&&pace>.3){hop=true;b.path=null;if(b.hop){b.goal=null;b.side*=-1;}b.hop=true;}else b.hop=false;
     b.stuckT=0;b.sx=p.x;b.sz=p.z;
   }
+  if(b.asideT>0&&b.aside){dir=b.aside;pace=.72;if(!open(p.x+dir[0]*.8,p.z+dir[1]*.8))b.asideT=0;}
   if(r.healT>0)pace*=.5;
   /* down for a steadier shot, to use a medkit or to lie low; now and then a slide
      to dodge while in a fight, or to get back into the zone */

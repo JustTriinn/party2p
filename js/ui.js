@@ -25,6 +25,7 @@ import {showBests,showRoundBest} from './bests.js';
 import {buildNews} from './changelog.js';
 import {showGoals,showRoundGoal,goalsHud,goalNote} from './goals.js';
 import {showStats,hasKda} from './stats.js';
+import {showBoard} from './board.js';
 import {royaleHud} from './royale-hud.js';
 import {promote,handOff} from './handover.js';
 import {setTwist,twistName,twistText,twistTag} from './twist.js';
@@ -34,7 +35,7 @@ import {ON} from './portal.js';
 import {clean} from './clean.js';
 
 export const UI={resRows:[],resNext:false,podRows:[],howBack:'menu',setBack:'menu',setPane:'paneGame',shopBack:'menu',goalBack:'menu'};
-var SCREENS=['menu','news','stats','goals','quick','howto','join','servers','lobby','vote','results','podium','pause','settings','shop','bet'];
+var SCREENS=['menu','news','board','stats','goals','quick','howto','join','servers','lobby','vote','results','podium','pause','settings','shop','bet'];
 /* A PAL colour as its CSS variable, so the menus show their muted version of it */
 export function tone(col){for(var k in PAL)if(PAL[k]===col)return 'var(--'+k+')';return col;}
 export function showScreen(name){
@@ -51,6 +52,7 @@ export function showScreen(name){
   if(name==='menu')showBests();
   if(name==='news')buildNews();
   if(name==='stats')showStats();
+  if(name==='board')showBoard();
   if(['menu','lobby','goals'].indexOf(name)>=0)showGoals();
   if(name==='results')buildResults();
   if(name==='podium')buildPodium();
@@ -78,7 +80,7 @@ export function fitScreen(){
   /* the on-screen keyboard shrinks the page too; leave the menu alone while typing */
   if(!card||/^text$/.test(document.activeElement.type||''))return;
   card.style.zoom='';
-  if(G.screen==='news')return;            /* a list that folds out: keep the text at its size */
+  if(G.screen==='news'||G.screen==='board')return;   /* long lists: keep the text at its size */
   if(G.screen==='shop'&&innerHeight>innerWidth)return;   /* leave room for the bean above it */
   var c=getComputedStyle(s),room=s.clientHeight-parseFloat(c.paddingTop)-parseFloat(c.paddingBottom);
   if(!(room>0))return;
@@ -301,7 +303,7 @@ export function buildPodium(){
     own.append('.');
     line.append(' ',own);
   }
-  line.append(betResult());
+  if(betResult())line.append(el('span','betres',betResult().trim()));
   var g=$('podGrid');g.innerHTML='';g.classList.toggle('many',rows.length>10);
   rows.forEach(function(r,i){
     var p=players.get(r[0]),c=el('div','podcell');

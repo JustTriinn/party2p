@@ -126,6 +126,23 @@
     </div>
   </section>
 
+  <!-- filled by js/board.js -->
+  <section class="screen" id="scr-board">
+    <div class="card pe">
+      <div id="boardTop">
+        <h2><span id="boardIcon"></span><span id="boardAll" hidden><svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><rect x="4" y="16" width="12" height="19" rx="1.5" opacity=".6"/><rect x="18" y="4" width="12" height="31" rx="1.5"/><rect x="32" y="22" width="12" height="13" rx="1.5" opacity=".4"/></svg></span><span id="boardName"></span></h2>
+        <p class="sub" id="boardNote"></p>
+        <div class="seg" id="boardTabs"><button data-b="mode"></button><button data-b="all">OVERALL</button></div>
+      </div>
+      <div id="boardMain">
+        <div id="boardSay" role="status" hidden><b id="boardHead"></b><p id="boardText"></p><button class="btn" id="btnBoardPlay" hidden>QUICK PLAY</button><button class="btn" id="btnBoardRetry" hidden>TRY AGAIN</button></div>
+        <div id="boardList" tabindex="0" aria-label="Leaderboard"></div>
+        <div id="boardMe"></div>
+      </div>
+      <div class="btnrow"><button class="btn a" id="btnBoardBack">BACK</button><button class="btn ghost" id="btnBoardStats">YOUR STATS</button></div>
+    </div>
+  </section>
+
   <section class="screen" id="scr-stats">
     <div class="card pe">
       <h2><span id="statIcon"></span><span id="statName"></span></h2>
@@ -187,7 +204,7 @@
           <p class="notice" id="goalNote" hidden></p>
           <p class="notice" id="fpsNote" hidden>Lots of players and bots: FPS may drop depending on your hardware.</p>
           <div class="roster" id="roster"></div>
-          <button class="btn sm wide" id="btnBet" hidden>BET ON A PLAYER</button>
+          <button class="btn sm wide" id="btnBet" hidden>BET ON PLAYERS</button>
           <div class="btnrow"><button class="btn a" id="btnStart">START PARTY</button><button class="btn ghost" id="btnLeave">LEAVE</button></div>
           <div id="startWait" style="display:none;margin-top:10px">
             <p class="notice" id="startHint" style="margin:0"></p>
@@ -220,19 +237,20 @@
 
   <section class="screen" id="scr-bet">
     <div class="card pe">
-      <h2>Bet on a player</h2>
-      <p class="sub">Who gets the most points this match? Your coins are taken when it starts. Only you see your bet.</p>
+      <h2>Bet on players</h2>
+      <p class="sub">Who gets the most points this match? Bet on one or more. Your coins are taken when it starts. Only you see your bets.</p>
       <div class="betcols">
         <div id="betWho"></div>
         <div>
-          <span class="lbl">Your bet · <input type="text" id="betVal" value="0" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" enterkeyhint="done" aria-label="Your bet in coins, type 100 to 200"> coins</span>
+          <span class="lbl"><span id="betOn">Your bet</span><span><input type="text" id="betVal" value="0" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" enterkeyhint="done" aria-label="Your bet in coins, type 0 to 200"> coins</span></span>
           <div class="seg" id="betSums"></div>
+          <p id="betAll"></p>
           <p class="notice" id="betNote"></p>
           <h3 id="betIf"></h3>
           <div id="betPay"></div>
         </div>
       </div>
-      <p class="notice" id="betRule">Leave and you lose your bet. If your player leaves or the match stops, you get it back. 5 bets a day on the same player.</p>
+      <p class="notice" id="betRule">Leave and you lose your bets. If a player you bet on leaves, or the match stops, you get that bet back. 5 bets a day on the same player.</p>
       <div class="btnrow"><button class="btn a" id="btnBetBack">DONE</button></div>
     </div>
   </section>

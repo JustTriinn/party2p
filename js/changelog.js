@@ -21,6 +21,18 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.9.2 BETA',title:'Leaderboards',date:'31 December',new:[
+    ['Leaderboards','Press a gamemode in the main menu to see who won the most rounds this week.',
+      'OVERALL counts all gamemodes together.',
+      'You see the top 50, and your own place at the bottom.',
+      'Rounds with at least one other real player count. Everyone can see your name there.',
+      'A new week starts on Monday. Your own stats are behind YOUR STATS.']
+  ],small:[
+    'Last Man Standing: bots no longer stand still face to face. They fight, step back or walk on.',
+    'Betting: bet any amount from 1 to 200 coins, 0 is none.',
+    'Betting: bet on several players in one match, 200 coins in total. With three players, only one.',
+    'Betting: every player shows how many times your bet a win pays.'
+  ]},
   {version:'0.9.1 BETA',date:'31 December',new:[
     ['royale','Hit someone close by with your gun: press X, or tap HIT on a phone.',
       'It does 35 damage and pushes them back a little.',

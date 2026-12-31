@@ -13,6 +13,7 @@ import {renderer,camera,Post,applyPixelRatio} from './renderer.js';
 import {setPreset,setOption} from './graphics.js';
 import {setVolume,keepVolume,setMusicVol,setSfxVol,setMuted,setFov,setSens,setInvert,setView,setRaw} from './settings.js';
 import {openStats} from './stats.js';
+import {openBoard,boardMode,pickBoard,retryBoard} from './board.js';
 import {openShop,closeShop} from './shop.js';
 import {openBet,betLeft} from './bet.js';
 import {spinGoals,spinOff} from './goals.js';
@@ -85,9 +86,13 @@ export function bindUI(){
     toast(S.listed?'Party is PUBLIC — it shows in the SERVER SELECTOR':'Party is CODE ONLY — share the code to invite',PAL.cyan);
   });
   document.querySelectorAll('.mchip').forEach(function(c){
-    c.onclick=function(){A.init();A.resume();A.sfx('click');openStats(c.dataset.mode);showScreen('stats');};
+    c.onclick=function(){A.init();A.resume();A.sfx('click');openBoard(c.dataset.mode);showScreen('board');};
   });
-  click('btnStatsBack',function(){showScreen('menu');});
+  choices('boardTabs','b',pickBoard);
+  click('btnBoardRetry',retryBoard);click('btnBoardPlay',quickPlay);
+  click('btnBoardStats',function(){openStats(boardMode());showScreen('stats');});
+  click('btnBoardBack',function(){showScreen('menu');});
+  click('btnStatsBack',function(){showScreen('board');});
   click('btnNews',function(){showScreen('news');});
   click('btnNewsBack',function(){showScreen('menu');});
   function openGoals(){UI.goalBack=G.phase==='lobby'?'lobby':'menu';spinOff();showScreen('goals');}
