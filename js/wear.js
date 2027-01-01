@@ -1,13 +1,13 @@
 /* party2p — clothes: what there is to buy and how it looks on a bean.
    Each item is modelled around the bean in avatars.js, in the same metres, and joined
-   into one shape per moving part (torso, head, arm, leg, foot), coloured per face.
+   into one shape per moving part (torso, head, arm, wrist, leg, foot), coloured per face.
    Hats sit on the crown and shirts have short sleeves, because hood and arms carry
    the player's colour, by which players tell each other apart. */
 import {lin,lerp,clamp} from './utils.js';
 import {noBloom} from './avatars.js';
 import {partyhat,laurel,champjacket,titlebelt,wingshoes,roundshades,blackshades,flameshades,starshades} from './prize-wear.js';
 
-export const SLOTS=['hat','face','shirt','pants','shoes'];
+export const SLOTS=['hat','face','shirt','pants','shoes','watch'];
 export const ITEMS={
   captain:{slot:'hat',name:'Captain hat',price:2500,make:captain},
   propeller:{slot:'hat',name:'Propeller cap',price:3000,make:propeller},
@@ -17,6 +17,8 @@ export const ITEMS={
   shorts:{slot:'pants',name:'Board shorts',price:1500,make:shorts},
   hightops:{slot:'shoes',name:'High-tops',price:1200,make:hightops},
   boots:{slot:'shoes',name:'Rain boots',price:1000,make:boots},
+  goldwatch:{slot:'watch',name:'Gold watch',price:2800,make:goldwatch},
+  digiwatch:{slot:'watch',name:'Digital watch',price:1600,make:digiwatch},
   /* never for sale: earned, see prizes.js */
   partyhat:{slot:'hat',name:'Party hat',prize:true,make:partyhat},
   laurel:{slot:'hat',name:'Laurel wreath',prize:true,make:laurel},
@@ -258,6 +260,55 @@ function boots(){
   return [{at:'foot',geo:join(parts)}];
 }
 
+/* ---------------- watches, on the left wrist (an arm that hangs from the origin) ---------------- */
+/* the way the watch faces: out from the side of the arm, a little to the front */
+export const WRIST=1.25;
+var WY=-.262;   /* its height on the arm, below the sleeve of every shirt */
+/* a strap lying on the arm, whose end is round: row = [height, off] */
+function strap(r,a){
+  var k=clamp((-.2325-r[0])/.125,0,1),R=.085*Math.sqrt(1-k*k)+r[1];
+  return [R*Math.sin(a),r[0],R*Math.cos(a)];
+}
+function band(h,off,paint){return cloth([[WY-h,0],[WY-h,off],[WY,off+.001],[WY+h,off],[WY+h,0]],strap,paint,{n:24});}
+/* a solid on the face of the watch: x to the right, y up, z out from the arm.
+   turn lays a ROD flat as a disc */
+function dial(geo,hex,x,y,z,sx,sy,sz,rz,disc){
+  var s=Math.sin(WRIST),c=Math.cos(WRIST),d=.1+z;
+  return solid(geo,hex,d*s+x*c,WY+y,d*c-x*s,sx,sy,sz,0,disc?WRIST-Math.PI/2:WRIST,disc?-Math.PI/2:rz);
+}
+/* round and golden, on brown leather */
+function goldwatch(){
+  var parts=[band(.024,.011,'#7a4426'),
+    dial(ROD,GOLD,0,0,-.004,.05,.024,.05,0,true),
+    dial(ROD,WHITE,0,0,.009,.039,.006,.039,0,true),
+    dial(RING,GOLD,0,0,.012,.043,.043,.035),
+    dial(BALL,GOLD,0,-.056,-.002,.011,.011,.011)];   /* the winder */
+  /* marks at 12, 3, 6 and 9, and hands at ten past ten */
+  for(var i=0;i<4;i++){var a=i*Math.PI/2;parts.push(dial(BOX,INK,Math.sin(a)*.029,Math.cos(a)*.029,.013,.005,.01,.003,-a));}
+  [[-Math.PI/3,.022,.008],[Math.PI/3,.031,.006]].forEach(function(h){
+    parts.push(dial(BOX,INK,Math.sin(h[0])*h[1]/2,Math.cos(h[0])*h[1]/2,.015,h[2],h[1],.003,-h[0]));});
+  parts.push(dial(BALL,'#c98412',0,0,.017,.007,.007,.004));
+  return [{at:'wrist',geo:join(parts)}];
+}
+/* square and chunky, black, with a green screen that shows midnight */
+function digiwatch(){
+  var parts=[band(.028,.012,INK),
+    /* two boxes crossed, so the corners are cut */
+    dial(BOX,'#2c2a3e',0,0,-.004,.104,.076,.028),dial(BOX,'#2c2a3e',0,0,-.004,.084,.092,.028),
+    dial(BOX,'#35d0ff',0,0,.01,.09,.066,.002),
+    dial(BOX,'#b8e87a',0,0,.012,.08,.056,.002)];
+  /* two buttons on each side */
+  [-1,1].forEach(function(m){[-1,1].forEach(function(n){parts.push(dial(BOX,CORAL,m*.055,n*.022,-.006,.012,.018,.014));});});
+  /* 12:00 in the bars of a screen: top, upper right, lower right, bottom, lower left, upper left, middle */
+  var BARS=[[0,1,1],[1,.5,0],[1,-.5,0],[0,-1,1],[-1,-.5,0],[-1,.5,0],[0,0,1]],W=.0055,H=.0135,T=.0034;
+  var ONE=[1,2],TWO=[0,1,6,4,3],ZERO=[0,1,2,3,4,5];
+  [[-.03,ONE],[-.013,TWO],[.013,ZERO],[.03,ZERO]].forEach(function(g){
+    g[1].forEach(function(k){var b=BARS[k];parts.push(dial(BOX,INK,g[0]+b[0]*W,b[1]*H,.0135,b[2]?W*2:T,b[2]?T:H,.002));});
+  });
+  [-.006,.006].forEach(function(y){parts.push(dial(BOX,INK,0,y,.0135,.0038,.0038,.002));});
+  return [{at:'wrist',geo:join(parts)}];
+}
+
 /* ---------------- on a bean ---------------- */
 var made={},mat=null,bare=new THREE.MeshBasicMaterial({visible:false});
 export function pieces(id){return made[id]||(made[id]=ITEMS[id].make());}
@@ -277,6 +328,7 @@ export function dress(a,root,wear){
       else if(pc.at==='neck')put(a.neck.in);
       else if(pc.at==='spin')a.spin=put(a.ant.in);
       else if(pc.at==='arm')a.arms.forEach(function(s){put(s);});
+      else if(pc.at==='wrist')put(a.arms[1]);   /* the bean's left */
       else if(pc.at==='leg')a.legs=[-1,1].map(function(m){return put(root,m*HIPX,HIPY);});
       else [a.f1,a.f2].forEach(function(f){f.material=bare;put(f,0,0,f.scale);}); /* in place of the foot, a stretched ball: undo that */
     });

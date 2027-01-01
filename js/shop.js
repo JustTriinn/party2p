@@ -5,7 +5,7 @@ import {G,S,CAM,me,mkPlayer,setPos} from './state.js';
 import {$,el} from './utils.js';
 import {canvas,camera,renderer} from './renderer.js';
 import {buildAvatar,destroyAvatar,avatarUpdate,lobbyAvatars,redress,SHOP_ID} from './avatars.js';
-import {ITEMS,goodWear,pieces,clothMat} from './wear.js';
+import {ITEMS,goodWear,pieces,clothMat,WRIST} from './wear.js';
 import {PRIZES,CROWD,LONG,progress} from './prizes.js';
 import {coins,buy,owned,worn,wearNow,showCoins} from './coins.js';
 import {NET,netSend,broadcastRoster} from './net.js';
@@ -14,7 +14,7 @@ import {burst} from './confetti.js';
 import {A} from './audio.js';
 import {caseShow,caseLeft,caseTick,caseButton,casePress} from './case.js';
 
-var SLOT_NAMES={hat:'HATS',shirt:'SHIRTS',pants:'PANTS',shoes:'SHOES'},FRONT=38; /* the bean faces the sun, more or less */
+var SLOT_NAMES={hat:'HATS',shirt:'SHIRTS',pants:'PANTS',shoes:'SHOES',watch:'WATCHES'},FRONT=38; /* the bean faces the sun, more or less */
 var bean=null,trying=null,yaw=FRONT+10,drag=null,tiles={},pics={},onCase=false;   /* onCase: the CASE page, with the case where the bean stands */
 
 /* only what this browser owns can be worn */
@@ -74,6 +74,7 @@ function swap(wear,id,on){
   return goodWear(rest.concat(on?id:[]).join(' '));
 }
 function pick(id){
+  if(ITEMS[id].slot==='watch')yaw=FRONT-45;   /* turn its wrist this way */
   if(owned().indexOf(id)>=0){
     A.sfx('switch');trying=null;setWear(swap(S.wear,id,S.wear.split(' ').indexOf(id)<0));
   }else{A.sfx('click');trying=trying===id?null:id;}
@@ -155,6 +156,7 @@ export function model(id){
   pieces(id).forEach(function(pc){
     if(pc.at==='arm'){add(pc.geo,-.27,.93,.02,-.5);add(pc.geo,.27,.93,.02,.5);}
     else if(pc.at==='leg'){add(pc.geo,-.165,.36,0);add(pc.geo,.165,.36,0);}
+    else if(pc.at==='wrist')add(pc.geo,0,0,0,0,-WRIST);
     else if(pc.at==='foot'){add(pc.geo,-.17,.12,-.03,0,-.25);add(pc.geo,.17,.12,.06,0,-.25);}
     else add(pc.geo,0,0,0,0,pc.at==='spin'?.5:0);
   });

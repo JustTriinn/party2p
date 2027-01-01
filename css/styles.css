@@ -822,8 +822,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 }
 /* shop: the list stands on the right, your bean on the left */
 #scr-shop>.card{margin:auto 0 auto auto;width:min(600px,60%)}
-.shopgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.shopgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:14px}
 .shopgrid h3{margin:0;font-size:11px;letter-spacing:.12em;text-align:center}
+/* five columns are narrow on a small screen: a long name takes two lines there, and is not cut off */
+.shopgrid .shopitem .nm{white-space:normal;text-align:center;line-height:1.2}
 .shopitem{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:8px 4px 9px;border-radius:8px;background:var(--well);border:2px solid var(--line)}
 .shopitem img{width:min(108px,94%);aspect-ratio:1;display:block;pointer-events:none}
 .shopitem .nm{font-size:12.5px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

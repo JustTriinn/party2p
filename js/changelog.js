@@ -22,6 +22,10 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.9.41 BETA',date:'1 January',small:[
+    'Shop: two watches to buy, a Gold watch and a Digital watch.',
+    'Your bean wears it on its left wrist, and other players see it.'
+  ]},
   {version:'0.9.4 BETA',date:'1 January',new:[
     ['Leaderboards','New: a SOLO board for rounds you play alone against bots.',
       'A win gives 1 point per bot beaten, twice that on Classic, three times on Chaos.',
