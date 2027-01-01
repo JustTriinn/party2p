@@ -141,6 +141,7 @@ export function goalsRound(rows){
   news='';big=false;
   if(!run||!mine)return;
   run.counted=true;
+  if(G.first)return;
   if(why(G.starters)){news='This round did not count. '+why(G.starters);return;}
   var d=new Date(),was=load(),now={},moved=[],done=[],paid=0;   /* read again: another tab may have saved too */
   ALL.forEach(function(per){
@@ -283,7 +284,7 @@ export function goalsHud(dt){
      and a phone at most two, to keep the view free */
   list.sort(function(a,b){return b.now-a.now;});
   if(isTouch())list=list.slice(0,2);
-  var no=why(G.starters);if(no)list=[];
+  var no=G.first?'':why(G.starters);if(no||G.first)list=[];   /* the first match has enough to read */
   var fit=room(box),state=no+fit+' '+innerWidth+' '+G.mode+JSON.stringify(list.map(function(g){return [g.per,g.what,Math.floor(g.have),g.now];}));
   if(state===last)return;
   last=state;

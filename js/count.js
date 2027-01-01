@@ -12,6 +12,7 @@ import {G,players} from './state.js';
 import {$,isTouch,setText} from './utils.js';
 import {quickOn} from './quick.js';
 import {A} from './audio.js';
+import {fitScreen} from './ui.js';
 
 /* the full address, as the game also runs on other sites. A test server never reaches the real totals */
 const HOST=location.hostname,TEST=/^(localhost|127\.0\.0\.1)$/.test(HOST);
@@ -96,7 +97,10 @@ export function hostFail(){if(hosting)count('fail.host');hosting=false;}
 export function askCount(){
   var can=false;
   try{can=!!window.localStorage;}catch(e){}
-  $('countAsk').hidden=!(can&&G.screen==='menu'&&$('friendCall').hidden&&!load());
+  var box=$('countAsk'),off=!(can&&G.screen==='menu'&&$('friendCall').hidden&&!load());
+  if(box.hidden===off)return;
+  box.hidden=off;
+  if(G.screen==='menu')fitScreen();   /* on a phone it takes room from the menu */
 }
 export function showCount(){
   var s=load();

@@ -9,6 +9,7 @@ import {NET,netSend,netShutdown,hostParty,joinParty} from './net.js';
 import {startMatch,syncBots} from './match.js';
 import {watchParties,refreshListing} from './lobby.js';
 import {showScreen,goMenu,refreshLobby} from './ui.js';
+import {firstDue,startFirst} from './first.js';
 
 var ROUNDS=3;
 var BOTS=5;
@@ -35,6 +36,8 @@ function best(){
 export function quickOn(){return mine;}
 export function quickPlay(){
   stop();
+  if(G.first){netShutdown();goMenu();}   /* from the podium of a first match */
+  if(firstDue()){mine=true;startFirst();return;}
   list=[];skip=[];tries=seen=inAt=waitTo=0;joining=G.quick=false;since=asked=Date.now();
   showScreen('quick');
   if(!canHost()){quickBots();return;}

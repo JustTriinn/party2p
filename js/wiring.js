@@ -20,6 +20,7 @@ import {openShop,closeShop} from './shop.js';
 import {openBet,betLeft} from './bet.js';
 import {spinGoals,spinOff} from './goals.js';
 import {quickPlay,quickBots,quickCancel} from './quick.js';
+import {firstDue,startFirst} from './first.js';
 import {invite,copyText} from './invite.js';
 import {ON} from './portal.js';
 
@@ -54,7 +55,8 @@ export function bindUI(){
   });
   function click(id,fn){var e=$(id);if(e)e.onclick=function(){A.init();A.resume();A.sfx('click');fn();};}
   click('btnQuick',quickPlay);click('btnQuickBots',quickBots);click('btnQuickBack',quickCancel);
-  click('btnSolo',function(){hostParty(true);});
+  function solo(){if(firstDue(true))startFirst();else hostParty(true);}
+  click('btnSolo',solo);
   click('btnHost',function(){hostParty(false);});
   click('btnJoin',function(){
     $('joinNameField').hidden=true;$('joinCode').value='';
@@ -95,7 +97,7 @@ export function bindUI(){
     c.onclick=function(){A.init();A.resume();A.sfx('click');openBoard(c.dataset.mode);showScreen('board');};
   });
   choices('boardTabs','b',pickBoard);choices('boardKind','k',pickKind);
-  click('btnBoardRetry',retryBoard);click('btnBoardPlay',function(){if(boardSolo())hostParty(true);else quickPlay();});
+  click('btnBoardRetry',retryBoard);click('btnBoardPlay',function(){if(boardSolo())solo();else quickPlay();});
   click('btnBoardStats',function(){openStats(boardMode());showScreen('stats');});
   click('btnBoardBack',function(){showScreen('menu');});
   click('btnStatsBack',function(){showScreen('board');});
@@ -163,7 +165,7 @@ export function bindUI(){
   choices('diffSeg','d',function(v){S.diff=v;broadcastSettings();});
   click('btnReady',function(){var p=me();if(!p)return;p.ready=!p.ready;netSend(NET.hostConn,{t:'ev',k:'ready',v:p.ready});refreshLobby();});
   $('playName').addEventListener('change',applyName);
-  click('btnAgain',function(){startMatch(true);});
+  click('btnAgain',function(){if(G.first)quickPlay();else startMatch(true);});
   click('btnToLobby',function(){if(NET.role==='host'){syncBots();netEvent('lobby');broadcastRoster();}});
   click('btnPodLeave',leaveToMenu);
   click('btnResume',resume);

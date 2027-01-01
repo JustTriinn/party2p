@@ -16,6 +16,7 @@ import {betCheck,drawBet,betReset,betResult,betWarning} from './bet.js';
 import {shopLeft} from './shop.js';
 import {prizeReset} from './prizes.js';
 import {quickDone} from './quick.js';
+import {firstEnd} from './first.js';
 import {hasRock} from './rocks.js';
 import {helpHud} from './help.js';
 import {hillHud,hillOrder,secs,shoveTip} from './hill.js';
@@ -102,7 +103,8 @@ export function fitScreen(){
     for(var i=0;i<6;i++){var z=(lo+hi)/2;if(fits(z))lo=z;else hi=z;}
     card.style.zoom=lo.toFixed(3);
   }else{
-    card.style.zoom='';
+    /* the question from count.js takes some height: keep the menu small, so that little has to scroll */
+    card.style.zoom=G.screen==='menu'&&!$('countAsk').hidden&&innerWidth>innerHeight?lo:'';
     if(kept){
       s.classList.add('tall');
       var left=s.querySelector('.pane');
@@ -143,7 +145,7 @@ export function announce(text,col,sfx){
 /* the minigame's name, big, for as long as the countdown runs: updateHUD shows and hides it */
 export function roundTitle(){
   $('modeTitle').dataset.mode=G.mode;
-  $('mtRound').textContent='ROUND '+(G.ridx+1)+'/'+G.order.length;$('mtName').textContent=MODES[G.mode].name;
+  $('mtRound').textContent=(G.first?'YOUR FIRST MATCH · ':'')+'ROUND '+(G.ridx+1)+'/'+G.order.length;$('mtName').textContent=MODES[G.mode].name;
   $('mtBy').textContent=MODES[G.mode].by?'Suggested by '+MODES[G.mode].by:'';
   $('mtTwist').textContent=twistName();$('mtSay').textContent=twistText();
 }
@@ -366,7 +368,7 @@ export function buildPodium(){
 }
 export function hostButtons(){
   var isHost=NET.role==='host';
-  $('btnAgain').style.display=isHost?'':'none';
+  $('btnAgain').style.display=isHost?'':'none';$('btnAgain').textContent=G.first?'QUICK PLAY':'PLAY AGAIN';
   $('btnToLobby').style.display=isHost?'':'none';
 }
 export function refreshPause(){
@@ -579,7 +581,7 @@ export function leaveToMenu(){
 }
 export function goMenu(){
   setTwist('');
-  quickDone();betReset();countMenu();
+  quickDone();firstEnd();betReset();countMenu();
   prizeReset();newMatch();   /* the next match may be one we join halfway, without a start event */
   G.phase='menu';G.mode='tag';G.paused=false;G.holder=null;G.camTarget=null;G.deadCause='';G.spectateId=null;
   destroyAllAvatars();players.clear();

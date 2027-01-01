@@ -242,7 +242,6 @@ h1.title svg{height:1em;width:auto;max-width:100%}
 :is(#btnFriends,#friendChip) b:not(:empty){display:inline-block;min-width:1.5em;margin-left:6px;padding:0 .35em;border-radius:1em;font-size:.95em;line-height:1.5;text-align:center;color:#0d1a0b;background:#7fd069}
 #btnFriends b:not(:empty){margin:-3px 0}
 :is(#btnFriends,#friendChip) b.wait{color:#1a1307!important;background:var(--amber)!important}
-#scr-friends{pointer-events:auto}   /* or an iPhone won't scroll the list */
 #scr-friends>.card{width:min(760px,100%);max-height:100%;display:flex;flex-direction:column}
 #friendTop{display:grid;grid-template-columns:1fr 1fr;gap:10px 22px}
 #friendTop h2,#friendSay{grid-column:1/-1;margin:0}
@@ -283,20 +282,18 @@ h1.title svg{height:1em;width:auto;max-width:100%}
 #countAsk{position:absolute;z-index:3;left:50%;top:8px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 16px);padding:8px 8px 8px 16px;border:1px solid var(--amber);border-radius:8px;background:var(--card)}
 #countAsk[hidden]{display:none}
 #countAsk p{min-width:0;font-size:16px;line-height:1.25}#countAsk .btn{flex:0 0 auto;padding:9px 16px;font-size:15px}
-#scr-count{pointer-events:auto}   /* or an iPhone won't scroll it */
+/* on touch it stands above the menu, which makes room, so that it covers nothing */
+@media(pointer:coarse){#scr-menu:has(>#countAsk:not([hidden])){flex-direction:column;align-items:center}#scr-menu>#countAsk{position:static;transform:none;flex:none;max-width:100%;margin-bottom:6px}#scr-menu>#countAsk:not([hidden])+.card{flex:none}}
 #scr-count>.card{width:min(720px,100%)}
 #scr-count p{margin-top:12px;font-size:16px;line-height:1.45}#scr-count #countNow{color:var(--amber);font-weight:700}
 #scr-count .btn[aria-pressed=true]{border-color:var(--amber);color:var(--amber)}
 @media(max-width:560px){#countAsk{flex-wrap:wrap;justify-content:center;padding:10px;width:calc(100% - 16px)}#countAsk p{flex:1 0 100%;text-align:center}#countAsk .btn{flex:1}}
 @media(pointer:coarse) and (max-height:500px) and (orientation:landscape){
-  /* over the logo, so that your name and the buttons stay free */
-  #countAsk{top:4px;left:auto;right:calc(50% + 42px);transform:none;width:min(300px,calc(50% - 50px));flex-wrap:wrap;gap:5px;padding:6px 8px}
-  #countAsk p{flex:1 0 100%;font-size:14px;line-height:1.2;text-align:center}#countAsk .btn{flex:1;min-width:0;padding:7px 4px;font-size:14px}
+  #countAsk{gap:6px;padding:3px 4px 3px 12px}#countAsk p{font-size:14px;line-height:1.15}#countAsk .btn{padding:7px 14px;font-size:14px}
   #scr-count p{margin-top:6px;font-size:14px;line-height:1.35}
   #scr-count .btnrow{position:sticky;bottom:calc(-12px - env(safe-area-inset-bottom));margin:4px 0 -14px;padding:6px 0 calc(12px + env(safe-area-inset-bottom));background:var(--card)}
 }
 /* the leaderboards, see js/board.js: only the list scrolls, your own place and the buttons stay */
-#scr-board{pointer-events:auto}   /* or an iPhone won't scroll the list */
 #scr-board>.card{width:min(860px,100%);max-height:100%;display:flex;flex-direction:column}
 #scr-board h2{display:flex;align-items:center;gap:12px}
 #scr-board .sub{text-align:left;margin:4px 0 12px;font-size:16px}
@@ -1003,7 +1000,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
 /* held upright */
 /* on a phone the whole page scrolls. It has to take touches itself: iPhone Safari won't scroll
    a box with pointer-events:none, which it gets from #ui (WebKit bug 183870) */
-@media(pointer:coarse){#scr-news{pointer-events:auto}}
+@media(pointer:coarse){.screen:not(#scr-shop,#scr-podium){pointer-events:auto}}   /* those two: you can turn the bean behind them */
 @media(pointer:coarse) and (max-width:560px),(pointer:coarse) and (max-height:500px) and (orientation:landscape){#newsList{max-height:none;overflow:visible;padding-right:0}}
 @media(pointer:coarse) and (max-width:560px){
   .brandmark{display:none}
@@ -1434,7 +1431,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .touchplay #hSub{color:#cfc8ea}
 }
 @media(pointer:coarse) and (max-width:560px){
-  .touchplay.potato .sb{top:104px}   /* below the line that says who has it */
+  .touchplay:where(:has(#hTwist:not(:empty))) .sb{top:104px}   /* the name of the twist takes a line */
+  .touchplay.potato .sb{top:110px}   /* below the line that says who has it */
+  .touchplay.koth .sb{top:122px}
+  .touchplay #crazeCall{left:calc(50% + 54px)}   /* beside the scores */
   .touchplay.duck #toasts{bottom:204px}   /* above CROUCH */
 }
 @media(pointer:coarse) and (max-height:500px) and (orientation:landscape){
@@ -1477,6 +1477,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #hostSettings .stepper{gap:2px}#hostSettings .stepper button{width:26px;padding:0}
   #hostSettings>.field:has(#botsVal)>.lbl{flex-basis:38px}
 }
+/* pages that take touches start under the buttons at the top, or SOUND and SHOP stop working */
+@media(pointer:coarse){.screen:not(:where(#scr-lobby)){top:50px;padding-top:14px}}
+@media(pointer:coarse) and (max-width:560px){.screen:not(:where(#scr-lobby)){top:46px;padding-top:8px}}
+@media(pointer:coarse) and (max-height:500px) and (orientation:landscape){.screen:not(:where(#scr-lobby)){top:36px;padding-top:4px}}
 /* the lobby on phones. An iPhone only scrolls a page that takes touches itself */
 .morebelow{display:none}
 @media(pointer:coarse){
@@ -1496,4 +1500,19 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   .morebelow{display:flex;position:absolute;z-index:2;height:34px;align-items:flex-end;justify-content:center;padding-bottom:2px;pointer-events:none;background:linear-gradient(transparent,var(--card) 85%)}
   .morebelow[hidden]{display:none}
   .morebelow span{padding:1px 10px;border-radius:9px;border:1px solid var(--amber);background:var(--card);color:var(--amber);font-size:11px;font-weight:700;letter-spacing:.08em}
+}
+/* tips for new players, see first.js: one line at a time, big and on a dark ground */
+#tip{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);display:none;width:max-content;max-width:min(38em,54vw);padding:.6em 1.1em;border:2px solid var(--amber);border-radius:10px;background:rgba(11,6,32,.94);color:var(--ink);font-size:clamp(20px,2.9vh,36px);font-weight:700;line-height:1.3;text-align:center;text-wrap:balance;pointer-events:none}
+#tip.on{display:block;animation:tipIn .25s ease}
+#tip b{display:inline-block;margin:0 .08em;padding:0 .4em;border-radius:5px;background:var(--amber);color:#20130a;white-space:nowrap}
+.royale #tip{bottom:24vh;max-width:min(38em,33vw)}   /* beside the controls */
+@keyframes tipIn{from{opacity:0;translate:0 10px}}
+@media(pointer:coarse){
+  #tip{bottom:212px;max-width:min(30em,92vw);padding:.5em .8em;font-size:18px}
+  .royale #tip{top:220px;bottom:auto;max-width:92vw}   /* the weapons are below */
+  .tipped :is(#toasts,#goalHud){visibility:hidden}   /* one thing to read at a time */
+}
+@media(pointer:coarse) and (max-height:500px) and (orientation:landscape){
+  #tip{bottom:6px;max-width:calc(100% - 380px);font-size:17px;line-height:1.25}
+  .royale #tip{top:62px;max-width:calc(100% - 250px)}
 }

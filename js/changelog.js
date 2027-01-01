@@ -22,6 +22,17 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.9.43 BETA',date:'1 January',small:[
+    'New players start with a short, easy match: three rounds, slower bots and a second chance.',
+    'Short tips on screen the first time a new player plays a gamemode.',
+    'Phones: every long page should scroll now, and SOUND and SHOP work on all of them.',
+    'Phones held upright: the scores no longer hide behind other panels.',
+    'Phones: the YES or NO question in the main menu no longer covers the logo.',
+    'Escape now goes back from every menu page.',
+    'Typing M in a friend code no longer turns the sound off.',
+    'Joining a party that has been open for hours works for everyone.',
+    'Guns on the ground stay right after the host leaves the party.'
+  ]},
   {version:'0.9.42 BETA',date:'1 January',small:[
     'Phones: the lobby scrolls when held sideways, players and settings each.',
     'START PARTY stays in place, and MORE shows there is more below.'
@@ -377,7 +388,7 @@ function group(g){
 function entry(n){
   var d=el('details','news'),s=el('summary');
   s.appendChild(el('b','ver','v'+n.version));
-  s.appendChild(el('span','name',n.title||'Small fixes'));
+  s.appendChild(el('span','name',n.title||(n.new?'New features':'Small fixes')));
   s.appendChild(el('span','when',n.date));
   d.appendChild(s);
   if(n.new){

@@ -142,7 +142,7 @@ function mkSession(base){
   function schedule(){
     if(S.dead)return;
     clearInterval(S.timers.ping);
-    if(S.state!=='online'&&S.state!=='down')S.state='down';
+    S.state='down';
     S.bi++;
     clearTimeout(S.timers.r);
     S.timers.r=setTimeout(open,Math.min(10000,1200+S.bi*900));

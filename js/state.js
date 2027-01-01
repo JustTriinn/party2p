@@ -16,7 +16,7 @@ export function setName(v){
 export const S={name:savedName()||NO_NAME,col:PCOLS[0],bots:5,rounds:MKEYS.length,diff:'classic',
   order:MKEYS.slice(),wear:'',sens:1,fov:75,invert:0,view:0,raw:2,help:1,listed:true,twists:true,vote:false};
 export const G={phase:'menu',screen:'menu',mode:'tag',order:[],ridx:0,timer:0,cd:0,countN:99,reT:0,ending:0,
-  paused:false,solo:true,quick:false,fill:0,tiles:new Array(NT).fill(true),tileW:{},sudden:false,sudT:0,
+  paused:false,solo:true,quick:false,first:false,fill:0,tiles:new Array(NT).fill(true),tileW:{},sudden:false,sudT:0,
   ph:0,phT:0,graceT:0,holder:null,giver:null,passCd:0,tt:20,fuse:20,reholder:0,finishN:0,
   lavaH:LAVA_START,lavaTarget:LAVA_START,lavaT:0,padT:{},fake:false,fakes:0,lavaRise:.14,deadCause:'',camTarget:null,spectateId:null,lavaSeed:0,twist:'',bounty:[],cz:null,raceT:0,raceErr:0,rockT:[],
   ballot:null,starters:0,zt:0,snapT:0,psT:0,lastHost:0,joinT:0};

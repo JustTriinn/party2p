@@ -19,6 +19,8 @@ import {bagOpen,setBag,toggleBag,bagFreed} from './royale-bag.js';
 import {mouseEvent,mouseParts,mouseReset,mouseLock} from './mouse.js';
 import {toggleMute,applyName,doJoin,resume} from './wiring.js';
 
+/* screens where Escape does what their own button does */
+const BACK={friends:'btnFriendsBack',count:'btnCountBack',bet:'btnBetBack',servers:'btnServersBack',join:'btnJoinBack',quick:'btnQuickBack'};
 addEventListener('keydown',function(e){
   A.init();A.resume();
   var k=e.key.toLowerCase();
@@ -52,6 +54,7 @@ addEventListener('keydown',function(e){
     if(G.screen==='settings'){showScreen(UI.setBack);return;}
     if(G.screen==='shop'){showScreen(UI.shopBack);return;}
     if(G.screen==='pause'){resume();return;}
+    var back=k==='escape'&&BACK[G.screen];if(back){$(back).click();return;}
     if(G.screen==='hud'&&inRound()){G.paused=true;showScreen('pause');return;}
     return;
   }

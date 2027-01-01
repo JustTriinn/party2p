@@ -96,6 +96,7 @@ export function restoreRoyale(s){
   startRoyale(G.lavaSeed);
   if(!s)return;
   G.zt=+s.zt||0;items=(s.items||[]).filter(goodItem);showItems(items);
+  items.forEach(function(o){nextItem=Math.max(nextItem,o.i+1);});   /* in case I become the host */
   (s.kits||[]).forEach(function(k){var p=players.get(k[0]);if(p){p.r=newKit();p.r.hp=k[1];p.r.g=k[2];p.r.x=k[3]|0;p.r.kills=k[4]|0;p.r.helps=k[5]|0;}});
 }
 /* ---- the host changed: nobody but the old one knew what everyone carries. Players say it

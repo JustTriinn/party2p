@@ -26,6 +26,7 @@ import {shopTick} from './shop.js';
 import {royaleMe,royaleTick,royaleSnap} from './royale.js';
 import {raceClock} from './race.js';
 import {raceTwistTick} from './race-twist.js';
+import {firstTick} from './first.js';
 import {hillTick,hillSnap} from './hill.js';
 import {hillFx} from './hill-look.js';
 import {giveTick} from './give.js';
@@ -108,7 +109,7 @@ function tick(dt){
   }else if(G.phase==='play'&&!soloPause){
     if(G.mode==='race')raceClock(gdt);
     simMe(gdt);players.forEach(function(p){p.low=lerp(p.low,p.cr?1:0,clamp(gdt*13,0,1));});
-    slideTick();stepsTick(gdt);rocksTick(gdt);giveTick(gdt);crazeTick(gdt);bestTick(gdt);raceTwistTick(gdt);
+    slideTick();stepsTick(gdt);rocksTick(gdt);giveTick(gdt);crazeTick(gdt);bestTick(gdt);raceTwistTick(gdt);firstTick(gdt);
     if(G.mode==='hill')hillTick(gdt);
     if(G.mode==='royale'){royaleTick(gdt);royaleMe(gdt);}
     if(NET.role==='host'){

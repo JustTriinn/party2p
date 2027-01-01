@@ -24,6 +24,7 @@ import {voting,firstVote,resultsVote} from './vote.js';
 import {leaders,setBounty,bountyWon,EXTRA} from './bounty.js';
 import {dealTeams,setTeams,sidesLeft,teamOrder} from './teams.js';
 import {showScreen,roundTitle,toast} from './ui.js';
+import {spare} from './first.js';
 
 export function resetRound(mode){
   var d=DIFFS[S.diff];
@@ -150,7 +151,7 @@ export function startMatch(force){
 }
 /* as: ids of those who helped, in last man standing */
 export function eliminate(p,cause,by,as){
-  if(!p.alive||p.spec)return;
+  if(!p.alive||p.spec||(G.first&&spare(p,cause)))return;
   p.place=aliveList().length;p.alive=false;
   if(G.mode==='tag'&&G.holder===p.id){G.holder=null;G.reholder=.9;}
   if(G.spectateId===p.id)G.spectateId=null;

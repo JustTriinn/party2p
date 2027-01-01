@@ -32,12 +32,13 @@ import {setTwist} from './twist.js';
 import {lightPad} from './lava-twist.js';
 import {takeBallot} from './vote.js';
 import {matesAlive,teamName} from './teams.js';
+import {firstRound,firstDone,firstEnd} from './first.js';
 
 export function handleEvent(d){
   var p;
   if(d.k==='roundend'||d.k==='podium')NET.last=d;
   switch(d.k){
-    case 'round':applyRound(d);bestStart();break;
+    case 'round':applyRound(d);bestStart();firstRound();break;
     case 'start':newMatch();G.order=d.order;players.forEach(function(q){q.score=0;q.kda=[0,0,0];});betStart();break;
     case 'count':announce(String(d.n),PAL.amber,'count');break;
     case 'go':G.phase='play';announce('GO!',PAL.acid,'go');break;
@@ -128,14 +129,14 @@ export function handleEvent(d){
     case 'podium':
       G.phase='podium';setTwist('');
       d.rows.forEach(function(r){var q=players.get(r[0]);if(q)q.score=r[1];});
-      payMatch(d.rows,ME);betEnd(d.rows);
+      payMatch(d.rows,ME);betEnd(d.rows);firstDone();
       podiumScene(d.rows);UI.podRows=d.rows;showScreen('podium');prizeMatch(d.rows);A.sfx('win');
       var won=winners(d.rows);p=players.get(won[0]);
       if(won.length>1)announce('SHARED WIN · '+won.length+' CHAMPIONS',PAL.amber);
       else if(p)announce('CHAMPION · '+p.name,PAL.amber);
       break;
     case 'lobby':
-      setTwist('');G.phase='lobby';G.mode='tag';G.ballot=null;G.holder=null;G.spectateId=null;
+      setTwist('');firstEnd();G.phase='lobby';G.mode='tag';G.ballot=null;G.holder=null;G.spectateId=null;
       buildArena('tag');lobbyAvatars();showScreen('lobby');break;
     case 'roster':mergeRoster(d.roster);NET.bl=Array.isArray(d.bl)?d.bl:[];refreshLobby();if(G.phase==='lobby')lobbyAvatars(true);break;
     case 'vote':takeBallot(d);break;

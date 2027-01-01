@@ -328,13 +328,19 @@ export function openHostRelay(gseed,quiet){
   if(NET.relay.hosts.has(gseed)||NET.relay.seen.has(gseed)||NET.relay.hosts.size>=MAXP*2)return;   /* each one is a line to a broker */
   NET.relay.seen.add(gseed);
   var hs;
+  /* the guest has left: give the line back, once a last message had time to go out */
+  function over(){setTimeout(function(){
+    if(NET.relay.hosts.get(gseed)!==hs)return;
+    NET.relay.hosts.delete(gseed);NET.relay.seen.delete(gseed);
+    try{hs.close();dropSession(hs.base);}catch(e){}
+  },1000);}
   try{hs=relayHostSide(relayBase(NET.code,gseed),function(short,rc,first){
     rc._relay=1;rc._seed=gseed;
     rc.on('data',function(d){
       if(!rc._pid){if(d&&d.t==='hello')greetGuest(rc,d,true);return;}
       hostData(rc,d);
     });
-    rc.on('close',function(){if(!NET.closing)removeGuest(rc);});
+    rc.on('close',function(){if(!NET.closing){removeGuest(rc);over();}});
     if(first&&first.t==='hello'&&!rc._pid)greetGuest(rc,first,true);
   });}catch(e){return;}
   NET.relay.hosts.set(gseed,hs);
@@ -684,7 +690,7 @@ function fromGuest(conn,p,d){
     else if(d.k==='step')hopFromGuest(p,d);
     else if(d.k==='bump')bumpFromGuest(p,d);
     else if(d.k==='rocket')rocketFor(p);
-  }else if(d.t==='bye')removeGuest(conn);
+  }else if(d.t==='bye'){removeGuest(conn);if(conn._relay)conn.close();}
 }
 export function guestData(d){
   if(!d)return;

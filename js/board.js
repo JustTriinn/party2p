@@ -55,7 +55,7 @@ export function boardRound(rows){
   try{
     var run=roundRun(),me=h36(CID),real=[];
     /* sent: a player who comes back between two rounds gets the same event again */
-    if(!run||run.sent||!rows.some(function(r){return r[0]===ME;}))return;
+    if(!run||run.sent||G.first||!rows.some(function(r){return r[0]===ME;}))return;
     rows.forEach(function(r){
       var p=players.get(r[0]),w=r[0]===ME?me:p&&!p.bot&&p.who;
       if(w&&(r[0]===ME||w!==me))real.push([r[0],w]);
