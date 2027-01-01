@@ -22,6 +22,10 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.9.42 BETA',date:'1 January',small:[
+    'Phones: the lobby scrolls when held sideways, players and settings each.',
+    'START PARTY stays in place, and MORE shows there is more below.'
+  ]},
   {version:'0.9.41 BETA',date:'1 January',small:[
     'Shop: two watches to buy, a Gold watch and a Digital watch.',
     'Your bean wears it on its left wrist, and other players see it.'

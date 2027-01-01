@@ -1477,3 +1477,23 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:4px;bac
   #hostSettings .stepper{gap:2px}#hostSettings .stepper button{width:26px;padding:0}
   #hostSettings>.field:has(#botsVal)>.lbl{flex-basis:38px}
 }
+/* the lobby on phones. An iPhone only scrolls a page that takes touches itself */
+.morebelow{display:none}
+@media(pointer:coarse){
+  #scr-lobby{pointer-events:auto}
+  #ui[data-screen=lobby] #topbar{position:relative;z-index:2}   /* or the page covers its buttons */
+  #scr-lobby input[type=range]{touch-action:pan-y}   /* a swipe over a slider scrolls */
+  #scr-lobby .tag.chaos{display:inline-block;white-space:nowrap}
+}
+/* sideways, with more than fits (.tall, set by fitScreen): the players and the settings scroll
+   each on their own, so the code and START PARTY stay where they are */
+@media(pointer:coarse) and (max-height:500px) and (orientation:landscape){
+  #scr-lobby.tall>.card{height:100%;margin:0 auto}
+  #scr-lobby.tall .cols{height:100%;grid-template-rows:minmax(0,1fr)}
+  #scr-lobby.tall .pane{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  #scr-lobby.tall .pane:first-child>.roster{grid-row:2/-1;align-self:stretch;align-content:start;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  #scr-lobby.tight .pane:first-child>.btnrow{grid-row:2;margin-bottom:7px}   /* or START PARTY would be below the fold */
+  .morebelow{display:flex;position:absolute;z-index:2;height:34px;align-items:flex-end;justify-content:center;padding-bottom:2px;pointer-events:none;background:linear-gradient(transparent,var(--card) 85%)}
+  .morebelow[hidden]{display:none}
+  .morebelow span{padding:1px 10px;border-radius:9px;border:1px solid var(--amber);background:var(--card);color:var(--amber);font-size:11px;font-weight:700;letter-spacing:.08em}
+}

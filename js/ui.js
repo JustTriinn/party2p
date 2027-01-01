@@ -87,6 +87,10 @@ export function fitScreen(){
   $('ui').style.setProperty('--hud',clamp(Math.min(innerWidth,innerHeight)/370,1,1.6).toFixed(2));
   /* the on-screen keyboard shrinks the page too; leave the menu alone while typing */
   if(!card||/^text$/.test(document.activeElement.type||''))return;
+  /* a lobby too long for a sideways phone scrolls column by column (.tall): keep the place in each */
+  var kept=G.screen==='lobby'&&Array.from(s.querySelectorAll('.pane,.roster'),function(b){return [b,b.scrollTop];});
+  s.classList.remove('tall','tight');
+  if(kept)$('roster').style.height='';
   card.style.zoom='';
   if(['news','board','friends'].indexOf(G.screen)>=0)return;   /* long lists: keep the text at its size */
   if(G.screen==='shop'&&innerHeight>innerWidth)return;   /* leave room for the bean above it */
@@ -94,9 +98,42 @@ export function fitScreen(){
   if(!(room>0))return;
   /* text wraps differently at each size, so home in on the largest that fits */
   var lo=ON?1:innerHeight>innerWidth?.88:.72,hi=1.35,fits=function(z){card.style.zoom=z;return s.scrollHeight<=s.clientHeight&&card.scrollWidth<=card.clientWidth+1;};
-  if(!fits(lo)){card.style.zoom='';return;}
-  for(var i=0;i<6;i++){var z=(lo+hi)/2;if(fits(z))lo=z;else hi=z;}
-  card.style.zoom=lo.toFixed(3);
+  if(fits(lo)){
+    for(var i=0;i<6;i++){var z=(lo+hi)/2;if(fits(z))lo=z;else hi=z;}
+    card.style.zoom=lo.toFixed(3);
+  }else{
+    card.style.zoom='';
+    if(kept){
+      s.classList.add('tall');
+      var left=s.querySelector('.pane');
+      s.classList.toggle('tight',$('btnStart').getBoundingClientRect().bottom>left.getBoundingClientRect().bottom);
+      /* the list ends where the screen does, however long the column beside it is */
+      var ro=$('roster'),sideways=getComputedStyle(ro).overflowY==='auto';
+      if(sideways)ro.style.height=Math.max(90,left.getBoundingClientRect().bottom-ro.getBoundingClientRect().top-10)+'px';
+    }
+  }
+  if(kept){kept.forEach(function(k){k[0].scrollTop=k[1];});moreBelow();}
+}
+/* the MORE marks at the foot of the lobby's columns, while there is something further down */
+var marks=[];
+function moreBelow(){
+  var s=$('scr-lobby'),card=s.querySelector('.card');
+  if(!marks.length){
+    marks=[s.querySelector('.pane'),$('roster'),s.querySelector('.pane:last-child')].map(function(box){
+      var m=el('div','morebelow');m.appendChild(el('span',null,'▼ MORE'));card.appendChild(m);
+      return [box,m];
+    });
+    s.addEventListener('scroll',moreBelow,true);   /* a scroll does not bubble */
+  }
+  var c=card.getBoundingClientRect();
+  marks.forEach(function(k){
+    var box=k[0],m=k[1],r=box.getBoundingClientRect(),across=r;
+    m.hidden=!s.classList.contains('tall')||box.scrollHeight-box.scrollTop-box.clientHeight<6;
+    if(m.hidden)return;
+    /* the left column also holds the list: its mark sits under the code and the buttons only */
+    if(box===marks[0][0])across=$('btnLeave').parentNode.getBoundingClientRect();
+    m.style.left=(across.left-c.left)+'px';m.style.width=across.width+'px';m.style.top=(r.bottom-c.top-m.offsetHeight)+'px';
+  });
 }
 export function announce(text,col,sfx){
   var a=$('announce');a.textContent=text;a.style.color=tone(col||PAL.ink);

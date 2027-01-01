@@ -189,6 +189,11 @@ export function bindUI(){
     var s=$(r[0]+'Range');
     s.oninput=function(){A.init();A.resume();r[1](s.value/100);refreshSound();};
     s.onchange=function(){keepVolume();if(r[1]!==setMusicVol)A.sfx('click');};
+    /* a swipe that starts on a lobby slider scrolls the page: put back what the touch moved */
+    if(r[0].indexOf('lob')===0){var was;
+      s.addEventListener('pointerdown',function(){was=s.value;});
+      s.addEventListener('pointercancel',function(){s.value=was;s.oninput();keepVolume();});
+    }
   });
   $('sensRange').oninput=function(e){setSens(+e.target.value);$('sensVal').textContent=S.sens.toFixed(2);};
   $('fovRange').oninput=function(e){setFov(+e.target.value);$('fovVal').textContent=Math.round(S.fov);};
