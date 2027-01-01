@@ -16,6 +16,7 @@ import {bumpMove,bumpReset} from './bump.js';
 import {burst} from './confetti.js';
 import {eliminate,checkEnd,endRound} from './match.js';
 import {A} from './audio.js';
+import {swimFx} from './feel.js';
 import {royaleHost,royaleStep,royalePace} from './royale.js';
 import {royaleBot,botsTick} from './royale-bots.js';
 import {potatoBot} from './potato-nav.js';
@@ -707,8 +708,7 @@ export function stepPlayer(p,dt,wx,wz,jump,speed){
   if(G.mode==='freeze'){
     if(p.grounded)p.cpZ=Math.max(p.cpZ,checkpointZ(p.z));
     else if(p.y<-9){ /* in the water: back to the last checkpoint */
-      burst(p.x,-9,p.z,22,PAL.cyan,4,7);
-      if(p.id===ME)A.sfx('splash');
+      burst(p.x,-9,p.z,22,PAL.cyan,4,7);swimFx(p,-9,'SPLASH! BACK TO THE CHECKPOINT');
       setPos(p,clamp(p.x,-4,4),.1,p.cpZ);p.vx=p.vz=p.vy=0;p.rsec=-2;bumpReset(p);
     }
   }

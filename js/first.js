@@ -10,8 +10,9 @@
    winning or the SOLO leaderboard.
    Who quits it gets it again with QUICK PLAY, TRIES times in all; SOLO PRACTICE only offers it once.
 
-   TIPS: one short line at a time, the first time a new player plays a gamemode, also in a
-   friend's party, and only on their own screen. Nobody who played before this was added sees any. */
+   TIPS: one short line at a time, the first time somebody plays a gamemode, also in a friend's
+   party, and only on their own screen. Who played before this was added gets them too (Josh,
+   2027-01-01), but not for a gamemode with stats or a best in this browser, nor how to move. */
 import {PAL,DIFFS,GRID,SPD} from './constants.js';
 import {$,el,isTouch} from './utils.js';
 import {S,G,IN,me,setPos} from './state.js';
@@ -44,17 +45,25 @@ const TIPS={
 };
 
 /* The only code that knows where it is kept: {n: first matches started, done: 1 after a whole
-   match, seen: gamemodes whose tips were shown}. Only new players have one. */
+   match, seen: gamemodes whose tips were shown}. Who played before this was added gets one with
+   done 1 at their first tip, so never a first match; old: only until that is saved. */
 const KEY='party2p.first',OLD=['stats','bests','wins','wallet','goals'];
-/* null: played before, or storage is blocked and we cannot know */
+/* null: storage is blocked and we cannot know */
 function load(){
   try{
     var s=JSON.parse(localStorage.getItem(KEY));
     if(s&&typeof s==='object')return {n:s.n|0,done:s.done?1:0,seen:Array.isArray(s.seen)?s.seen:[]};
-    return OLD.some(function(k){return localStorage.getItem('party2p.'+k)!==null;})?null:{n:0,done:0,seen:[]};
+    var old=OLD.some(function(k){return localStorage.getItem('party2p.'+k)!==null;});
+    return {n:0,done:old?1:0,seen:[],old:old};
   }catch(e){return null;}
 }
-function save(s){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}
+/* stats and bests are both kept by gamemode */
+function played(m){
+  return ['stats','bests'].some(function(k){
+    try{return !!JSON.parse(localStorage.getItem('party2p.'+k))[m];}catch(e){return false;}
+  });
+}
+function save(s){delete s.old;try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}
 
 /* ---- the first match ---- */
 var kept=null,chances=0,held=false;   /* held: caught on this red light already, and let off */
@@ -116,10 +125,10 @@ export function firstRound(){
   var p=me(),s=load(),m=G.mode;
   hide();list=[];chances=1;held=false;
   if(G.first){G.timer=CLOCK[m];G.cd=READ;}
-  if(!s||!p||p.spec||!TIPS[m]||(!G.first&&s.seen.indexOf(m)>=0))return;
+  if(!s||!p||p.spec||!TIPS[m]||(!G.first&&(s.seen.indexOf(m)>=0||played(m))))return;
   list=TIPS[m].slice();
   /* how to move comes with the very first one, or again when the first match starts over */
-  if(!s.seen.length||(G.first&&!G.ridx))list.splice(1,0,MOVE,JUMP);
+  if((!s.seen.length&&!s.old)||(G.first&&!G.ridx))list.splice(1,0,MOVE,JUMP);
   if(s.seen.indexOf(m)<0)s.seen.push(m);
   save(s);
   next();

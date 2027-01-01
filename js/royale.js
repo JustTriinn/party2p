@@ -678,6 +678,7 @@ export function royaleEvent(d){
         if(d.quick)share*=.35;
         if(p.id===ME)aimPunch(32*share);else botPunch(p,share);
       }
+      if(p.parts&&d.id!==ME)p.parts.sqV-=d.hd?2.4:1.2;   /* they flinch */
       if(d.id===ME){flashHurt(players.get(d.by),d.a);CAM.shake=Math.max(CAM.shake,Math.min(.35,d.a/120));A.sfx('hurt');}
       else if(d.by===ME){
         A.sfx(d.hd?'headshot':'gunhit');

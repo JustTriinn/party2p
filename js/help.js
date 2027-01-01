@@ -1,7 +1,9 @@
 /* party2p — help module: the controls panel in the corner of the screen
    Key H or a click on it opens and closes it; it stays the way you left it (settings.js).
    A new key in a gamemode goes in KEYS below: [key, what it does]. Not on phones, which
-   have buttons. Whoever is out sees the keys for watching. */
+   have buttons. Whoever is out sees the keys for watching.
+   In LAST MAN STANDING the panel goes under the map. A low window has no room there for every
+   key, so the CSS leaves out the ones of every gamemode: first .rest, then .move. */
 import {$,el} from './utils.js';
 import {G,S,isOut} from './state.js';
 import {A} from './audio.js';
@@ -28,7 +30,9 @@ export function helpHud(){
   $('help').classList.toggle('open',!!S.help);
   $('helpTab').setAttribute('aria-expanded',!!S.help);
   $('helpDo').textContent=S.help?'hide':'show';
-  $('helpKeys').replaceChildren(...KEYS[list].flatMap(function(k){return [el('b','',k[0]),el('span','',k[1])];}));
+  $('helpKeys').replaceChildren(...KEYS[list].flatMap(function(k){
+    var c=list!=='royale'?'':MOVE.indexOf(k)>=0?'move':REST.indexOf(k)>=0?'rest':'';
+    return [el('b',c,k[0]),el('span',c,k[1])];}));
 }
 export function toggleHelp(){setHelp(!S.help);A.sfx('switch');}
 /* the button must not take the focus: SPACE would press it again */

@@ -20,7 +20,7 @@ export const G={phase:'menu',screen:'menu',mode:'tag',order:[],ridx:0,timer:0,cd
   ph:0,phT:0,graceT:0,holder:null,giver:null,passCd:0,tt:20,fuse:20,reholder:0,finishN:0,
   lavaH:LAVA_START,lavaTarget:LAVA_START,lavaT:0,padT:{},fake:false,fakes:0,lavaRise:.14,deadCause:'',camTarget:null,spectateId:null,lavaSeed:0,twist:'',bounty:[],cz:null,raceT:0,raceErr:0,rockT:[],
   ballot:null,starters:0,zt:0,snapT:0,psT:0,lastHost:0,joinT:0};
-export const CAM={yaw:0,pitch:0,syaw:0,spitch:18,sdist:19,fx:0,fy:2.2,fz:0,sfx:0,sfy:2.2,sfz:0,shake:0,red:0,fov:75,cover:0,out:0,
+export const CAM={yaw:0,pitch:0,syaw:0,spitch:18,sdist:19,fx:0,fy:2.2,fz:0,sfx:0,sfy:2.2,sfz:0,shake:0,red:0,roll:0,fov:75,cover:0,out:0,
   back:0,up:0,side:0,third:false,at:[0,0,0]};   /* third person, see view.js */
 /* every gamemode is in the rotation: SHUFFLE, and not a choice of the host's own */
 export function allModes(){return new Set(S.order).size===MKEYS.length;}

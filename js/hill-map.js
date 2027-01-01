@@ -9,6 +9,7 @@ import {G,CAM,ME,setPos} from './state.js';
 import {bumpMove,bumpReset} from './bump.js';
 import {burst} from './confetti.js';
 import {A} from './audio.js';
+import {swimFx} from './feel.js';
 
 /* crown = radius of the flat top, foot = where the slope ends, edge = where the sea begins,
    top = height of the hill. The bigger one is for more than eight. */
@@ -129,9 +130,9 @@ function launch(p){
 }
 /* in the sea: back to the water's edge, facing the hill */
 function swim(p){
-  burst(p.x,WET,p.z,22,PAL.cyan,4,7);
+  burst(p.x,WET,p.z,22,PAL.cyan,4,7);swimFx(p,WET);
   var a=Math.random()*Math.PI*2,r=hill.edge-1.4;
   setPos(p,Math.sin(a)*r,.05,Math.cos(a)*r);
   p.vx=p.vz=p.vy=p.fly=p.daze=0;bumpReset(p);p.yaw=p.ryaw=Math.atan2(-p.x,-p.z)*180/Math.PI;p.hb=null;
-  if(p.id===ME){CAM.yaw=p.yaw;CAM.pitch=0;A.sfx('splash');}
+  if(p.id===ME){CAM.yaw=p.yaw;CAM.pitch=0;}
 }

@@ -108,7 +108,11 @@ export function crazeEvent(d){
   else{
     for(var k=0;k<NT;k++)G.tiles[k]=crazeSafe(k);
     A.sfx('crumble');A.sfx('hurt');
-    var p=me();if(p&&p.alive&&!p.spec)CAM.shake=Math.max(CAM.shake,.35);
+    var p=me();if(p&&p.alive&&!p.spec){
+      CAM.shake=Math.max(CAM.shake,.35);
+      /* standing on the right color: a short, happy sound, so you know before you look */
+      if(p.y>-.5&&toFloor(p)<=TILE/2)A.later(function(){A.sfx('safe');},150);
+    }
   }
 }
 /* every machine counts down by itself between the events */

@@ -37,6 +37,7 @@ import {bestTick} from './bests.js';
 import {twistPace} from './twist.js';
 import {rushTick,rushing,rushHeat} from './lava-twist.js';
 import {crazeFx} from './craze-look.js';
+import {feelTick} from './feel.js';
 import {royaleFx} from './royale-look.js';
 import {musicUpdate} from './music.js';
 import {stepsTick} from './ears.js';
@@ -186,7 +187,7 @@ function tick(dt){
   players.forEach(function(p){avatarUpdate(p,dt);});shopTick(dt);
   tileFx(soloPause?0:gdt);   /* tiles must not fall while the game is paused */
   padFx(soloPause?0:gdt);rushTick();
-  trackFx(gdt);confettiUpdate(dt);
+  trackFx(gdt);feelTick(dt);confettiUpdate(dt);
   DECOR.forEach(function(d){d.ang+=d.spin*dt;d.m.rotation.y=d.ang;d.m.position.y=d.y+Math.sin(now()*.5+d.bob)*(d.amp==null?.3:d.amp);});
   lavaU.uTime.value=now()%3600;
   if(G.mode==='lava'&&lavaPlane){

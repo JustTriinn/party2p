@@ -13,6 +13,7 @@ import {bumpMove,bumpReset,onBump} from './bump.js';
 import {burst} from './confetti.js';
 import {A} from './audio.js';
 import {racePace} from './race-twist.js';
+import {hitFx,swimFx} from './feel.js';
 
 const SEC=20,REST=4,RUN=SEC-REST,DECK=10,STEP=4,RISE=.9;
 export const WATER=-9;
@@ -419,7 +420,7 @@ function hitBar(p,b,t){
   p.vx=c*v;p.vz=-s*v;p.vy=9.5;p.off=1;p.grounded=false;p.ride=null;p.tum=.95;p.hits=(p.hits||0)+1;
   if(p.ghost)return;
   burst(p.x,p.y+.8,p.z,18,PAL.magenta,4,7);
-  if(p.id===ME){CAM.shake=Math.max(CAM.shake,1);A.sfx('bonk');}
+  hitFx(p,c*e,-s*e,1);if(p.id===ME)CAM.shake=Math.max(CAM.shake,1);
 }
 /* move one player by dt; t is the race time at the end of the step. Short steps, so
    a slow phone and a fast PC jump equally far and nothing passes through a bar. */
@@ -472,7 +473,7 @@ function step(p,h,wx,wz,speed,t){
     p.sec=under.sec;
   }
   if(p.y<WATER){
-    burst(p.x,WATER,p.z,24,PAL.cyan,4,7);
+    burst(p.x,WATER,p.z,24,PAL.cyan,4,7);swimFx(p,WATER);
     toStart(p);
   }
 }
@@ -485,7 +486,7 @@ onBump.race=function(p,nx,nz,speed,q){
   p.kx*=k;p.kz*=k;
   if(!k)return;
   burst(p.x-nx*.4,p.y+.9,p.z-nz*.4,8,PAL.amber,3,4);
-  if(p.id===ME){CAM.shake=Math.max(CAM.shake,.5);A.sfx('bonk');}
+  hitFx(p,nx,nz,.55,q);
 };
 /* fell in, or took a shortcut: all the way back */
 const CUT=2;
@@ -493,7 +494,7 @@ function toStart(p,cut){
   p.falls=(p.falls||0)+1;
   setPos(p,START.x+(Math.random()-.5)*7,START.y+.1,START.z);p.sec=0;
   p.vx=p.vz=p.vy=p.tum=0;p.ri=0;bumpReset(p);p.yaw=p.ryaw=0;p.bot&&(p.rb=null);
-  if(p.id===ME){CAM.yaw=0;CAM.pitch=0;A.sfx(cut?'lose':'splash');splashed=cut?'NO SHORTCUTS!':'SPLASH!';}
+  if(p.id===ME){CAM.yaw=0;CAM.pitch=0;if(cut)A.sfx('lose');splashed=cut?'NO SHORTCUTS!':'SPLASH!';}
 }
 var splashed='';
 /* what to say, once, after you were put back at the start; else '' */

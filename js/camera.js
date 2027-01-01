@@ -93,6 +93,7 @@ export function cameraUpdate(dt){
       CAM.at=[ex,ey,ez];
       camera.position.set(ex+sx,ey+sy,ez+sz);
       camera.lookAt(ex+vx,ey+vy,ez+vz);
+      if(CAM.roll)camera.rotateZ(CAM.roll*Math.PI/180);           /* knocked, see feel.js */
       if(tilt&&G.mode==='royale')camera.rotateZ(tilt*Math.PI/180);   /* hit by a shotgun */
       var sprint=target.cr===2?2:(sprinting()&&target.speed>4&&!target.cr)?1:0;
       var zoom=aimZoom();

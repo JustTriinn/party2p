@@ -22,6 +22,18 @@ import {MODES} from './constants.js';
 import {$,el} from './utils.js';
 
 const NEWS=[
+  {version:'0.9.44 BETA',date:'1 January',small:[
+    'A new logo: the bean, in the main menu, the browser tab and on your phone.',
+    'Links to the game show a picture and a short text when you share them.',
+    'Tips also show for everyone, in gamemodes you have not played yet.',
+    'The question about counting players no longer covers GOALS and the coins on a computer.',
+    'LAST MAN STANDING: in a small window, the controls no longer cover the middle.',
+    'Hits, knockouts and wins now look and sound just as good in every gamemode.',
+    'Winning a round: confetti, a fanfare and YOU WIN THE ROUND! the moment it happens.',
+    'RED LIGHT: the statue zaps whoever moves on red.',
+    'Falling in the lava or the sea makes a proper splash.',
+    'COLOR CRAZE: a short sound tells you that you stand on the right color.'
+  ]},
   {version:'0.9.43 BETA',date:'1 January',small:[
     'New players start with a short, easy match: three rounds, slower bots and a second chance.',
     'Short tips on screen the first time a new player plays a gamemode.',

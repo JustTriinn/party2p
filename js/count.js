@@ -99,8 +99,16 @@ export function askCount(){
   try{can=!!window.localStorage;}catch(e){}
   var box=$('countAsk'),off=!(can&&G.screen==='menu'&&$('friendCall').hidden&&!load());
   if(box.hidden===off)return;
-  box.hidden=off;
+  box.hidden=off;place();
   if(G.screen==='menu')fitScreen();   /* on a phone it takes room from the menu */
+}
+/* on a PC it stands in the top bar, in the middle or beside it, as long as there is room between the
+   name and the buttons. Otherwise (.low) above the menu, which moves down, as on a phone */
+function place(){
+  var box=$('countAsk');if(box.hidden||isTouch())return;
+  var g=document.querySelector('#topbar .spacer').getBoundingClientRect(),w=box.offsetWidth;
+  box.classList.toggle('low',g.width<w);
+  box.style.left=Math.max(g.left,Math.min(g.right-w,(innerWidth-w)/2))+'px';
 }
 export function showCount(){
   var s=load();
@@ -113,4 +121,6 @@ export function startCount(){
     $(b[0]).onclick=function(){A.init();A.resume();A.sfx('click');answer(b[1]);};
   });
   here();askCount();
+  var see=new ResizeObserver(place);see.observe($('countAsk'));see.observe(document.querySelector('#topbar .spacer'));
+  addEventListener('resize',place);
 }

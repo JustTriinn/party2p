@@ -19,6 +19,7 @@ import {A} from './audio.js';
 import {soundAt,soundBy} from './ears.js';
 import {aimFrom} from './view.js';
 import {beanSize} from './twist.js';
+import {jolt} from './feel.js';
 
 export const ROCK_V=19,STUN=.5;
 const ROCK_BACK=11,SAFE=1.6,                    /* SAFE = seconds after a stun before the next one can hit */
@@ -102,7 +103,8 @@ export function rockEvent(d){
       return false;
     });
     burst(p.rx,p.ry+1.3,p.rz,10,'#a9adb5',3,4);burst(p.rx,p.ry+1.6,p.rz,6,PAL.amber,2,4);
-    if(p.id===ME){announce('STUNNED!',PAL.amber,'bonk');CAM.shake=Math.max(CAM.shake,.5);if(q)toast(q.name+' hit you with a rock',PAL.amber);}
+    if(p.parts)p.parts.sqV-=3;
+    if(p.id===ME){announce('STUNNED!',PAL.amber,'bonk');jolt(.6,d.v[0],d.v[1]);if(q)toast(q.name+' hit you with a rock',PAL.amber);}
     else if(d.by===ME){toast('You stunned '+p.name+'!',PAL.acid);A.sfx('hit');}
     else{toast(q?q.name+' stunned '+p.name:p.name+' is stunned',PAL.amber);soundBy(p,38,function(){A.tone(210,.16,'triangle',-120,6,.75);});}
   }

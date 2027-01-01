@@ -17,6 +17,7 @@ import {burst} from './confetti.js';
 import {announce} from './ui.js';
 import {A} from './audio.js';
 import {soundBy} from './ears.js';
+import {hitFx,jolt,ring,winFx} from './feel.js';
 import {hill} from './hill-map.js';
 import {beanReach} from './twist.js';
 import {bountyIds} from './bounty.js';     /* in a BOUNTY round the crown is somebody else's */
@@ -83,6 +84,8 @@ export function shoveFromGuest(p,d){var y=num(d.y,NaN);if(isFinite(y))hillShove(
 export function hillOn(){return G.mode==='hill'&&G.phase==='play'&&!isOut();}
 /* every machine, each step of play */
 export function hillTick(dt){
+  var full=partList().filter(function(p){return p.held>=HOLD;});
+  if(full.length)winFx(full.slice(0,1));
   players.forEach(function(p){
     p.shT=Math.max(0,(p.shT||0)-dt);p.shA=Math.max(0,(p.shA||0)-dt);p.shSafe=Math.max(0,(p.shSafe||0)-dt);
     if(p.held>=HOLD-SOON&&p.held<HOLD&&!warned[p.id]){
@@ -118,8 +121,8 @@ export function hillEvent(d){
       q.kx=h[1]*h[3];q.kz=h[2]*h[3];q.vx=q.vz=0;q.vy=UP;q.grounded=false;q.daze=DAZE;
     }
     if(q.parts)q.parts.sqV-=3;
-    if(q.id===ME){CAM.red=1;CAM.shake=Math.max(CAM.shake,.6);A.sfx('bonk');}
-    else{burst(q.rx,q.ry+.9,q.rz,8,PAL.ink,3,3);if(p.id===ME)A.sfx('hit');soundBy(q,34,function(){A.tone(190,.14,'triangle',-90,0,.65);});}
+    if(q.id===ME){jolt(.9,h[1],h[2]);A.sfx('bonk');}
+    else{burst(q.rx,q.ry+.9,q.rz,8,PAL.ink,3,3);ring(q.rx,q.ry,q.rz,2.2,PAL.ink,.35);if(p.id===ME){A.sfx('hit');CAM.shake=Math.max(CAM.shake,.2);}soundBy(q,34,function(){A.tone(190,.14,'triangle',-90,0,.65);});}
   });
 }
 /* ran into each other: whoever was hit flies further, and bots only nudge one another */
@@ -127,8 +130,7 @@ function hillBump(p,nx,nz,speed,q){
   var mine=clamp(-(p.vx*nx+p.vz*nz)/Math.max(speed,.1),0,1),k=1.15-.8*mine;
   if(p.bot&&q.bot)k*=.5;
   p.kx*=k;p.kz*=k;
-  if(p.parts)p.parts.sqV-=2;
-  if(p.id===ME)A.sfx('bonk');
+  hitFx(p,nx,nz,.4,q);
 }
 
 /* ---- what guests need: king and seconds ---- */

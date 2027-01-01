@@ -112,6 +112,13 @@ export const A={ctx:null,master:null,music:null,sfxBus:null,gunBus:null,to:null,
       case 'splash':this.noise(.3,8,700,.6);this.tone(160,.3,'sine',-60,6,.4);break;
       case 'dead':this.tone(300,.5,'square',-160,4,.45);this.noise(.4,7,500,.4);break;
       case 'bonk':this.tone(210,.2,'triangle',-120,6,.8);this.tone(640,.1,'sine',-300,10,.4);break;
+      case 'thud':this.tone(165,.13,'triangle',-80,0,.5);this.noise(.06,14,900,.3);break;   /* two others bumping */
+      case 'ko':this.noise(.22,7,900,.7);this.tone(120,.3,'sine',-70,0,.7);break;            /* under 'dead', for who is out */
+      case 'kill':this.later(function(){self.tone(880,.08,'triangle',0,0,.4);},90);this.later(function(){self.tone(1320,.16,'triangle',0,0,.4);},165);break;
+      case 'caught':this.tone(1500,.22,'sawtooth',-1250,0,.24);this.noise(.16,9,2400,.35);break;
+      case 'drop':this.tone(520,.34,'sine',-400,0,.45);break;
+      case 'safe':this.tone(784,.09,'sine',0,0,.28);this.later(function(){self.tone(1175,.14,'sine',0,0,.26);},80);break;
+      case 'round':this.tone(523,.13,'triangle',0,0,.45);this.later(function(){self.tone(784,.28,'triangle',0,0,.45);},140);break;   /* somebody else won */
       case 'hit':this.tone(1500,.05,'square',0,0,.28);break;
       /* these two come right after my own shot: a moment later and louder, or it drowns them */
       case 'gunhit':setTimeout(function(){self.tone(1500,.06,'square',0,0,.6);},45);break;

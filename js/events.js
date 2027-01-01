@@ -33,12 +33,13 @@ import {lightPad} from './lava-twist.js';
 import {takeBallot} from './vote.js';
 import {matesAlive,teamName} from './teams.js';
 import {firstRound,firstDone,firstEnd} from './first.js';
+import {hitFx,outFx,lastOne,wonBy,feelRound,resultFx,cheer} from './feel.js';
 
 export function handleEvent(d){
   var p;
   if(d.k==='roundend'||d.k==='podium')NET.last=d;
   switch(d.k){
-    case 'round':applyRound(d);bestStart();firstRound();break;
+    case 'round':feelRound();applyRound(d);bestStart();firstRound();break;
     case 'start':newMatch();G.order=d.order;players.forEach(function(q){q.score=0;q.kda=[0,0,0];});betStart();break;
     case 'count':announce(String(d.n),PAL.amber,'count');break;
     case 'go':G.phase='play';announce('GO!',PAL.acid,'go');break;
@@ -58,6 +59,12 @@ export function handleEvent(d){
       else{G.passCd=d.cd||PASS_CD;}
       p=players.get(d.id);
       if(p&&!d.fresh){if(d.from===ME)A.sfx('tag');else soundBy(p,50,function(){A.sfx('tag');},.3);}
+      var giver=!d.fresh&&players.get(d.from);
+      if(p&&giver){
+        var gx=p.rx-giver.rx,gz=p.rz-giver.rz,gl=Math.hypot(gx,gz)||1;
+        if(giver.parts)giver.parts.sqV-=1.6;
+        hitFx(p,gx/gl,gz/gl,.5,giver);
+      }
       if(d.id===ME)announce('YOU HAVE THE POTATO!',PAL.orange);
       else if(p&&d.from===ME)announce('PASSED TO '+p.name.toUpperCase()+'!',PAL.acid);
       else if(p)toast(p.name+(d.fresh?' has a fresh potato!':' caught the potato!'),PAL.orange);
@@ -70,7 +77,8 @@ export function handleEvent(d){
     case 'elim':
       p=players.get(d.id);if(!p)break;
       p.alive=false;p.place=d.place||0;standUp(p);
-      burst(p.rx,p.ry+1,p.rz,26,d.cause==='lava'?PAL.orange:p.col,5,7);
+      var champ=wonBy(d.id);   /* fell after the round was won */
+      if(!champ)outFx(p,d.cause,d.by);
       if(G.spectateId===d.id)G.spectateId=null;
       if(d.by===ME&&d.id!==ME)bestKill();
       var helped=tallyElim(d);
@@ -78,8 +86,9 @@ export function handleEvent(d){
         settle();
         var by=d.by&&players.get(d.by);
         G.deadCause=(CAUSE_TEXT[d.cause]||'Eliminated')+(by?' by '+by.name:'');
-        announce('ELIMINATED!',PAL.red,'dead');CAM.shake=Math.max(CAM.shake,.7);
-        if(matesAlive().length)toast('You are out, but your team can still win!',PAL.acid);
+        if(!champ)announce('ELIMINATED!',PAL.red,'dead');
+        if(champ);                 /* no sad words for a winner who fell afterwards */
+        else if(matesAlive().length)toast('You are out, but your team can still win!',PAL.acid);
         else if(!isTouch())toast('You are out — Q / E switches who you watch',PAL.dim);
         exitLock();
       }else{
@@ -88,17 +97,18 @@ export function handleEvent(d){
         else if(d.by===ME&&G.mode==='royale')showKill(p.name,d.cause==='punch');
         else if(k)toast((d.by===ME?'You':k.name)+(d.cause==='punch'?' knocked out ':d.cause==='stock'?' took down ':' shot ')+p.name,d.by===ME?PAL.acid:PAL.dim);
         else toast(p.name+' '+(CAUSE_TEXT[d.cause]||'is out').toLowerCase(),PAL.dim);
-        soundBy(p,60,function(){A.sfx(d.cause==='lava'?'splash':'pop');},.25);
       }
       if(G.mode==='tag'&&isChaos()){
         var left=aliveList().length;
         if(left===LAST_FAST)toast(left+' left: everyone runs faster!',PAL.amber);
         if(left===LAST_SEEN)toast(left+' left: nobody can hide now!',PAL.cyan);
       }
+      lastOne();
       break;
     case 'finish':
       p=players.get(d.id);if(!p)break;
       p.finished=true;p.place=d.place;if(d.time!=null)p.time=d.time;burst(p.rx,p.ry+1,p.rz,20,PAL.cyan,4,6);
+      if(d.place===1)cheer(p,1.2);
       if(d.id===ME)bestFinish(d.time);
       if(mustFinish()){
         var top=G.mode==='lava';
@@ -122,9 +132,11 @@ export function handleEvent(d){
       UI.resRows=d.rows;UI.resNext=d.nxt;showScreen('results');
       if(d.rows.length){p=players.get(d.rows[0][0]);
         var row=d.rows.find(function(r){return r[0]===ME;});
+        var had=resultFx(d.rows),mine=!!row&&row[1]===1;
+        if(had)break;                            /* said and played when the last other one went out */
         if(row&&row[4]===-1)announce('DNF · DID NOT FINISH',PAL.red,'lose');
-        else if(teamName(p))announce(teamName(p)+' TEAM takes the round!',PAL.amber,'win');
-        else if(p)announce(p.name+' takes the round!',PAL.amber,'win');}
+        else if(teamName(p))announce(mine?'YOUR TEAM WINS!':teamName(p)+' TEAM takes the round!',PAL.amber,mine?'win':'round');
+        else if(p)announce(mine?'YOU WIN THE ROUND!':p.name+' takes the round!',PAL.amber,mine?'win':'round');}
       break;
     case 'podium':
       G.phase='podium';setTwist('');
@@ -132,6 +144,7 @@ export function handleEvent(d){
       payMatch(d.rows,ME);betEnd(d.rows);firstDone();
       podiumScene(d.rows);UI.podRows=d.rows;showScreen('podium');prizeMatch(d.rows);A.sfx('win');
       var won=winners(d.rows);p=players.get(won[0]);
+      won.forEach(function(id){var q=players.get(id);if(q)cheer(q,3);});
       if(won.length>1)announce('SHARED WIN · '+won.length+' CHAMPIONS',PAL.amber);
       else if(p)announce('CHAMPION · '+p.name,PAL.amber);
       break;
